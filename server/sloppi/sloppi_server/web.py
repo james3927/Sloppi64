@@ -64,13 +64,14 @@ class LoginAttempts:
 
 
 CONTACT = "admin@analogueone.com"
-FOOTER = (f'<footer><a href="/beta">How to join the beta</a><a href="/beta#faq">FAQ</a>'
-          f'<a href="mailto:{CONTACT}">Contact</a><span>Sloppi64 is in closed beta.</span></footer>')
+RELEASES = "https://github.com/james3927/Sloppi64/releases"
+FOOTER = (f'<footer><a href="/beta">Get the game</a><a href="/beta#faq">FAQ</a>'
+          f'<a href="mailto:{CONTACT}">Contact</a><span>Sloppi64 is a public beta.</span></footer>')
 
 
 def page(title, content, user=None, status=200):
     account = ('<a href="/matches">My matches</a><a href="/account">My account</a>' if user
-               else '<a href="/beta">Join the beta</a><a href="/login">Sign in</a>')
+               else '<a href="/beta">Get the game</a><a href="/login">Sign in</a>')
     return HTMLResponse(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -93,23 +94,23 @@ ROM_NOTE = ("You need your own Smash Remix 2.0.1 ROM: the download includes no g
             "The game asks for it the first time it runs.")
 
 
-def beta_page(user, invite=""):
-    # Invite-only on purpose: the download link travels only in invites, never on this page.
-    if invite.startswith("https://"):
-        who = f'<a href="{escape(invite)}" rel="noopener">message us on Discord</a>'
-    elif invite:
-        who = f"message <strong>{escape(invite)}</strong> on Discord"
+def beta_page(user, contact=""):
+    # The download is always our releases page on GitHub. contact: who answers questions on Discord.
+    if contact.startswith("https://"):
+        who = f'<a href="{escape(contact)}" rel="noopener">message us on Discord</a>'
+    elif contact:
+        who = f"message <strong>{escape(contact)}</strong> on Discord"
     else:
         who = "message the Sloppi64 team on Discord"
-    get = (f"<p>The beta is invite-only. To ask for an invite, {who}. The invite has the download link.</p>"
-           f"<p>{ROM_NOTE}</p>")
+    get = (f'<p>Sloppi64 is a public beta: anyone can download it.</p><p><a class="button" href="{RELEASES}">Download from GitHub</a></p>'
+           f"<p>{ROM_NOTE}</p><p>For questions, {who}.</p>")
     account = ('<a class="button secondary" href="/pair">Sign in your game</a>' if user else
                '<a class="button secondary" href="/register">Create account</a>')
     faq = (
         ("What do I need?", "A Windows 10 or 11 PC, a controller, and your own Smash Remix 2.0.1 ROM. The download "
          "includes no game files. Plug the controller in before you start the game."),
-        ("How do I get the game?", f"Ask for an invite: {who}. The download link comes only in the invite, so please "
-         "don't share it."),
+        ("How do I get the game?", f'Download the newest zip from <a href="{RELEASES}">our releases page on GitHub</a> and '
+         "unzip it anywhere."),
         ("Windows says it is an unknown app.", "Choose More info, then Run anyway. The beta build is not signed yet."),
         ("How do I sign in from the game?",
          'Pick Sloppi, then ONLINE. The game shows a short code. Open <a href="/pair">sloppi64.analogueone.com/pair</a> on '
@@ -117,8 +118,7 @@ def beta_page(user, invite=""):
         ("How do I play a friend?", "Both pick ONLINE. One of you reads out your friend code (it looks like TAG#123) and "
          "the other types it in under Friend Code. Or both pick Quick Play to be matched with whoever is waiting."),
         ("Can I host or join a room?",
-         "Rooms let one player host and friends join from the ONLINE menu in game. The rooms item may show as "
-         "<strong>coming soon</strong> at first in the beta; until it opens, use Friend Code or Quick Play."),
+         "Yes, for 2 to 4 players. Pick ONLINE, then ROOMS: one player hosts and the others join."),
         ("How do I pick my region?", "In game: OPTIONS, then ONLINE &amp; PRIVACY, then QUICK PLAY REGION (Global, US or "
          "AU). US and AU have their own queue and ladder. If nobody is in your region yet, the game suggests Global."),
         ("How does the leaderboard work?",
@@ -135,7 +135,7 @@ def beta_page(user, invite=""):
         ("Can I watch matches live?", "In game, yes: press R on Quick Play to open WHO'S ONLINE, then A on someone who "
          "is playing. Watching on this website is coming soon, first for tournament organisers."),
         ("The game went out of sync or crashed.",
-         f'Tell us in the beta channel or email <a href="mailto:{CONTACT}">{CONTACT}</a> with roughly when it happened, the characters and stage. If '
+         f'To report it, {who} or email <a href="mailto:{CONTACT}">{CONTACT}</a> with roughly when it happened, the characters and stage. If '
          "Replay uploads were on for that match, add the newest <code>replay_….slrp</code> from <code>%APPDATA%\\BattleShip-Remix</code>. If the game crashes when you reopen it, delete reloc_sizes.cache next to "
          "Sloppi64.exe."),
         ("I lost my password.", 'Use your recovery code on <a href="/recover">Recover account</a>. No code? Email us.'),
@@ -143,8 +143,8 @@ def beta_page(user, invite=""):
          "ratings and start.gg link."),
     )
     items = "".join(f"<details><summary>{escape(q)}</summary><p>{a}</p></details>" for q, a in faq)
-    return page("Join the beta", f"""<p class="kicker">Closed beta</p><h1>How to join the beta</h1>
-        <div class="columns"><section class="panel"><h2>1. Get the game</h2>{get}</section>
+    return page("Get the game", f"""<p class="kicker">Public beta</p><h1>Get the game</h1>
+        <div class="columns"><section class="panel"><h2>1. Download</h2>{get}</section>
         <section class="panel"><h2>2. Make an account</h2>
         <p>Pick a player tag and a password. We give you a friend code to share with other players.</p>
         <p>{account}</p></section></div>
@@ -595,7 +595,7 @@ def install_web(app: FastAPI):
     async def home(request: Request):
         user = viewer(request)
         action = ('<a class="button" href="/account">My account</a>' if user else
-                  '<a class="button" href="/beta">Join the beta</a><a href="/register">Create account</a>')
+                  '<a class="button" href="/beta">Get the game</a><a href="/register">Create account</a>')
         message = "Account deleted." if request.query_params.get("deleted") == "1" else ""
         return page("Home", f"""{notice(message)}
             <section class="hero"><div>

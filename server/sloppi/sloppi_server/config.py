@@ -39,7 +39,8 @@ class Settings:
     # has a second id when its RMG-K netcode is on). With both set, a player on any other build is told on a build
     # mismatch that a newer Sloppi64 is out.
     download_url: str = ""
-    # Who to message on Discord for a beta invite: a handle, or an https:// link to them or the server ("" = generic text).
+    # Who answers questions on Discord: a handle, or an https:// link to them or the server ("" = generic text). The setting,
+    # SLOPPI_BETA_INVITE, has its name from the time when the beta was invite-only.
     beta_invite: str = ""
     current_build_ids: tuple[int, ...] = ()
     # Discord webhook for "someone is waiting in Quick Play" posts; unset = off. Optional role mention, e.g. <@&123>.

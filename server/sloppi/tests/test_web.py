@@ -15,6 +15,8 @@ from sloppi_server.db import hash_token
 from test_sloppi_server import make_settings, register_user
 from test_startgg import SLUG, server
 
+RELEASES = "https://github.com/james3927/Sloppi64/releases"
+
 CALLBACK = "/v1/startgg/oauth/callback"
 PASSWORD = "test-only"
 
@@ -236,10 +238,12 @@ def test_tournament_desk_import_sync_attention_and_escaping(server):
 def test_beta_page_404_page_and_sign_in_returns_to_my_matches(server, tmp_path):
     client, _ = server
     beta = client.get("/beta")
-    assert beta.status_code == 200 and "How to join the beta" in beta.text and 'id="faq"' in beta.text
-    assert "invite-only" in beta.text and "Discord" in beta.text and 'href="/register"' in beta.text
-    assert "Smash Remix 2.0.1 ROM" in beta.text and "Download Sloppi64" not in beta.text
-    assert "host or join a room" in beta.text and "coming soon" in beta.text and "QUICK PLAY REGION" in beta.text
+    assert beta.status_code == 200 and "<h1>Get the game</h1>" in beta.text and 'id="faq"' in beta.text
+    assert "public beta" in beta.text and "Discord" in beta.text and 'href="/register"' in beta.text
+    assert "Smash Remix 2.0.1 ROM" in beta.text and beta.text.count(f'href="{RELEASES}"') == 2  # the button and the FAQ
+    assert "host or join a room" in beta.text and "ONLINE, then ROOMS" in beta.text and "QUICK PLAY REGION" in beta.text
+    for path in ("/", "/beta", "/leaderboard", "/login", "/register"):  # nothing is left of the invite-only beta
+        assert not re.search("invit|closed beta|join the beta|beta channel", client.get(path).text, re.I), path
     assert 'href="/beta"' in client.get("/").text and 'href="/beta#faq"' in client.get("/leaderboard").text
     assert client.get("/faq", follow_redirects=False).headers["location"] == "/beta#faq"
     # A browser following a dead link gets a page; the API and scripts keep JSON.
@@ -263,12 +267,13 @@ def test_beta_page_404_page_and_sign_in_returns_to_my_matches(server, tmp_path):
     assert done.headers["location"] == "/account"
     # Leaderboard region tabs keep a non-default mode.
     assert 'href="/leaderboard?region=au&mode=direct"' in client.get("/leaderboard?mode=direct").text
-    # The download stays invite-only even with a release URL set; the page names who to message instead.
+    # The page links our releases page whatever SLOPPI_DOWNLOAD_URL says, and names who to message with questions.
     settings = replace(make_settings(tmp_path / "dl"), download_url="https://example.test/Sloppi64.zip",
                        beta_invite="https://discord.example/users/1")
     with TestClient(create_app(settings, start_udp=False)) as other:
         text = other.get("/beta").text
-        assert "example.test/Sloppi64.zip" not in text and 'href="https://discord.example/users/1"' in text
+        assert "example.test/Sloppi64.zip" not in text and text.count(f'href="{RELEASES}"') == 2
+        assert text.count('href="https://discord.example/users/1"') == 2  # for questions, and to report a problem
     settings = replace(make_settings(tmp_path / "handle"), beta_invite="<sloppiadmin>")
     with TestClient(create_app(settings, start_udp=False)) as other:
         assert "message <strong>&lt;sloppiadmin&gt;</strong> on Discord" in other.get("/beta").text

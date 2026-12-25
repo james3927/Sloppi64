@@ -1,5 +1,5 @@
 name: CI
-# Actions are fixed to reviewed commits and Python packages to hashes. The runner images themselves (ubuntu-24.04, windows-2025) are
+# Actions are fixed to reviewed commits and Python packages to hashes. The runner images themselves (ubuntu-24.04, windows-2022) are
 # updated by GitHub, so their compilers can change. Nothing here uses secrets, uploads artifacts or writes to the repository.
 on: [push, pull_request]
 permissions:
@@ -42,8 +42,10 @@ jobs:
       - run: python3 game/build.py --prepare-only
   client:
     strategy:
+      fail-fast: false  # one system's failure doesn't stop the other one's tests
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        # Not windows-2025: it has Clang 20 with Visual Studio 2026, whose library needs Clang 22. Visual Studio 2022's takes 19 and newer.
+        os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
