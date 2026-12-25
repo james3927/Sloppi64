@@ -1,0 +1,45 @@
+diff --git a/src/ft/ftremix/younglink/ftremixyounglink.c b/src/ft/ftremix/younglink/ftremixyounglink.c
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -104,5 +104,40 @@
+ {
+     return &((ITRemixYoungLinkBombchuVars *)&ip->item_vars)->fgm_handle;
+ }
+-
++
++/* The N64 clear at item+0x1D0 must clear the entire native pointer,
++ * in the same slot the port's rolling sound and cleanup routines use. */
++void **srdBsrYLinkBombchuFgmHandle(ITStruct *ip)
++{
++    return ftRemixYoungLinkBombchuFgmHandle(ip);
++}
++
++/* Three clone descriptors in Remix. Resolve the file again on every
++ * lookup, since a fighter file can be unloaded between matches. */
++extern ITDesc dItLinkBombItemDesc;
++static void *srdBsrLinkBombDesc(ITDesc *desc, s32 kind)
++{
++    *desc = dItLinkBombItemDesc;
++    desc->p_file = ftRemixLinkSharedBombFile(kind, desc->p_file);
++    return desc;
++}
++
++void *srdBsrYLinkBombDesc(void)
++{
++    static ITDesc desc;
++    return srdBsrLinkBombDesc(&desc, REMIX_ID_YLINK);
++}
++
++void *srdBsrELinkBombDesc(void)
++{
++    static ITDesc desc;
++    return srdBsrLinkBombDesc(&desc, REMIX_ID_ELINK);
++}
++
++void *srdBsrJLinkBombDesc(void)
++{
++    static ITDesc desc;
++    return srdBsrLinkBombDesc(&desc, REMIX_ID_JLINK);
++}
++
+ /* Remix end_fgm_ (YoungLinkSpecial.asm:163-185): clears the Bombchu's FGM handle and ends that FGM. */

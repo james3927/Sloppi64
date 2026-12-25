@@ -1,0 +1,44 @@
+diff --git a/src/gm/gmremixmusic.c b/src/gm/gmremixmusic.c
+--- a/src/gm/gmremixmusic.c
++++ b/src/gm/gmremixmusic.c
+@@ -5,6 +5,19 @@
+ #if defined(PORT) && defined(REGION_REMIX)
+ 
+ #include "gm/gmremixmusic.h"
++
++/* FGM.play_ preserves the caller's registers and discards the returned
++ * handle. The host sound player owns allocation and rollback suppression. */
++#ifndef SRD_OVERRIDE_rmxFGMPlaySound /* Sloppi64 seam twin replaces this (pc/bind/overrides-m6.csv) */
++extern struct ALWhatever8009EDD0_siz34 *func_800269C0_275C0(u16 fgm_id);
++
++void rmxFGMPlaySound(u16 fgm_id)
++{
++    func_800269C0_275C0(fgm_id);
++}
++#else
++void rmxFGMPlaySound(u16 fgm_id);
++#endif
+ 
+ u32 gmRemixMasterVolume(u32 volume, s32 level)
+ {
+diff --git a/src/ft/ftremix/conker/ftremixconkernsp.c b/src/ft/ftremix/conker/ftremixconkernsp.c
+--- a/src/ft/ftremix/conker/ftremixconkernsp.c
++++ b/src/ft/ftremix/conker/ftremixconkernsp.c
+@@ -68,7 +68,7 @@
+ #define CONKER_NUT_FGM_POWER_MAX 0x102
+ #define CONKER_NUT_FGM_HIT_MAX 0x1F
+ 
+-extern alSoundEffect *func_800269C0_275C0(u16 sfx_id);
++extern void rmxFGMPlaySound(u16 fgm_id);
+ extern sb32 itLGunWeaponAmmoProcMap(GObj *weapon_gobj);
+ extern sb32 wpMarioFireballProcHop(GObj *weapon_gobj);
+ extern sb32 wpSamusBombProcReflector(GObj *weapon_gobj);
+@@ -287,7 +287,7 @@
+     wp->lifetime = CONKER_NUT_DURATION;
+     wp->attack_coll.attack_pos[1].pos_curr.x = power_f;
+ 
+-    func_800269C0_275C0(ftRemixConkerNSPNutFGM(power));
++    rmxFGMPlaySound(ftRemixConkerNSPNutFGM(power));
+ 
+     wp->attack_coll.damage += power * CONKER_NUT_DAMAGE_PER_POWER;
+     wp->attack_coll.knockback_scale += power * CONKER_NUT_KBG_PER_POWER;

@@ -1,0 +1,51 @@
+diff --git a/port/bridge/lbreloc_bridge.cpp b/port/bridge/lbreloc_bridge.cpp
+index 95c0a3a..dd7824e 100644
+--- a/port/bridge/lbreloc_bridge.cpp
++++ b/port/bridge/lbreloc_bridge.cpp
+@@ -1174,6 +1174,9 @@ static bool portReadRelocFileSizeInfoUncached(u32 file_id, RelocFileSizeInfo *in
+ static std::unordered_map<u32, RelocFileSizeInfo> sRelocFileSizeInfoCache;
+ 
+ static RelocFileSizeMap sLBRelocFileSizeCache;
++/* Files the current sizing walk left out because they were already resident (lbRelocGetExternBytesNum returns 0 for
++ * them). A size computed with any such skip holds only for this moment, so it is neither cached nor stored. */
++static s32 sLBRelocResidentSkips = 0;
+ static bool sLBRelocFileSizeCacheLoaded = false;
+ static bool sLBRelocFileSizeCacheDirty = false;
+ 
+@@ -1220,6 +1223,7 @@ size_t lbRelocGetExternBytesNum(u32 file_id)
+ 
+ 	if (lbRelocFindStatusBufferFile(file_id) != NULL)
+ 	{
++		sLBRelocResidentSkips++;
+ 		return 0;
+ 	}
+ 
+@@ -1276,7 +1280,13 @@ size_t lbRelocGetFileSize(u32 id)
+ 	sLBRelocExternFileIDsNum = 0;
+ 	sLBRelocExternFileIDsMax = ARRAY_COUNT(file_ids_extern_buf);
+ 
++	sLBRelocResidentSkips = 0;
+ 	size_t size = lbRelocGetExternBytesNum(id);
++	if (sLBRelocResidentSkips != 0)
++	{
++		/* Some of the file's tree was resident: right for now, too small once that file is freed. Don't keep it. */
++		return size;
++	}
+ 	sLBRelocFileSizeCache[id] = size;
+ 	sLBRelocFileSizeCacheDirty = true;
+ 	return size;
+diff --git a/port/bridge/reloc_size_cache.cpp b/port/bridge/reloc_size_cache.cpp
+index 0ff2fd2..4bbf891 100644
+--- a/port/bridge/reloc_size_cache.cpp
++++ b/port/bridge/reloc_size_cache.cpp
+@@ -38,7 +38,9 @@ std::string portRelocSizeCacheKey()
+ 		return {};
+ 	}
+ 	std::ostringstream key;
+-	key << SSB64_ASSET_RECIPE_HASH;
++	/* Format 2: sizes are stored only when sized with no file already resident. Format 1 files (the 19 Dec builds)
++	 * could hold a size that left out a resident dependency, too small for a later load; the new key drops them. */
++	key << "v2|" << SSB64_ASSET_RECIPE_HASH;
+ 	for (const auto &archive : *archives)
+ 	{
+ 		std::error_code ec;

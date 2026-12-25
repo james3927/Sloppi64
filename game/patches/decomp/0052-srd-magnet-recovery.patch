@@ -1,0 +1,44 @@
+diff --git a/src/if/ifremixannouncer.c b/src/if/ifremixannouncer.c
+--- a/src/if/ifremixannouncer.c
++++ b/src/if/ifremixannouncer.c
+@@ -214,3 +214,40 @@
++/* The common homes object references this accessor in every twin build.
++ * The verified parent passes the table address to announcer_main_. */
++void *srdBsrMagnetRecovery(void)
++{
++    return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallRecovery)->entries;
++}
++
++#if defined(SRD_OVERRIDE_ftMainUpdateAbsorbStatWeapon) || defined(SRD_OVERRIDE_ftParamSetHealDamage)
++/* Both recovery hooks pass (STANDARD, 1, recovery_call).
++ * Return the status and FGM in the two native words read by the parent. It
++ * issues the only sound call, so do the pick and timer updates without playback. */
++u64 srdBsrMagnetAnnouncerPick(s32 mode, s32 count, void *calls)
++{
++    union { u64 d; struct { u32 v0, v1; } w; } result;
++    IFRemixAnnouncerTable *table = ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallRecovery);
++    IFRemixAnnouncement *entry;
++
++    result.w.v0 = 1;
++    result.w.v1 = 0;
++    if ((mode != 3) || (count != 1) || (table->pick_count != count) || (calls != table->entries) ||
++        !ifRemixAnnouncerIsGlobalReady() || ifRemixAnnouncerRulesIsSpent(table))
++    {
++        return result.d;
++    }
++    entry = ifRemixAnnouncerRulesPickStandard(table, ifRemixAnnouncerDraw);
++    if (entry != NULL)
++    {
++        entry->timer = entry->duration;
++        entry->used = TRUE;
++        sIFRemixAnnouncerGlobalTimer = IFREMIX_ANNOUNCER_GLOBAL_TIMER;
++        result.w.v0 = 0;
++        result.w.v1 = entry->fgm_id;
++    }
++    return result.d;
++}
++#endif
++
+ sb32 ifRemixAnnouncerPlayCall(IFRemixAnnouncerCall call)
+ {
+     IFRemixAnnouncerTable *table;

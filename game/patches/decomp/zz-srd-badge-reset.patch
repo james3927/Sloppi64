@@ -1,0 +1,24 @@
+--- a/src/it/itremix/itremixfranklinbadge.c
++++ b/src/it/itremix/itremixfranklinbadge.c
+@@ -379,4 +379,5 @@
+  * remembered process owner is dropped too: the asm registers a new routine on every first pickup (FranklinBadge.asm:79).
+  */
++#ifndef SRD_OVERRIDE_itRemixFranklinBadgeClearAll /* Sloppi64 twin replaces this reset */
+ void itRemixFranklinBadgeClearAll(void)
+ {
+@@ -389,4 +390,15 @@
+     }
+ }
++#else
++void itRemixFranklinBadgeClearAll(void);
++/* The original table is tested for occupancy by projectile and item
++ * collision. The host stores a boolean and a separate process owner. */
++sb32 *srdBsrBadgeResetSlot(void *states, s32 port)
++{
++    ITRemixFranklinBadgeState *slot = &((ITRemixFranklinBadgeState *)states)[port];
++    slot->process_fighter_gobj = NULL;
++    return &slot->is_active;
++}
++#endif
+
+ /* Each badge slot also owns its cached process registration. */

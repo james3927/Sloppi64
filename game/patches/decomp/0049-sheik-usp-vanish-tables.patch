@@ -1,0 +1,14 @@
+diff --git a/src/ft/ftremix/sheik/ftremixsheikusp.c b/src/ft/ftremix/sheik/ftremixsheikusp.c
+--- a/src/ft/ftremix/sheik/ftremixsheikusp.c
++++ b/src/ft/ftremix/sheik/ftremixsheikusp.c
+@@ -50,5 +50,9 @@
+ static s32 sFTRemixSheikUSPMoveTics[MAXCONTROLLERS];
+ static f32 sFTRemixSheikUSPMoveAngle[MAXCONTROLLERS];
+-
++
++/* SheikUSP counts down and reads its movement angle at N64 0x0B18 and 0x0B20. */
++void *srdBsrSheikUSPMoveTics(void) { return sFTRemixSheikUSPMoveTics; }
++void *srdBsrSheikUSPMoveAngle(void) { return sFTRemixSheikUSPMoveAngle; }
++
+ /* Stick vector length rounded to nearest, matching Remix's cvt.w.s. */
+ static s32 ftRemixSheikUSPStickMagnitude(FTStruct *fp)

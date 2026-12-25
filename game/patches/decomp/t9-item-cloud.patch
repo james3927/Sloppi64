@@ -1,0 +1,120 @@
+diff --git a/src/it/itremix/itremixcloud.c b/src/it/itremix/itremixcloud.c
+--- a/src/it/itremix/itremixcloud.c
++++ b/src/it/itremix/itremixcloud.c
+@@ -30,18 +30,6 @@
+     nITRemixCloudStatusNull,
+     nITRemixCloudStatusAerial,
+ };
+-
+-/* Item state kept in ITStruct.item_vars. The N64 offsets are the Remix item-special-struct slots. */
+-typedef struct ITRemixCloudVars
+-{
+-    s32 life_timer;                             /* N64 0x02C0 */
+-    s16 death_timer;                            /* N64 0x033E */
+-    GObj *player_gobj;                          /* N64 0x01C4, owning Goemon (no reader in this item) */
+-    s32 rotation_direction;                     /* N64 0x01CC (no reader in this item) */
+-    s32 hitbox_refresh_timer;                   /* N64 0x01D0 (no reader in this item) */
+-    sb32 hitbox_collision_flag;                 /* N64 0x01D4 (no reader in this item) */
+-    void (*blast_zone_proc)(GObj *item_gobj);   /* N64 0x0398 */
+-} ITRemixCloudVars;
+ 
+ /* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixCloudVars, so the trace's `vars` hash
+  * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
+@@ -159,10 +147,15 @@
+ {
+     ITDesc item_desc = sITRemixCloudInfoDesc;
+     FTStruct *fp = ftGetStruct(parent_gobj);
++#ifndef SRD_OVERRIDE_rmxItemCloudStageSetting
+     GObj *item_gobj;
++#else
++    extern void *rmxItemCloudStageSetting(void *, void *, void *, void *);
++#endif
+ 
+     item_desc.p_file = ftRemixPowerData(fp)->p_file_special2;
+     /* The asm passes 0 as the fifth argument, so the `flags` argument is not forwarded. */
++#ifndef SRD_OVERRIDE_rmxItemCloudStageSetting
+     item_gobj = itManagerMakeItem(parent_gobj, &item_desc, pos, vel, 0);
+     if (item_gobj == NULL)
+     {
+@@ -171,6 +164,9 @@
+     itRemixCloudSetupItem(item_gobj, parent_gobj);
+ 
+     return item_gobj;
++#else
++    return rmxItemCloudStageSetting(parent_gobj, &item_desc, pos, vel);
++#endif
+ }
+ 
+ /* Initialises the item's owner, team, hitboxes and state variables after it has spawned. */
+@@ -201,8 +197,16 @@
+ }
+ 
+ /* cloud_null_main_: runs while Goemon stands on the cloud. */
++#ifdef SRD_OVERRIDE_rmxItemCloudCloudNullMain
++extern s32 rmxItemCloudCloudNullMain(GObj *);
++ITStatusDesc *srdBsrCloudStatuses(void)
++{
++    return sITRemixCloudStatusDescs;
++}
++#endif
+ static sb32 itRemixCloudNullProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemCloudCloudNullMain
+     ITStruct *ip = itGetStruct(item_gobj);
+     FTStruct *fp = ftGetStruct(ip->owner_gobj);
+ 
+@@ -218,6 +222,9 @@
+     itRemixCloudCountLife(ip);
+ 
+     return FALSE;
++#else
++    return rmxItemCloudCloudNullMain(item_gobj);
++#endif
+ }
+ 
+ /* USP and USPAttack keep the cloud under Goemon's feet. */
+@@ -279,8 +286,12 @@
+ }
+ 
+ /* cloud_aerial_main_: counts down the death timer, flashes, then destroys the cloud. */
++#ifdef SRD_OVERRIDE_rmxItemCloudAerialMain
++extern sb32 rmxItemCloudAerialMain(GObj *);
++#endif
+ static sb32 itRemixCloudAerialProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemCloudAerialMain
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixCloudVars *cp = itRemixCloudGetVars(ip);
+ 
+@@ -297,6 +308,9 @@
+     itRemixCloudCountLife(ip);
+ 
+     return FALSE;
++#else
++    return rmxItemCloudAerialMain(item_gobj);
++#endif
+ }
+ 
+ /* Increments the life counter at the end of each update, as the asm `_end` label does. */
+diff --git a/src/it/itremix/itremixcloud.h b/src/it/itremix/itremixcloud.h
+--- a/src/it/itremix/itremixcloud.h
++++ b/src/it/itremix/itremixcloud.h
+@@ -3,6 +3,18 @@
+ 
+ #include <it/item.h>
+ #include <ft/fighter.h>
++
++/* Item state kept in ITStruct.item_vars. The N64 offsets are the Remix item-special-struct slots. */
++typedef struct ITRemixCloudVars
++{
++    s32 life_timer;                             /* N64 0x02C0 */
++    s16 death_timer;                            /* N64 0x033E */
++    GObj *player_gobj;                          /* N64 0x01C4, owning Goemon (no reader in this item) */
++    s32 rotation_direction;                     /* N64 0x01CC (no reader in this item) */
++    s32 hitbox_refresh_timer;                   /* N64 0x01D0 (no reader in this item) */
++    sb32 hitbox_collision_flag;                 /* N64 0x01D4 (no reader in this item) */
++    void (*blast_zone_proc)(GObj *item_gobj);   /* N64 0x0398 */
++} ITRemixCloudVars;
+ 
+ /* Spawn routine for Item.Cloud (0x49). Goemon's USP calls it with the vanilla item spawn ABI. */
+ GObj* itRemixCloudMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags);

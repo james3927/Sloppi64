@@ -1,0 +1,51 @@
+diff --git a/src/ft/ftcommon/ftcommondead.c b/src/ft/ftcommon/ftcommondead.c
+--- a/src/ft/ftcommon/ftcommondead.c
++++ b/src/ft/ftcommon/ftcommondead.c
+@@ -309,11 +309,12 @@
+ #endif
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+-    if (ftRemixStaminaSkipsInvisible(fp) == FALSE)
++    /* Sloppi64 M6 seam (pc/patches/decomp/m6-0019): Stamina.stamina_invis_prevent, entered with the VS battle screen id (0x16) and
++     * the invisible byte the N64 caller built (bit 0 set); the twin sets is_invisible unless Stamina keeps it off */
++    rmxStaminaInvisPrevent(fp, 0x16, 1);
++#else
++    fp->is_invisible = TRUE;
+ #endif
+-    {
+-        fp->is_invisible = TRUE;
+-    }
+     fp->is_menu_ignore = TRUE;
+     fp->is_playertag_hide = TRUE;
+ 
+diff --git a/src/ft/ftremix/ftremixstaminaguard.c b/src/ft/ftremix/ftremixstaminaguard.c
+--- a/src/ft/ftremix/ftremixstaminaguard.c
++++ b/src/ft/ftremix/ftremixstaminaguard.c
+@@ -104,6 +104,16 @@
+     return sFTRemixStaminaIsInvisibleExcludedAction(fp);
+ }
+ 
++#ifndef SRD_OVERRIDE_rmxStaminaInvisPrevent /* Sloppi64 M6 seam (pc/patches/decomp/m6-0019): the twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxStaminaInvisPrevent(FTStruct *fp, s32 screen, s32 value)
++{
++    if (ftRemixStaminaSkipsInvisible(fp) == FALSE)
++    {
++        fp->is_invisible = TRUE;
++    }
++}
++#endif /* SRD_OVERRIDE_rmxStaminaInvisPrevent */
++
+ /**
+  * TRUE when the KO must not write the dead wait: the Stamina rule is active and the fighter is in the egg lay action
+  * (Stamina.asm egg_crash_prevent, a crash when a fighter is killed during the egg lay).
+diff --git a/src/ft/ftremix/ftremixhooks.h b/src/ft/ftremix/ftremixhooks.h
+--- a/src/ft/ftremix/ftremixhooks.h
++++ b/src/ft/ftremix/ftremixhooks.h
+@@ -717,6 +717,7 @@
+ f32 ftRemixStaminaKnockbackAfterArmor(FTStruct *fp, f32 knockback_before_squat, f32 knockback_resist);
+ sb32 ftRemixStaminaSkipsInvisible(FTStruct *fp);
+ sb32 ftRemixStaminaSkipsDeadWaitInit(FTStruct *fp);
++void rmxStaminaInvisPrevent(FTStruct *fp, s32 screen, s32 value); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0019) */
+ void srdRmxStaminaEggCrash(GObj *fighter_gobj, FTStruct *fp, s32 wait); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0009) */
+ 
+ /* Remix Stamina down and ledge guards, ftremix/ftremixstaminadown.c (Stamina.asm stamina_down_wait_down,

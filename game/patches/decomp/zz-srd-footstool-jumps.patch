@@ -1,0 +1,34 @@
+--- a/src/ft/ftremix/ftremixfootstool.c
++++ b/src/ft/ftremix/ftremixfootstool.c
+@@ -346,4 +346,10 @@
+     return fp->proc_map == ftRemixFootStoolAirCollision;
+ }
+ 
++/* Sloppi64: the FootStool.num_jumps_no_reset twin compares proc_map with this static callback. */
++void *srdBsrFootStoolAirCollision(void)
++{
++    return (void *)ftRemixFootStoolAirCollision;
++}
++
+ #endif
+--- a/src/mp/mpcommon.c
++++ b/src/mp/mpcommon.c
+@@ -939,9 +939,18 @@
+     fp->physics.vel_air.z = fp->joints[nFTPartsJointTopN]->translate.vec.f.z = 0.0F;
+ 
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_rmxFootStoolNumJumpsNoReset /* Sloppi64 twin replaces this site */
+     if (!ftRemixFootStoolPreservesJumps(fp))
++    fp->jumps_used = 1;
++#else
++    {
++        extern void rmxFootStoolNumJumpsNoReset(void *fp);
++        rmxFootStoolNumJumpsNoReset(fp);
++    }
+ #endif
++#else
+     fp->jumps_used = 1;
++#endif
+ }
+ 
+ // 0x800DEEF4

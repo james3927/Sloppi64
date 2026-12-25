@@ -1,0 +1,205 @@
+diff --git a/port/first_run.cpp b/port/first_run.cpp
+--- a/port/first_run.cpp
++++ b/port/first_run.cpp
+@@ -20,6 +20,9 @@
+ #include <future>
+ #include <string>
+ #include <vector>
++#include <cstdint>
++#include <iterator>
++#include <utility>
+ 
+ #ifdef _WIN32
+ #include <windows.h>
+@@ -37,15 +40,24 @@ namespace fs = std::filesystem;
+ static constexpr const char* kRegion  = "remix";
+ static constexpr const char* kRomBase = "baserom.remix";
+ static constexpr const char* kRomDesc = "Smash Remix 2.0.1 ROM";
++/* Sloppi64 (project, release D2): the only ROM the Remix asset recipe accepts. config.yml also lists the vanilla
++ * US and JP ROMs, so without this check a wrong pick reaches torch and fails with a message about yamls/. */
++static constexpr const char* kRomSha1 = "13716381ed5e29be2606e0f4724b18fd00789d04";
++static constexpr const char* kUsRomSha1 = "e2929e10fccc0aa84e5776227e798abc07cedabf";
++static constexpr const char* kAppTitle = "Sloppi64";
+ #elif defined(REGION_JP)
+ static constexpr const char* kRegion  = "jp";
+ static constexpr const char* kRomBase = "baserom.jp";
+ static constexpr const char* kRomDesc = "Japanese (NALJ) \"Nintendo All-Star! "
+                                         "Dairantou Smash Brothers\" ROM";
++static constexpr const char* kRomSha1 = nullptr;
++static constexpr const char* kAppTitle = "BattleShip";
+ #else
+ static constexpr const char* kRegion  = "us";
+ static constexpr const char* kRomBase = "baserom.us";
+ static constexpr const char* kRomDesc = "Super Smash Bros. NTSC-U v1.0 ROM";
++static constexpr const char* kRomSha1 = nullptr;
++static constexpr const char* kAppTitle = "BattleShip";
+ #endif
+ 
+ namespace ssb64 {
+@@ -85,6 +97,77 @@ void WriteRecipeSidecar(const fs::path& o2rPath) {
+ }
+ 
+ // Search candidates in order; return the first that exists.
++/* SHA-1 of the ROM in big-endian (.z64) byte order, whatever order the file is in (.z64, .v64 16-bit swapped,
++ * .n64 32-bit little-endian), so it matches the hashes in config.yml. Empty string if the file cannot be read. */
++std::string RomSha1Z64(const std::string& path) {
++    std::ifstream f(fs::path(path), std::ios::binary);
++    if (!f) {
++        return {};
++    }
++    std::vector<unsigned char> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
++    if (d.size() < 4) {
++        return {};
++    }
++    if (d[0] == 0x37 && d[1] == 0x80) { /* .v64: swap each 16-bit pair */
++        for (size_t i = 0; i + 1 < d.size(); i += 2) std::swap(d[i], d[i + 1]);
++    } else if (d[0] == 0x40 && d[1] == 0x12) { /* .n64: reverse each 32-bit word */
++        for (size_t i = 0; i + 3 < d.size(); i += 4) {
++            std::swap(d[i], d[i + 3]);
++            std::swap(d[i + 1], d[i + 2]);
++        }
++    }
++    uint32_t h[5] = { 0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u };
++    const uint64_t bits = static_cast<uint64_t>(d.size()) * 8u;
++    d.push_back(0x80);
++    while (d.size() % 64 != 56) d.push_back(0);
++    for (int i = 7; i >= 0; i--) d.push_back(static_cast<unsigned char>(bits >> (i * 8)));
++    auto rol = [](uint32_t v, int n) { return (v << n) | (v >> (32 - n)); };
++    for (size_t off = 0; off < d.size(); off += 64) {
++        uint32_t w[80];
++        for (int i = 0; i < 16; i++) {
++            w[i] = (uint32_t(d[off + 4 * i]) << 24) | (uint32_t(d[off + 4 * i + 1]) << 16) |
++                   (uint32_t(d[off + 4 * i + 2]) << 8) | uint32_t(d[off + 4 * i + 3]);
++        }
++        for (int i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
++        uint32_t a = h[0], b = h[1], c = h[2], e4 = h[3], e = h[4];
++        for (int i = 0; i < 80; i++) {
++            uint32_t fn, k;
++            if (i < 20) { fn = (b & c) | (~b & e4); k = 0x5A827999u; }
++            else if (i < 40) { fn = b ^ c ^ e4; k = 0x6ED9EBA1u; }
++            else if (i < 60) { fn = (b & c) | (b & e4) | (c & e4); k = 0x8F1BBCDCu; }
++            else { fn = b ^ c ^ e4; k = 0xCA62C1D6u; }
++            const uint32_t t = rol(a, 5) + fn + e + k + w[i];
++            e = e4; e4 = c; c = rol(b, 30); b = a; a = t;
++        }
++        h[0] += a; h[1] += b; h[2] += c; h[3] += e4; h[4] += e;
++    }
++    char out[41];
++    std::snprintf(out, sizeof(out), "%08x%08x%08x%08x%08x", h[0], h[1], h[2], h[3], h[4]);
++    return out;
++}
++
++/* Empty when the ROM is the one this build extracts from (or the build has no pinned hash); otherwise a message
++ * for the player. */
++std::string CheckRomHash(const std::string& rom) {
++    if (kRomSha1 == nullptr) {
++        return {};
++    }
++    const std::string got = RomSha1Z64(rom);
++    port_log("first_run: ROM SHA-1 %s (want %s)\n", got.empty() ? "<unreadable>" : got.c_str(), kRomSha1);
++    if (got == kRomSha1) {
++        return {};
++    }
++    if (got.empty()) {
++        return "Could not read that file.";
++    }
++#if defined(REGION_REMIX)
++    if (got == kUsRomSha1) {
++        return "That is the original Super Smash Bros. ROM. Sloppi64 needs the Smash Remix 2.0.1 ROM.";
++    }
++#endif
++    return std::string("That is not the ") + kRomDesc + " (SHA-1 " + got + ").\nOther Remix versions do not work: it must be 2.0.1.";
++}
++
+ std::string FindExisting(const std::vector<std::string>& candidates) {
+     for (const auto& c : candidates) {
+         if (!c.empty() && fs::exists(c)) {
+@@ -480,6 +563,18 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+     }
+     port_log("first_run: using ROM %s\n", rom.c_str());
+ 
++    const std::string hashError = CheckRomHash(rom);
++    if (!hashError.empty()) {
++        port_log("first_run: ERROR wrong ROM: %s\n", hashError.c_str());
++        if (staleRecipe) {
++            return { true, targetPath.string(), {}, {} };
++        }
++        if (!silent) {
++            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wrong ROM", hashError.c_str(), nullptr);
++        }
++        return { false, {}, hashError, {} };
++    }
++
+     const std::string cfgDir = FindAssetConfigDir();
+     if (cfgDir.empty()) {
+         port_log("first_run: ERROR could not locate config.yml + yamls/%s/\n", kRegion);
+@@ -545,12 +640,12 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+         }
+         const bool torchRan = commandError.rfind(kTorchExitedPrefix, 0) == 0;
+         const std::string msg =
+-            "BattleShip failed to extract assets from your ROM.\n\n"
++            std::string(kAppTitle) + " failed to extract assets from your ROM.\n\n"
+             "Error:\n  " + commandError +
+             "\n\nCheck the extraction log for details:\n  " + logPath +
+-            (torchRan ? "\n\nThe most common cause is a non-NTSC-U-v1.0 ROM. Verify your "
+-                        "dump's SHA-1 matches a supported hash printed in that log."
+-                      : "");
++            (torchRan ? std::string("\n\nThe most common cause is a ROM other than the ") + kRomDesc +
++                            ". Verify your dump's SHA-1 matches a supported hash printed in that log."
++                      : std::string());
+         if (!silent) {
+             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,
+                                      "Asset extraction failed", msg.c_str(),
+@@ -622,6 +717,13 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+         autoCancelFrame = std::atoi(env);
+     }
+     int frameCount = 0;
++    /* Test hook: SSB64_WIZARD_ROM=<path> fills in the ROM path and presses Extract on the first frame, so a clean
++     * folder's first run can be tested without driving the modal by hand (first_run_test.py). */
++    bool autoExtract = false;
++    if (const char* env = std::getenv("SSB64_WIZARD_ROM")) {
++        std::snprintf(romPath, sizeof(romPath), "%s", env);
++        autoExtract = env[0] != '\0';
++    }
+ 
+     auto fdm = context->GetFileDropMgr();
+ 
+@@ -693,8 +795,8 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                                        ImGuiWindowFlags_NoMove |
+                                        ImGuiWindowFlags_NoSavedSettings)) {
+                 ImGui::TextWrapped(
+-                    "BattleShip needs to extract assets from your "
+-                    "Nintendo 64 ROM before it can launch.");
++                    "%s needs to extract assets from your "
++                    "Nintendo 64 ROM before it can launch.", kAppTitle);
+                 ImGui::Spacing();
+                 ImGui::TextWrapped(
+                     "Required: a %s dump in .z64, .n64, or .v64 format.",
+@@ -709,7 +811,7 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                 ImGui::SameLine();
+                 if (ImGui::Button("Browse...", ImVec2(90, 0))) {
+                     std::string picked = ssb64::OpenFileDialog(
+-                        "Select your Super Smash Bros. ROM",
++                        std::string("Select your ") + kRomDesc,
+                         {"z64", "n64", "v64"});
+                     if (!picked.empty()) {
+                         std::snprintf(romPath, sizeof(romPath), "%s",
+@@ -747,7 +849,9 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                 const bool busy = (state == State::Extracting);
+                 ImGui::BeginDisabled(busy);
+ 
+-                if (ImGui::Button("Extract", ImVec2(120, 0))) {
++                const bool extractPressed = ImGui::Button("Extract", ImVec2(120, 0)) || (autoExtract && !busy);
++                autoExtract = false;
++                if (extractPressed) {
+                     if (!fs::exists(romPath)) {
+                         statusMsg = "ROM not found at that path.";
+                     } else {
+@@ -786,6 +890,7 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                 } else {
+                     state = State::WaitingForRom;
+                     statusMsg = "Extraction failed";
++                    port_log("first_run: wizard extraction failed: %s\n", result.error.c_str());
+                     if (!result.error.empty()) {
+                         statusMsg += ": " + result.error;
+                     }

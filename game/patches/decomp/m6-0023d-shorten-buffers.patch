@@ -1,0 +1,30 @@
+--- a/src/ft/ftremix/wolf/ftremixwolf.c
++++ b/src/ft/ftremix/wolf/ftremixwolf.c
+@@ -66,6 +66,12 @@
+ /* WolfUSP.button_press_buffer: last frame's tapped buttons per port. */
+ static u16 sFTRemixWolfButtonPressBuffer[MAXCONTROLLERS];
+ 
++/* Share BSR's complete button state with the verified shorten callbacks. */
++u16 *srdBsrWolfButtonBuffer(void)
++{
++    return sFTRemixWolfButtonPressBuffer;
++}
++
+ /* Returns this frame's or last frame's tapped buttons and records this frame's. */
+ static u16 ftRemixWolfUpdateButtonBuffer(FTStruct *fp)
+ {
+--- a/src/ft/ftremix/sheik/ftremixsheikdsp.c
++++ b/src/ft/ftremix/sheik/ftremixsheikdsp.c
+@@ -50,6 +50,12 @@
+  * 16-bit buffer tests the same bit. */
+ static u16 sFTRemixSheikDSPButtonPressBuffer[MAXCONTROLLERS];
+ 
++/* Share BSR's complete button state with the verified shorten callbacks. */
++u16 *srdBsrSheikDSPButtonBuffer(void)
++{
++    return sFTRemixSheikDSPButtonPressBuffer;
++}
++
+ /* Returns this frame's or last frame's tapped buttons and records this frame's. */
+ static u16 ftRemixSheikDSPUpdateButtonBuffer(FTStruct *fp)
+ {

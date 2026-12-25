@@ -1,0 +1,21 @@
+# Hosted ROOMS lobby beside sloppi_server. WebSocket on the internal network only:
+# Caddy serves it as wss://<site>/lobby/ws. UDP 6364 is public. LOBBY_PUBLIC_IP comes from .env next to this file.
+# STUN is required by the binary but unused by our client: point it at our own IP, never the upstream default.
+services:
+  rmgk-lobby:
+    build:
+      context: ./src
+      dockerfile: ../Dockerfile
+    restart: unless-stopped
+    command: ["--ws-addr", "0.0.0.0:8082", "--udp-addr", ":6364",
+              "--udp-public-addr", "${LOBBY_PUBLIC_IP:?set LOBBY_PUBLIC_IP}:6364", "--stun-host", "${LOBBY_PUBLIC_IP}"]
+    ports:
+      - "6364:6364/udp"
+    networks: [sloppi]
+    mem_limit: 256m
+    cpus: 0.5
+
+networks:
+  sloppi:
+    external: true
+    name: sloppi_default  # sloppi's compose network, so Caddy reaches rmgk-lobby:8082

@@ -1,0 +1,60 @@
+diff --git a/src/ft/ftremix/marina/ftremixmarinadsp.c b/src/ft/ftremix/marina/ftremixmarinadsp.c
+index 63dc748..9bec53e 100644
+--- a/src/ft/ftremix/marina/ftremixmarinadsp.c
++++ b/src/ft/ftremix/marina/ftremixmarinadsp.c
+@@ -272,10 +272,10 @@ static void ftRemixMarinaDSPAbsorbSetStatus(GObj *fighter_gobj)
+     FTRemixMarinaDSPStatusVars *vars = ftRemixMarinaDSPStatusVars(fp);
+     s32 status_id = nFTRemixMarinaStatusDSPGAbsorb;
+ 
+-    if (fp->ga == nMPKineticsAir)
+-    {
+-        status_id = nFTRemixMarinaStatusDSPAAbsorb;
+-    }
++    /* Sloppi64: the N64 tests the whole flag word at 0x18C (`lw t6, 0x018C(v0)`; `bnezl`), which is never 0
++     * here, so the absorb is always DSPA_Absorb (0x107), grounded or not. The M3 map shows the N64 taking 0x107 from
++     * ClanpotWaitG in every recording; this undoes BSR's documented deviation (ga at 0x14C). */
++    status_id = nFTRemixMarinaStatusDSPAAbsorb;
+     fp->lr = fp->reflect_lr;
+     ftMainSetStatus(fighter_gobj, status_id, 0.0F, 1.0F, MARINA_DSP_ABSORB_STATUS_FLAGS);
+     fp->motion_vars.flags.flag1 = 0;
+diff --git a/src/ft/ftremix/slippy/ftremixslippy.c b/src/ft/ftremix/slippy/ftremixslippy.c
+index f7db298..afd65d1 100644
+--- a/src/ft/ftremix/slippy/ftremixslippy.c
++++ b/src/ft/ftremix/slippy/ftremixslippy.c
+@@ -210,7 +210,10 @@ static void ftRemixSlippyDSPProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     FTAttributes *attr = fp->attr;
+-    s32 *gravity_delay = ftRemixFighterWord(fp, SLIPPY_WORD_TIMER);
++    /* Sloppi64: N64 0x0B28 is status_vars.fox.speciallw.gravity_delay, the field Fox's down special start
++     * writes. ftRemixFighterWord maps the N64 byte offset into the PC status_vars union, where the field sits elsewhere
++     * (pointer members are 8 bytes), so the delay never counted down and Slippy never fell (M3 map: vy -2.5 vs 0). */
++    s32 *gravity_delay = &fp->status_vars.fox.speciallw.gravity_delay;
+ 
+     if (*gravity_delay != 0)
+     {
+diff --git a/src/ft/ftremix/wolf/ftremixwolf.c b/src/ft/ftremix/wolf/ftremixwolf.c
+index 04c134a..0b3fc10 100644
+--- a/src/ft/ftremix/wolf/ftremixwolf.c
++++ b/src/ft/ftremix/wolf/ftremixwolf.c
+@@ -531,8 +531,9 @@ static void ftRemixWolfSpecialUPartTwoProcUpdate(GObj *fighter_gobj)
+     ftCommonFallSpecialSetStatus(fighter_gobj, 1.0F, FALSE, TRUE, FALSE, WOLF_USP_LANDING_LAG, slash_state != 0);
+ }
+ 
+-/* WolfDSP.physics_ (ProcPhysics): Fox's down special air physics. The asm skips the
+- * gravity call with an unconditional branch, so only the delay and the clamp remain. */
++/* WolfDSP.physics_ (ProcPhysics): Fox's down special air physics (0x8015CC64) with gravity 2.0. The asm copies the
++ * first 0x28 bytes of Fox's routine, whose `beqz v0` (gravity delay is 0) is PC-relative and lands on the copy's own
++ * `lui a1, 0x4000`; the unconditional branch after it only skips gravity while the delay counts down. */
+ static void ftRemixWolfSpecialDProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -542,6 +543,8 @@ static void ftRemixWolfSpecialDProcPhysics(GObj *fighter_gobj)
+     {
+         fp->status_vars.fox.speciallw.gravity_delay--;
+     }
++    else ftPhysicsApplyGravityClampTVel(fp, 2.0F, attr->tvel_base); /* lui a1, 0x4000 */
++
+     if (ftPhysicsCheckClampAirVelXDecMax(fp, attr) == FALSE)
+     {
+         ftPhysicsApplyAirVelXFriction(fp, attr);

@@ -1,0 +1,12 @@
+--- a/src/ft/ftremix/goemon/ftremixgoemonnsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+@@ -865,7 +865,8 @@
+     s32 current = fp->status_id;
+     f32 multiplier;
+ 
+-    if ((current == wait_status) || (target == wait_status))
++    /* N64 GoemonSpecial.asm:486/528 checks `beql a2, at, _end` (not a1=target), so target==wait_status falls through. */
++    if (current == wait_status)
+     {
+         return 0.0F;
+     }

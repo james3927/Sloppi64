@@ -1,0 +1,19 @@
+diff --git a/src/ft/ftremix/younglink/ftremixyounglink.c b/src/ft/ftremix/younglink/ftremixyounglink.c
+index c62f5fa..aeb19b6 100644
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -62,10 +62,12 @@ enum
+     BOMBCHU_STATUS_MOVING = 6
+ };
+ 
+-/* Remix moving-Bombchu frame timer, an integer in the N64 0x2C0 slot that the decomp names vel_scale (f32). */
++/* Remix moving-Bombchu frame timer, the N64 0x2C0 word. Sloppi64: that word is ITStruct.lifetime (the Link bomb
++ * code moving_main_ is based on reads it there, and Conker's grenade uses it as lifetime), so the timer continues the
++ * bomb lifetime. In vel_scale it started from another value and the footstep dust (2 draws) came on other frames. */
+ static s32 *ftRemixYoungLinkBombchuTimer(ITStruct *ip)
+ {
+-    return (s32 *)&ip->vel_scale;
++    return &ip->lifetime;
+ }
+ 
+ /* Remix update_direction_: flips the item graphic to match its facing (rotate y = pi when facing left). */

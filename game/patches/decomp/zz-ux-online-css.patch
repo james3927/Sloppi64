@@ -1,0 +1,185 @@
+diff --git a/src/mn/mnplayers/mnplayersvs.c b/src/mn/mnplayers/mnplayersvs.c
+--- a/src/mn/mnplayers/mnplayersvs.c
++++ b/src/mn/mnplayers/mnplayersvs.c
+@@ -69,6 +69,18 @@ extern float port_widescreen_clip_x_scale(void);
+ #include "mn/mnplayers/mnremixcss.h"
+ #include "mn/mnvsmode/mnremixvsstamina.h"
+ #include "mn/mnvsmode/mnremixvsmode.h"
++#ifdef PORT
++/* Online CSS (menu work, our notes): netplay keeps both games in lockstep through the CSS, stage select,
++ * battle and results. In that mode the rules are fixed (4 stocks, 8 minutes, items off, no teams, P1 and P2 only),
++ * Ranked skips the stage select for Dream Land, and B leaves the match. Everything here reads only synced state. */
++extern int port_netplay_online_css(int *ranked);
++extern void port_netplay_online_leave(void);
++#define MNPLAYERSVS_ONLINE_STOCKS 3 /* 4 stocks; the UI adds 1 */
++#define MNPLAYERSVS_ONLINE_TIME 8
++#define MNPLAYERSVS_ONLINE_LEAVE_CONFIRM_TICS I_SEC_TO_TICS(3)
++static s32 sMNPlayersVSOnlineLeaveArmTic = -1;
++void mnPlayersVSMakeStockSelect(s32 number);
++#endif
+ #define MNPLAYERSVS_GET_TEAM_COSTUME(player, fkind, team) mnRemixSonicClassicGetTeamCostume(player, fkind, team)
+ #define MNPLAYERSVS_TEAM_COLOR(team) mnRemixTeamsGetColor(team)
+ #define MNPLAYERSVS_TEAM_NEXT(team) mnRemixTeamsRulesNextTeam(team)
+@@ -5256,6 +5268,30 @@ void mnPlayersVSRecallPuck(s32 player)
+ // 0x801380F4
+ void mnPlayersVSBackToVSMode(void)
+ {
++#ifdef PORT
++	if (port_netplay_online_css(NULL) != FALSE)
++	{
++		if ((sMNPlayersVSOnlineLeaveArmTic < 0) ||
++		    ((sMNPlayersVSTotalTimeTics - sMNPlayersVSOnlineLeaveArmTic) > MNPLAYERSVS_ONLINE_LEAVE_CONFIRM_TICS))
++		{
++			/* First Back: arm the leave and warn; a second Back within 3 s leaves. */
++			sMNPlayersVSOnlineLeaveArmTic = sMNPlayersVSTotalTimeTics;
++			func_800269C0_275C0(nSYAudioFGMMenuDenied);
++			return;
++		}
++		sMNPlayersVSOnlineLeaveArmTic = -1;
++		port_netplay_online_leave();
++		gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
++		gSCManagerSceneData.scene_curr = nSCKindNetplay;
++#if defined(REGION_REMIX)
++		gmRemixModeLeaveCSS();
++#endif
++		mnPlayersVSPauseSlotProcesses();
++		syAudioStopBGMAll();
++		syTaskmanSetLoadScene();
++		return;
++	}
++#endif
+ 	gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
+ 	gSCManagerSceneData.scene_curr = nSCKindVSMode;
+ 
+@@ -7104,6 +7140,33 @@ void mnPlayersVSSetSceneData(void)
+ 			break;
+ 		}
+ 	}
++#ifdef PORT
++	if (port_netplay_online_css(NULL) != FALSE)
++	{
++		gSCManagerTransferBattleState.game_rules = SCBATTLE_GAMERULE_STOCK;
++		gSCManagerTransferBattleState.stocks = MNPLAYERSVS_ONLINE_STOCKS;
++		gSCManagerTransferBattleState.time_limit = MNPLAYERSVS_ONLINE_TIME;
++		gSCManagerTransferBattleState.is_team_battle = FALSE;
++		gSCManagerTransferBattleState.is_team_attack = FALSE;
++		gSCManagerTransferBattleState.handicap = 0;
++		gSCManagerTransferBattleState.damage_ratio = 100;
++		gSCManagerTransferBattleState.item_toggles = 0;
++		gSCManagerTransferBattleState.item_appearance_rate = 0;
++		gSCManagerTransferBattleState.pl_count = gSCManagerTransferBattleState.cp_count = 0;
++		for (i = 0; i < ARRAY_COUNT(gSCManagerTransferBattleState.players); i++)
++		{
++			if (i >= 2)
++			{
++				gSCManagerTransferBattleState.players[i].pkind = nFTPlayerKindNot;
++			}
++			else if (gSCManagerTransferBattleState.players[i].pkind == nFTPlayerKindMan)
++			{
++				gSCManagerTransferBattleState.players[i].handicap = 9; /* neutral; 1-based, 0 reads before the knockback table */
++				gSCManagerTransferBattleState.pl_count++;
++			}
++		}
++	}
++#endif
+ }
+ 
+ #ifdef PORT
+@@ -7384,6 +7447,19 @@ void mnPlayersVSFuncRun(GObj *gobj)
+ 	// lock game rules UI when competitive ruleset is enabled
+ 	{
+ 		extern int port_get_comp_ruleset(void);
++#ifdef PORT
++		if ((port_netplay_online_css(NULL) != FALSE) &&
++		    ((sMNPlayersVSGameRule != 2) || (sMNPlayersVSStockValue != MNPLAYERSVS_ONLINE_STOCKS) ||
++		     (sMNPlayersVSTimeValue != MNPLAYERSVS_ONLINE_TIME) || (sMNPlayersVSIsTeamBattle != FALSE)))
++		{
++			sMNPlayersVSGameRule = 2;
++			sMNPlayersVSStockValue = MNPLAYERSVS_ONLINE_STOCKS;
++			sMNPlayersVSTimeValue = MNPLAYERSVS_ONLINE_TIME;
++			sMNPlayersVSIsTeamBattle = FALSE;
++			mnPlayersVSMakeStockSelect(sMNPlayersVSStockValue);
++		}
++		else
++#endif
+ 		if (port_get_comp_ruleset())
+ 		{
+ 			if ((sMNPlayersVSGameRule != 2) || (sMNPlayersVSStockValue != 3))
+@@ -7424,7 +7500,11 @@ void mnPlayersVSFuncRun(GObj *gobj)
+ 
+ 	mnPlayersVSUpdateControllerOrders();
+ 
+-	if (mnRemixTimeoutsCSSReturns(sMNPlayersVSTotalTimeTics, sMNPlayersVSReturnTic))
++	if (mnRemixTimeoutsCSSReturns(sMNPlayersVSTotalTimeTics, sMNPlayersVSReturnTic)
++#ifdef PORT
++	    && (port_netplay_online_css(NULL) == FALSE)
++#endif
++	)
+ 	{
+ 		gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
+ 		gSCManagerSceneData.scene_curr = nSCKindTitle;
+@@ -7473,6 +7553,26 @@ void mnPlayersVSFuncRun(GObj *gobj)
+ 					return;
+ 				}
+ 			}
++#endif
++#ifdef PORT
++			{
++				int ranked = 0;
++				if (port_netplay_online_css(&ranked) != FALSE)
++				{
++					if (ranked != 0)
++					{
++						gSCManagerSceneData.scene_curr = nSCKindVSBattle;
++						gSCManagerSceneData.gkind = nGRKindPupupu;
++						mnPlayersVSSetSceneData();
++#if defined(REGION_REMIX)
++						gmRemixModeStartMatch();
++#endif
++						syTaskmanSetLoadScene();
++						return;
++					}
++					gSCManagerTransferBattleState.is_stage_select = TRUE;
++				}
++			}
+ #endif
+ 			if (gSCManagerTransferBattleState.is_stage_select != FALSE)
+ 			{
+@@ -7829,6 +7929,9 @@ void mnPlayersVSInitVars(void)
+ 
+ 	sMNPlayersVSTotalTimeTics = 0;
+ 	sMNPlayersVSReturnTic = sMNPlayersVSTotalTimeTics + I_MIN_TO_TICS(5);
++#ifdef PORT
++	sMNPlayersVSOnlineLeaveArmTic = -1;
++#endif
+ 	sMNPlayersVSTimeValue = gSCManagerTransferBattleState.time_limit;
+ 	sMNPlayersVSStockValue = gSCManagerTransferBattleState.stocks;
+ #if defined(PORT) && defined(REGION_REMIX)
+diff --git a/src/mn/mnvsmode/mnvsresults.c b/src/mn/mnvsmode/mnvsresults.c
+--- a/src/mn/mnvsmode/mnvsresults.c
++++ b/src/mn/mnvsmode/mnvsresults.c
+@@ -39,6 +39,9 @@ extern void port_log(const char *fmt, ...);
+ #include "mn/mnvsmode/mnremixvsmode.h"
+ #include "mn/mnvsmode/mnremixvsstatsscene.h"
+ #include "mn/mnvsmode/mnremixvsstatsview.h"
++#ifdef PORT
++extern int port_netplay_online_css(int *ranked); /* menu work: online results go back to the CSS */
++#endif
+ /* Teams.asm: the results screen knows the yellow team (announcer, colour index, name, palette, winner loop). */
+ #define MNVSRESULTS_TEAM_ANNOUNCER(table, team) ((mnRemixTeamsRulesIsAdded(team) != 0) ? mnRemixTeamsGetAnnouncerFgm(team, 0) : (table)[team])
+ #define MNVSRESULTS_TEAM_COLOR(table, team) ((mnRemixTeamsRulesIsAdded(team) != 0) ? mnRemixTeamsGetColor(team) : (table)[team])
+@@ -3879,7 +3882,13 @@ void mnVSResultsFuncRun(GObj *gobj)
+ 				}
+ 			}
+ 		}
+-		if (unlocks_num != 0)
++		/* Online: unlocks depend on each player's own save, so the two games would branch apart here. Both go
++		 * straight back to the CSS for the rematch and the unlock message is not shown. */
++		if ((unlocks_num != 0)
++#ifdef PORT
++		    && (port_netplay_online_css(NULL) == FALSE)
++#endif
++		)
+ 		{
+ 			gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
+ 			gSCManagerSceneData.scene_curr = nSCKindMessage;

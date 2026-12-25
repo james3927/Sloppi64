@@ -1,0 +1,19 @@
+--- a/src/ft/ftremix/ftremixeffects.c
++++ b/src/ft/ftremix/ftremixeffects.c
+@@ -27,2 +27,5 @@
+
++#ifdef SRD_OVERRIDE_ftRemixDededeCaptureWaitBreakout
++extern s32 srd_twin_ftRemixDededeCaptureWaitBreakout(FTStruct *);
++#endif
+ s32 ftRemixDededeCaptureWaitBreakout(FTStruct *captured_fp, s32 vanilla_wait)
+@@ -37,3 +40,10 @@
+
++#ifndef SRD_OVERRIDE_ftRemixDededeCaptureWaitBreakout /* Sloppi64 twin replaces this predicate */
+     return ftRemixEffectsRulesInhaleBreakoutWait(absorber_fp->fkind, captured_fp->percent_damage, vanilla_wait);
++#else
++    /* The verified result is 64 for Dedede, 1 for kind zero and 0
++     * otherwise. The native wait rule accepts only the Dedede code. */
++    return ftRemixEffectsRulesInhaleBreakoutWait(srd_twin_ftRemixDededeCaptureWaitBreakout(absorber_fp),
++                                                 captured_fp->percent_damage, vanilla_wait);
++#endif
+ }

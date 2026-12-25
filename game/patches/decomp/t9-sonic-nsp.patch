@@ -1,0 +1,122 @@
+diff --git a/src/ft/ftremix/sonic/ftremixsonicnsp.c b/src/ft/ftremix/sonic/ftremixsonicnsp.c
+--- a/src/ft/ftremix/sonic/ftremixsonicnsp.c
++++ b/src/ft/ftremix/sonic/ftremixsonicnsp.c
+@@ -96,12 +96,17 @@ static sb32 ftRemixSonicNSPIsKirby(FTStruct *fp)
+     return (fp->fkind == nFTKindKirby) || (fp->fkind == REMIX_ID_JKIRBY);
+ }
+ 
++#ifndef SRD_OVERRIDE_ftRemixSonicNSPHasSuperSonicHat
+ static sb32 ftRemixSonicNSPHasSuperSonicHat(FTStruct *fp)
+ {
+     return *ftRemixFighterKirbyHat(fp) == SONIC_NSP_SSONIC_HAT_ID;
+ }
++#else
++sb32 ftRemixSonicNSPHasSuperSonicHat(FTStruct *fp);
++#endif
+ 
+ /* SonicNSP.is_super_sonic */
++#ifndef SRD_OVERRIDE_ftRemixSonicNSPIsSuperSonic
+ static sb32 ftRemixSonicNSPIsSuperSonic(FTStruct *fp)
+ {
+     if (fp->fkind == REMIX_ID_SSONIC)
+@@ -114,6 +119,16 @@ static sb32 ftRemixSonicNSPIsSuperSonic(FTStruct *fp)
+     }
+     return ftRemixSonicNSPHasSuperSonicHat(fp);
+ }
++#else
++sb32 ftRemixSonicNSPIsSuperSonic(FTStruct *fp);
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixSonicNSPCheckForTargets
++s32 srdBsrSonicNSPIsSuperSonic(FTStruct *fp)
++{
++    return ftRemixSonicNSPIsSuperSonic(fp);
++}
++#endif
+ 
+ static s32 ftRemixSonicNSPStatusFor(FTStruct *fp, s32 sonic_status, s32 kirby_status)
+ {
+@@ -235,6 +250,7 @@ static sb32 ftRemixSonicNSPHitboxCollided(FTStruct *fp)
+     return FALSE;
+ }
+ 
++#ifndef SRD_OVERRIDE_ftRemixSonicNSPCheckForTargets
+ /* Team battle without team attack: teammates are not valid targets. */
+ static sb32 ftRemixSonicNSPIsTeamBlocked(FTStruct *fp, FTStruct *other_fp)
+ {
+@@ -369,6 +385,9 @@ static void ftRemixSonicNSPCheckForTargets(GObj *fighter_gobj)
+     }
+     ftRemixSonicNSPSearchItems(fp);
+ }
++#else
++void ftRemixSonicNSPCheckForTargets(GObj *fighter_gobj);
++#endif
+ 
+ /* atan2 of the target offset (Y_DIFF, X_DIFF * DIRECTION). */
+ static f32 ftRemixSonicNSPAngleToTarget(FTStruct *fp)
+@@ -417,6 +436,7 @@ static void ftRemixSonicNSPLockedMoveInitial(GObj *fighter_gobj)
+ }
+ 
+ /* SonicNSP.move_initial_ */
++#ifndef SRD_OVERRIDE_ftRemixSonicNSPMoveInitial
+ static void ftRemixSonicNSPMoveInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -428,6 +448,9 @@ static void ftRemixSonicNSPMoveInitial(GObj *fighter_gobj)
+     ftRemixSonicNSPSetJointAngle(fp, SONIC_NSP_DEFAULT_ANGLE);
+     *ftRemixSonicNSPMoveTimer(fp) = SONIC_NSP_DURATION;
+ }
++#else
++void ftRemixSonicNSPMoveInitial(GObj *fighter_gobj);
++#endif
+ 
+ /* SonicNSP.bounce_initial_ */
+ static void ftRemixSonicNSPBounceInitial(GObj *fighter_gobj)
+@@ -473,6 +496,7 @@ static void ftRemixSonicNSPAirRecoilInitial(GObj *fighter_gobj)
+ }
+ 
+ /* SonicNSP.ground_end_transition_ */
++#ifndef SRD_OVERRIDE_ftRemixSonicNSPGroundEndTransition
+ static void ftRemixSonicNSPGroundEndTransition(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -481,6 +505,15 @@ static void ftRemixSonicNSPGroundEndTransition(GObj *fighter_gobj)
+     ftRemixSonicNSPContinueAction(fighter_gobj,
+         ftRemixSonicNSPStatusFor(fp, nFTRemixSonicStatusNSPGroundEnd, nFTRemixKirbyStatusSonicNSPGroundEnd));
+ }
++#else
++void ftRemixSonicNSPGroundEndTransition(GObj *fighter_gobj);
++/* The M6 twin embeds its own callback. Redirect its landing call only. */
++sb32 srdSonicEndLanding(GObj *fighter_gobj, void (*fallback)(GObj *))
++{
++    (void)fallback;
++    return mpCommonProcFighterLanding(fighter_gobj, ftRemixSonicNSPGroundEndTransition);
++}
++#endif
+ 
+ /* SonicNSP.air_end_transition_ */
+ static void ftRemixSonicNSPAirEndTransition(GObj *fighter_gobj)
+@@ -494,6 +527,7 @@ static void ftRemixSonicNSPAirEndTransition(GObj *fighter_gobj)
+ }
+ 
+ /* SonicNSP.ground_recoil_transition_ */
++#ifndef SRD_OVERRIDE_ftRemixSonicNSPGroundRecoilTransition
+ static void ftRemixSonicNSPGroundRecoilTransition(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -502,6 +536,15 @@ static void ftRemixSonicNSPGroundRecoilTransition(GObj *fighter_gobj)
+     ftRemixSonicNSPContinueAction(fighter_gobj,
+         ftRemixSonicNSPStatusFor(fp, nFTRemixSonicStatusNSPGroundRecoil, nFTRemixKirbyStatusSonicNSPGroundRecoil));
+ }
++#else
++void ftRemixSonicNSPGroundRecoilTransition(GObj *fighter_gobj);
++/* The M6 twin embeds its own callback. Redirect its landing call only. */
++sb32 srdSonicRecoilLanding(GObj *fighter_gobj, void (*fallback)(GObj *))
++{
++    (void)fallback;
++    return mpCommonProcFighterLanding(fighter_gobj, ftRemixSonicNSPGroundRecoilTransition);
++}
++#endif
+ 
+ /* SonicNSP.air_recoil_transition_ */
+ static void ftRemixSonicNSPAirRecoilTransition(GObj *fighter_gobj)

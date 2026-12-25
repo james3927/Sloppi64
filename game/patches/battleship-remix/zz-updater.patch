@@ -1,0 +1,2332 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1838,6 +1838,17 @@
+     FetchContent_MakeAvailable(gekkonet)
+     set(BUILD_SHARED_LIBS ${SRD_NETPLAY_SAVED_SHARED})
+     target_compile_definitions(${PROJECT_NAME} PRIVATE SRD_NETPLAY=1)
++    # The start-up update check. Release builds pass both from version.json; 0 never checks.
++    set(SLOPPI_RELEASE 0 CACHE STRING "Release number, one higher each release")
++    set(SLOPPI_VERSION "dev" CACHE STRING "Version name shown to players")
++    set(SLOPPI_UPDATE_KEYS "" CACHE STRING "Public update keys, hex, commas between")
++    option(SLOPPI_UPDATE_TEST "Let updater_test.py redirect the update check (never in a release)" OFF)
++    set_source_files_properties(port/enhancements/SloppiUpdater.cpp PROPERTIES COMPILE_DEFINITIONS
++        "SLOPPI_RELEASE=${SLOPPI_RELEASE};SLOPPI_VERSION=\"${SLOPPI_VERSION}\";SLOPPI_UPDATE_KEYS=\"${SLOPPI_UPDATE_KEYS}\"$<$<BOOL:${SLOPPI_UPDATE_TEST}>:;SLOPPI_UPDATE_TEST=1>")
++    set_source_files_properties(port/enhancements/SloppiInstall.cpp PROPERTIES COMPILE_DEFINITIONS
++        "$<$<BOOL:${SLOPPI_UPDATE_TEST}>:SLOPPI_UPDATE_TEST=1>")
++    find_package(libzip REQUIRED)
++    target_link_libraries(${PROJECT_NAME} PRIVATE libzip::zip)
+     target_link_libraries(${PROJECT_NAME} PRIVATE GekkoNet)
+     if(WIN32)
+         target_compile_definitions(GekkoNet PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+diff --git a/port/bridge/reloc_size_cache.cpp b/port/bridge/reloc_size_cache.cpp
+--- a/port/bridge/reloc_size_cache.cpp
++++ b/port/bridge/reloc_size_cache.cpp
+@@ -6,12 +6,17 @@
+ #include <ship/resource/archive/ArchiveManager.h>
+ #include <spdlog/spdlog.h>
+ 
++#include <cstdint>
+ #include <filesystem>
+ #include <fstream>
+ #include <sstream>
+ #include <string>
+ 
+ namespace fs = std::filesystem;
++
++#ifdef SRD_NETPLAY
++extern "C" uint32_t port_netplay_build_id(void); /* port/netplay/netplay_gekko.cpp: differs in every build */
++#endif
+ 
+ namespace {
+ 
+@@ -41,6 +46,10 @@
+ 	/* Format 2: sizes are stored only when sized with no file already resident. Format 1 files (the 19 Dec builds)
+ 	 * could hold a size that left out a resident dependency, too small for a later load; the new key drops them. */
+ 	key << "v2|" << SSB64_ASSET_RECIPE_HASH;
++#ifdef SRD_NETPLAY
++	/* A new build may size files differently, and players unzip it over the old folder: start again. */
++	key << "|build:" << port_netplay_build_id();
++#endif
+ 	for (const auto &archive : *archives)
+ 	{
+ 		std::error_code ec;
+diff --git a/port/enhancements/SloppiInstall.cpp b/port/enhancements/SloppiInstall.cpp
+new file mode 100644
+--- /dev/null
++++ b/port/enhancements/SloppiInstall.cpp
+@@ -0,0 +1,1457 @@
++/**
++ * SloppiInstall.cpp - see SloppiInstall.h.
++ *
++ * Everything happens in the game folder:
++ *   sloppi-update/     the download, new/ (the unpacked files) and journal.json (how far it got)
++ *   sloppi-previous/   the program files the last update replaced
++ * Players unzip the game into folders of their own, so each holds a marker file. In a folder without it nothing is
++ * opened, changed or deleted; it is only checked for the names of an update's notes. All that is in one is deleted only if the marker
++ * is whole, to the last byte: a cut or damaged one says nothing certain, and what is there may be the only old files.
++ *
++ * What proves that a file is ours is its content, never its name. The signed list holds the hash of every file of every
++ * release. A file in the game folder is replaced or removed only if it has a hash we shipped under that name; any
++ * other file with a name the new version needs stops the update before anything moves. The hash is taken again right
++ * before the file moves, and once more for every file of the new version at the end. Undoing removes only what has the new version's hash. A file the new version needs that can't be
++ * looked up or read counts as in the way, not as missing; one that was dropped stays when it can't be read.
++ * Three things go by name alone: the two folders above with their marker, the size cache reloc_sizes.cache, which the game makes
++ * again, and an empty folder with one of the two names.
++ * Once files are moving it can no longer simply stop. If a file changes then, undoing may have to put an old one where it is:
++ * the changed one is kept, but it gets a new name that ends in .old. The same goes for game data that the undone version made.
++ *
++ * What this protects against, and what not: damage, files that vanish or change between the download and the restart,
++ * another version unzipped over the game in between, links, and names the player uses. A program that can write to this
++ * folder can replace Sloppi64.exe itself, so nothing here can protect against one.
++ * A running exe and its DLLs can't be overwritten, but once the old file has a second name (a hard link in sloppi-previous/), a
++ * new one can take the first name in a single step. So there is a whole Sloppi64.exe at every moment, except on a drive
++ * without hard links (FAT, exFAT), where a power cut in one short moment can leave the only one in sloppi-previous/. The game restarts
++ * itself, and the new process, still the old version, does this before it opens anything else. It then starts the new version and
++ * stays, with no window, until that has reached its menu. If the new version fails first, it puts the old files back.
++ *
++ * Nothing here starts a version unless every file of it was just looked at (struct Finish: StartNew, StartOld, Stay). If something is not
++ * certain, everything stays as it is, and the process that runs tells the player: as the game if its own files are whole, else in a
++ * message window, and then it ends. One exception: when the notes of an update are lost and the new version runs, it goes on and names
++ * the files that are not right, because a tidying up that was cut short after a good update looks the same.
++ */
++#ifdef _WIN32
++
++#include "SloppiInstall.h"
++
++#include <nlohmann/json.hpp>
++#include <zip.h>
++
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <functional>
++#include <iterator>
++#include <map>
++#include <set>
++#include <sstream>
++
++#define WIN32_LEAN_AND_MEAN
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <bcrypt.h>
++#include <tlhelp32.h>
++#pragma comment(lib, "bcrypt.lib")
++#pragma comment(lib, "user32.lib")
++
++namespace sloppi_install {
++
++using nlohmann::json;
++
++namespace {
++
++constexpr const char *kDomain = "Sloppi64 update 1\n"; /* signed in front of the text, so the key signs nothing else */
++constexpr const char *kExe = "Sloppi64.exe";
++constexpr size_t kMaxFiles = 2000;
++constexpr size_t kMaxShipped = 20000;
++constexpr uint64_t kMaxFileSize = 512ull << 20;
++constexpr int kLockRetries = 20;
++constexpr DWORD kLockWaitMs = 250;
++constexpr int kUnwatchedStarts = 3; /* after a power cut nobody watches the new version start: then it gets three tries */
++
++/* The test build can stop here as a power cut would. */
++void Step() {
++#ifdef SLOPPI_UPDATE_TEST
++    static int count = 0;
++    static const char *at = std::getenv("SLOPPI_INSTALL_STOP_AT");
++    static const char *pause = std::getenv("SLOPPI_INSTALL_PAUSE_AT"); /* waits there while logs/pause is in the current folder */
++    ++count;
++    if (at != nullptr && count == std::atoi(at)) TerminateProcess(GetCurrentProcess(), 99);
++    if (pause != nullptr && count == std::atoi(pause)) {
++        std::ofstream("logs/paused") << "x";
++        while (GetFileAttributesW(L"logs/pause") != INVALID_FILE_ATTRIBUTES) Sleep(20);
++    }
++#endif
++}
++
++/** Only in the test build: SLOPPI_INSTALL_FAIL=move:3 makes the third move of a process fail, once, while logs/fault is there. */
++bool Fails([[maybe_unused]] const char *what) {
++#ifdef SLOPPI_UPDATE_TEST
++    static std::map<std::string, int> counts;
++    static const char *spec = std::getenv("SLOPPI_INSTALL_FAIL");
++    return spec != nullptr && std::string(what) + ":" + std::to_string(++counts[what]) == spec && DeleteFileW(L"logs/fault");
++#else
++    return false;
++#endif
++}
++
++std::string Hex(const unsigned char *data, size_t size) {
++    static const char digits[] = "0123456789abcdef";
++    std::string out;
++    for (size_t i = 0; i < size; i++) {
++        out += digits[data[i] >> 4];
++        out += digits[data[i] & 15];
++    }
++    return out;
++}
++
++bool Unhex(const std::string &hex, size_t size, std::vector<unsigned char> *out) {
++    if (hex.size() != size * 2 || hex.find_first_not_of("0123456789abcdef") != std::string::npos) return false;
++    for (size_t i = 0; i < hex.size(); i += 2) out->push_back((unsigned char)std::strtoul(hex.substr(i, 2).c_str(), nullptr, 16));
++    return true;
++}
++
++class Sha256 {
++  public:
++    Sha256() {
++        if (BCryptOpenAlgorithmProvider(&mAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0 ||
++            BCryptCreateHash(mAlg, &mHash, nullptr, 0, nullptr, 0, 0) != 0) mOk = false;
++    }
++    ~Sha256() {
++        if (mHash != nullptr) BCryptDestroyHash(mHash);
++        if (mAlg != nullptr) BCryptCloseAlgorithmProvider(mAlg, 0);
++    }
++    Sha256(const Sha256 &) = delete;
++    Sha256 &operator=(const Sha256 &) = delete;
++    void Add(const void *data, size_t size) {
++        if (mOk && BCryptHashData(mHash, (PUCHAR)data, (ULONG)size, 0) != 0) mOk = false;
++    }
++    /** Empty on failure, so it never equals a real one. */
++    std::vector<unsigned char> Finish() {
++        std::vector<unsigned char> digest(32);
++        if (!mOk || BCryptFinishHash(mHash, digest.data(), 32, 0) != 0) digest.clear();
++        return digest;
++    }
++
++  private:
++    BCRYPT_ALG_HANDLE mAlg = nullptr;
++    BCRYPT_HASH_HANDLE mHash = nullptr;
++    bool mOk = true;
++};
++
++/** Hands over the whole file. False when any part of it can't be read. */
++template <typename Take> bool ReadFileBy(const fs::path &path, Take take) {
++    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
++    if (file == INVALID_HANDLE_VALUE) return false;
++    std::vector<char> chunk(1 << 16);
++    DWORD got = 0;
++    bool ok;
++    while ((ok = ReadFile(file, chunk.data(), (DWORD)chunk.size(), &got, nullptr) != 0) && got > 0) take(chunk.data(), (size_t)got);
++    CloseHandle(file);
++    return ok;
++}
++
++/** Empty when the file can't be read to its end. */
++std::string HashFile(const fs::path &path) {
++    Sha256 sha;
++    if (!ReadFileBy(path, [&](const char *data, size_t size) { sha.Add(data, size); })) return "";
++    const auto digest = sha.Finish();
++    return Hex(digest.data(), digest.size());
++}
++
++bool Signed(const std::string &payload, const std::string &signature, const std::vector<std::string> &keys) {
++    std::vector<unsigned char> sig;
++    if (!Unhex(signature, 64, &sig)) return false;
++    Sha256 sha;
++    sha.Add(kDomain, std::strlen(kDomain));
++    sha.Add(payload.data(), payload.size());
++    std::vector<unsigned char> digest = sha.Finish();
++    if (digest.size() != 32) return false;
++    BCRYPT_ALG_HANDLE alg = nullptr;
++    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_ECDSA_P256_ALGORITHM, nullptr, 0) != 0) return false;
++    bool good = false;
++    for (const std::string &hex : keys) {
++        std::vector<unsigned char> point;
++        if (!Unhex(hex, 64, &point)) continue;
++        std::vector<unsigned char> blob(sizeof(BCRYPT_ECCKEY_BLOB) + 64);
++        BCRYPT_ECCKEY_BLOB header{ BCRYPT_ECDSA_PUBLIC_P256_MAGIC, 32 };
++        std::memcpy(blob.data(), &header, sizeof(header));
++        std::memcpy(blob.data() + sizeof(header), point.data(), 64);
++        BCRYPT_KEY_HANDLE key = nullptr;
++        if (BCryptImportKeyPair(alg, nullptr, BCRYPT_ECCPUBLIC_BLOB, &key, blob.data(), (ULONG)blob.size(), 0) != 0) continue;
++        good = BCryptVerifySignature(key, nullptr, digest.data(), 32, sig.data(), 64, 0) == 0;
++        BCryptDestroyKey(key);
++        if (good) break;
++    }
++    BCryptCloseAlgorithmProvider(alg, 0);
++    return good;
++}
++
++std::string Lower(std::string s) {
++    for (char &c : s) if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
++    return s;
++}
++
++/** Below the game folder, and a name Windows takes literally. */
++bool SafePath(const std::string &path) {
++    static const std::set<std::string> reserved = { "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5",
++        "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9" };
++    if (path.empty() || path.size() > 150) return false;
++    std::istringstream parts(path + "/");
++    std::string part;
++    while (std::getline(parts, part, '/')) {
++        if (part.empty() || part.front() == ' ' || part.back() == '.' || part.back() == ' ') return false;
++        for (char c : part) {
++            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || std::strchr(" ._+()-", c))) return false;
++        }
++        if (reserved.count(Lower(part.substr(0, part.find('.'))))) return false;
++    }
++    return true;
++}
++
++/** What the player made or owns. No update may name these. make_update.py has the same list. */
++bool PlayersFile(const std::string &path) {
++    const std::string name = Lower(path);
++    for (const char *folder : { "mods/", "logs/", "sloppi-update/", "sloppi-previous/" }) if (name.rfind(folder, 0) == 0) return true;
++    static const std::set<std::string> exact = { "battleship.cfg.json", "ssb64_save.bin", "imgui.ini", "reloc_sizes.cache",
++        "sloppi_auth.json", "mods", "logs", "sloppi-update", "sloppi-previous" };
++    if (exact.count(name)) return true;
++    if (name.size() > 4 && name.substr(name.size() - 4) == ".o2r") return name != "f3d.o2r";
++    for (const char *end : { ".z64", ".n64", ".v64", ".recipe", ".slrp", ".krec", ".ssb64r", ".old" }) {
++        const size_t n = std::strlen(end);
++        if (name.size() >= n && name.compare(name.size() - n, n, end) == 0) return true;
++    }
++    return false;
++}
++
++bool Token(const std::string &s, size_t max) {
++    return !s.empty() && s.size() <= max && s.front() != '.' && s.find("..") == std::string::npos &&
++        s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") == std::string::npos;
++}
++
++bool Digest(const std::string &s) { return s.size() == 64 && s.find_first_not_of("0123456789abcdef") == std::string::npos; }
++
++fs::path Work(const fs::path &root) { return root / "sloppi-update"; }
++fs::path New(const fs::path &root) { return Work(root) / "new"; }
++fs::path Previous(const fs::path &root) { return root / "sloppi-previous"; }
++fs::path JournalPath(const fs::path &root) { return Work(root) / "journal.json"; }
++
++enum class At { Nothing, File, Folder, Link, Unknown };
++
++/** What has this name. Nothing only when Windows says there is no such name; any other error is Unknown, never "not there".
++ *  Link: a symbolic link or a junction, a name for something elsewhere. Files that OneDrive keeps online are not. */
++At Look(const fs::path &p) {
++    WIN32_FIND_DATAW data;
++    HANDLE find = FindFirstFileW(p.c_str(), &data);
++    if (find == INVALID_HANDLE_VALUE) {
++        const DWORD error = GetLastError();
++        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? At::Nothing : At::Unknown;
++    }
++    FindClose(find);
++    if ((data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(data.dwReserved0)) return At::Link;
++    return (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? At::Folder : At::File;
++}
++
++/** Also true when it can't be looked up. */
++bool Exists(const fs::path &p) { return Look(p) != At::Nothing; }
++
++/** What is in a folder. False when that can't be read to the end. */
++bool List(const fs::path &folder, std::vector<fs::path> *out) {
++    std::error_code ec;
++    for (fs::directory_iterator at(folder, ec), end; !ec && at != end; at.increment(ec)) out->push_back(at->path());
++    return !ec;
++}
++
++/** Windows neither replaces nor deletes a read-only file. Only for a file that may go: checked just before, or in our folders. */
++void Unprotect(const fs::path &file) {
++    const DWORD attributes = GetFileAttributesW(file.c_str());
++    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY)) SetFileAttributesW(file.c_str(), attributes & ~FILE_ATTRIBUTE_READONLY);
++}
++
++/** Deletes a file or a folder with all in it. A link goes, what it points to stays. What can't be looked up stays. */
++void RemoveAll(const fs::path &p) {
++    const At what = Look(p);
++    if (what == At::Nothing || what == At::Unknown) return;
++    if (what == At::Folder) {
++        std::vector<fs::path> inside;
++        if (!List(p, &inside)) return;
++        for (const fs::path &entry : inside) RemoveAll(entry);
++    }
++    if (what == At::File) Unprotect(p);
++    if (Fails("delete")) return;
++    std::error_code ec;
++    fs::remove(p, ec); /* a folder only when it is empty */
++}
++
++std::string ReadText(const fs::path &path) {
++    std::string text;
++    return ReadFileBy(path, [&](const char *data, size_t size) { text.append(data, size); }) ? text : "";
++}
++
++constexpr const char *kEnvelope = "update.json"; /* the signed text, kept for the restart */
++constexpr const char *kMarker = "made-by-sloppi64.txt";
++
++const char *const kRescue = "move the folders sloppi-update and sloppi-previous somewhere safe, download the game again into a new folder, and delete them only when the game works.";
++
++/** Why a folder with one of our names is left alone, and the way out. Never "copy it back": nobody knows what is in it. */
++std::string NotOurs(const fs::path &folder) {
++    const std::string name = folder.filename().string();
++    return "The game folder has a folder called " + name + " that isn't the game's, or whose file made-by-sloppi64.txt is damaged or can't be read. It was left alone. If the game works, move the folder " +
++        name + " somewhere safe and update again. If the game has problems, " + kRescue;
++}
++
++/** What is at this path below the game folder: a File, or Nothing (free). Link also when a folder on the way is one, or when
++ *  there is a folder where a file belongs or the other way round. */
++At Way(const fs::path &root, const std::string &path) {
++    fs::path at = root;
++    std::istringstream parts(path);
++    std::string part;
++    while (std::getline(parts, part, '/')) {
++        at /= part;
++        const At what = Look(at);
++        if (what == At::Nothing || what == At::Unknown || what == At::Link) return what;
++        if ((what == At::Folder) == parts.eof()) return At::Link;
++    }
++    return At::File;
++}
++
++/** Below the game folder for real: every folder on the way is a plain one, and the name is free or a plain file. */
++bool Plain(const fs::path &root, const std::string &path) {
++    const At what = Way(root, path);
++    return what == At::File || what == At::Nothing;
++}
++
++/* Never change this text, or the line below it: released versions compare a marker with them to the last byte, and would take the
++ * folders of a version with other words for somebody else's. Other words would have to be accepted beside these. */
++constexpr const char *kMarkerText = "Sloppi64's updater made this folder and deletes what is in it. Don't keep anything here.\r\n";
++
++/** The second line of the marker in sloppi-previous: for which update the old files were kept. */
++std::string KeptFor(uint64_t release) { return "Kept for the update to release " + std::to_string(release) + ".\r\n"; }
++
++/** That release, or 0. Only the whole text that Claim writes counts, to the last byte: a beginning of it proves nothing. */
++uint64_t KeptRelease(const fs::path &previous) {
++    if (Look(previous) != At::Folder) return 0; /* nothing is read through a link */
++    const std::string text = ReadText(previous / kMarker), start = std::string(kMarkerText) + "Kept for the update to release ";
++    if (text.size() > start.size() + 16 || text.compare(0, start.size(), start) != 0) return 0;
++    const uint64_t release = std::strtoull(text.c_str() + start.size(), nullptr, 10);
++    return release >= 1 && release <= 1000000 && text == kMarkerText + KeptFor(release) ? release : 0;
++}
++
++/** A plain folder with our marker in it, whatever that says, or an empty one: a stop between making it and marking it, or before
++ *  removing it. Enough to put files back that have the hash we noted. Not enough to delete anything. */
++bool Marked(const fs::path &folder) {
++    if (Look(folder) != At::Folder) return false;
++    std::vector<fs::path> inside;
++    return Look(folder / kMarker) == At::File || (List(folder, &inside) && inside.empty());
++}
++
++/** A folder this updater made, for certain, so that all in it may be deleted: its marker is whole, or there is nothing else in it. */
++bool Ours(const fs::path &folder) {
++    if (!Marked(folder)) return false;
++    std::vector<fs::path> inside;
++    if (List(folder, &inside) && std::all_of(inside.begin(), inside.end(), [](const fs::path &entry) { return entry.filename() == kMarker; })) return true;
++    return folder.filename() == "sloppi-previous" ? KeptRelease(folder) != 0 : ReadText(folder / kMarker) == kMarkerText;
++}
++
++/** Deletes a folder of ours; the marker goes last, so a stop halfway leaves it ours. Leaves any other alone. */
++void Clear(const fs::path &folder) {
++    if (!Ours(folder)) return;
++    std::vector<fs::path> inside, left;
++    if (!List(folder, &inside)) return;
++    for (const fs::path &entry : inside) {
++        if (entry.filename() != kMarker) RemoveAll(entry);
++    }
++    if (!List(folder, &left) || left.size() > 1 || Fails("delete")) return; /* something is in use */
++    std::error_code ec;
++    fs::remove(folder / kMarker, ec);
++    fs::remove(folder, ec);
++}
++
++/** Makes the folder, or empties ours. False when the name belongs to something else, something in it is in use, or the marker
++ *  could not be written whole. */
++bool Claim(const fs::path &folder, const std::string &note = "") {
++    Clear(folder);
++    if (!CreateDirectoryW(folder.c_str(), nullptr) && !Ours(folder)) return false;
++    HANDLE marker = CreateFileW((folder / kMarker).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
++    if (marker == INVALID_HANDLE_VALUE) return false;
++    const std::string text = kMarkerText + note;
++    DWORD written = 0;
++    bool ok = WriteFile(marker, text.data(), (DWORD)text.size(), &written, nullptr) && written == text.size() && FlushFileBuffers(marker) && !Fails("write");
++    CloseHandle(marker);
++#ifdef SLOPPI_UPDATE_TEST
++    if (std::getenv("SLOPPI_INSTALL_MARKER_FAILS") != nullptr) ok = false;
++#endif
++    if (ok) return true;
++    std::error_code ec; /* nothing else is in there yet */
++    fs::remove(folder / kMarker, ec);
++    fs::remove(folder, ec);
++    return false;
++}
++
++/** On disk when it returns, and never half written. */
++bool WriteDurably(const fs::path &path, const std::string &text) {
++    const fs::path part = path.wstring() + L".part";
++    HANDLE file = CreateFileW(part.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
++    if (file == INVALID_HANDLE_VALUE) return false;
++    DWORD written = 0;
++    const bool ok = WriteFile(file, text.data(), (DWORD)text.size(), &written, nullptr) && written == text.size() && !Fails("write") && FlushFileBuffers(file) && !Fails("flush");
++    CloseHandle(file);
++    if (!ok) return false;
++    if (Fails("rename")) return false;
++    if (Look(path) == At::File) Unprotect(path);
++    static bool waited = false; /* for a program that holds the old one: five seconds, but only once */
++    for (int i = 0;; i++) {
++        if (MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
++        if (waited || i == kLockRetries) break;
++        Sleep(kLockWaitMs);
++    }
++    waited = true;
++    return false;
++}
++
++bool WriteJournal(const fs::path &root, const json &journal) {
++#ifdef SLOPPI_UPDATE_TEST /* as on a full disk, from this write of the process on */
++    static int count = 0;
++    static const char *from = std::getenv("SLOPPI_INSTALL_NOTES_FAIL_FROM");
++    if (from != nullptr && ++count >= std::atoi(from)) return false;
++#endif
++    return WriteDurably(JournalPath(root), journal.dump(1));
++}
++
++/** Another program, such as an antivirus scanner, may hold a file for a moment. So reading is tried again for five seconds, until that has been
++ *  in vain once in this process. */
++bool Patiently(const fs::path &file, const std::function<bool()> &read) {
++    static bool waited = false;
++    for (int i = 0;; i++) {
++        if (read()) return true;
++        if (waited || Look(file) != At::File) return false;
++        if (i == kLockRetries) break;
++        Sleep(kLockWaitMs);
++    }
++    waited = true;
++    return false;
++}
++
++/** There, but it can't be read just now. That is not the same as missing or damaged. */
++bool Unreadable(const fs::path &path) {
++    return Exists(path) && !Patiently(path, [&] { return ReadFileBy(path, [](const char *, size_t) {}); });
++}
++
++/** A file's hash, or "" if there is none or it can't be read. */
++std::string Content(const fs::path &file) {
++    std::string hash;
++    Patiently(file, [&] { return !(hash = HashFile(file)).empty(); });
++    return hash;
++}
++
++/** The journal, or null. It says how far things got. Which files move, and what they must be, the signed list says. */
++json ReadJournal(const fs::path &root) {
++    if (!Marked(Work(root))) return nullptr;
++    json j = json::parse(ReadText(JournalPath(root)), nullptr, false);
++    if (!j.is_object() || !j.contains("state") || !j["state"].is_string() || !j.contains("files") || !j["files"].is_array()) return nullptr;
++    for (const json &f : j["files"]) {
++        if (!f.is_object() || !f.contains("path") || !f["path"].is_string() || !f.contains("had") || !f["had"].is_boolean() ||
++            !f.contains("remove") || !f["remove"].is_boolean() || !f.contains("old") || !f["old"].is_string() ||
++            !f.contains("new") || !f["new"].is_string()) return nullptr;
++        const std::string path = f["path"], old = f["old"], now = f["new"];
++        if (!SafePath(path) || PlayersFile(path) || (f["had"] && !Digest(old)) || (!f["remove"] && !Digest(now))) return nullptr;
++    }
++    return j;
++}
++
++/** Antivirus and indexers hold new files for a moment, so a refused move is tried again for five seconds. */
++bool Retry(bool (*action)(const fs::path &, const fs::path &), const fs::path &from, const fs::path &to) {
++    for (int i = 0;; i++) {
++        if (action(from, to)) return true;
++        if (i == kLockRetries) return false;
++        Sleep(kLockWaitMs);
++    }
++}
++
++bool ReplaceOnce(const fs::path &from, const fs::path &to) {
++    std::error_code ec;
++    fs::create_directories(to.parent_path(), ec);
++    if (Look(to) == At::File) Unprotect(to);
++    return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH | MOVEFILE_REPLACE_EXISTING) != 0;
++}
++
++/** One step: afterwards `to` is whole, either the old file or the new one. */
++bool Replace(const fs::path &from, const fs::path &to) {
++    Step();
++    const bool ok = !Fails("move") && Retry(ReplaceOnce, from, to);
++    Step();
++    return ok;
++}
++
++/** Gives the file a second name in another folder. A drive without hard links (a FAT memory stick) moves it instead. */
++bool Keep(const fs::path &file, const fs::path &as) {
++    std::error_code ec;
++    fs::create_directories(as.parent_path(), ec);
++    Unprotect(file); /* it is the same file under both names, and the first name has to become free */
++    Step();
++    const bool ok = !Fails("keep") && (CreateHardLinkW(as.c_str(), file.c_str(), nullptr) || Retry(ReplaceOnce, file, as));
++    Step();
++    return ok;
++}
++
++/** Puts one new file in place and keeps the old one. Safe to repeat after a stop at any point. What is replaced or removed
++ *  must be, at this moment, the file Plan found: one we shipped. */
++bool Forward(const fs::path &root, const json &f) {
++    const std::string path = f["path"], was = f["old"], now = f["new"];
++    const fs::path current = root / path, next = New(root) / path, old = Previous(root) / path;
++    if (!Plain(root, path) || !Plain(Work(root), "new/" + path) || !Plain(Previous(root), path)) return false;
++    const bool here = Exists(current);
++    const std::string hash = here ? Content(current) : "";
++    if (f["remove"]) return !here || (hash == was && Replace(current, old));
++    if (!Exists(next)) return hash == now; /* done before the stop */
++    if (hash == now) return true; /* the player put it there: ours is still in new/, and stays there as the sign of that */
++    if (here && hash != now && (!f["had"] || hash != was)) return false; /* not ours */
++    if (here && !Exists(old) && !Keep(current, old)) return false;
++    return Replace(next, current);
++}
++
++/** Keeps a file that is neither version's, under a name no update may use: name.old, name.2.old and so on. The new name is written
++ *  down first. If that fails the file is not moved: nobody could tell the player after a power cut where it is. */
++bool SetAside(const fs::path &root, const std::string &path, const std::string &hash, json *aside, const std::function<bool()> &note) {
++    for (int i = 1; i < 100; i++) {
++        const std::string as = path + (i == 1 ? "" : "." + std::to_string(i)) + ".old";
++        const At what = Look(root / as);
++        if (what != At::Nothing && (what != At::File || Content(root / as) != hash)) continue;
++        if (std::find(aside->begin(), aside->end(), as) == aside->end()) {
++            aside->push_back(as);
++            if (!note()) {
++                aside->erase(aside->size() - 1);
++                return false;
++            }
++        }
++        return what == At::File || Keep(root / path, root / as); /* or done before a stop */
++    }
++    return false;
++}
++
++/** The reverse, also safe to repeat. The new file may be the exe that is running this, so it is kept too, in bad/. Only the
++ *  new version's own files are taken away. Where an old file has to come back, one that is neither is set aside first. */
++bool Back(const fs::path &root, const json &f, json *aside, const std::function<bool()> &note) {
++    const std::string path = f["path"], was = f["old"], now = f["new"];
++    const fs::path current = root / path, next = New(root) / path, old = Previous(root) / path, bad = Work(root) / "bad" / path;
++    if (!Plain(root, path) || !Plain(Previous(root), path) || !Plain(Work(root), "bad/" + path)) return false;
++    const bool here = Exists(current), kept = Exists(old);
++    const std::string hash = here ? Content(current) : "";
++    if (here && hash.empty()) return false;               /* can't be read */
++    if (kept && Content(old) != was) return false;       /* not what was there before */
++    if (!kept) {
++        if (f["had"] || hash != now || Exists(next)) return here || !f["had"]; /* never replaced or already back; or not ours */
++        return Replace(current, bad);
++    }
++    if (here && hash == was && !f["remove"] && Exists(next)) { /* never replaced */
++        Unprotect(old);
++        return !Fails("delete") && DeleteFileW(old.c_str()) != 0;
++    }
++    if (here && hash == now && !Exists(bad) && !Keep(current, bad)) return false;
++    if (here && hash != now && hash != was && !SetAside(root, path, hash, aside, note)) return false;
++    return Replace(old, current);
++}
++
++std::vector<fs::path> OtherCopies(const fs::path &root) {
++    std::vector<fs::path> found;
++    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
++    if (snapshot == INVALID_HANDLE_VALUE) return found;
++    PROCESSENTRY32W entry{ sizeof(entry) };
++    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
++        if (entry.th32ProcessID == GetCurrentProcessId() || _wcsicmp(entry.szExeFile, L"Sloppi64.exe") != 0) continue;
++        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
++        if (process == nullptr) continue;
++        wchar_t image[2048];
++        DWORD size = 2048, code = 0;
++        std::error_code ec;
++        if (GetExitCodeProcess(process, &code) && code == STILL_ACTIVE && QueryFullProcessImageNameW(process, 0, image, &size) &&
++            fs::equivalent(fs::path(image).parent_path(), root, ec)) found.push_back(image);
++        CloseHandle(process);
++    }
++    CloseHandle(snapshot);
++    return found;
++}
++
++/** Starts the exe in the game folder with this process's arguments. Null when Windows refuses. Only StartOld and StartNew call this, after
++ *  looking at every file of the version that would run, and Relaunch, when nothing has moved yet. */
++HANDLE Start(const fs::path &root) {
++#ifdef SLOPPI_UPDATE_TEST /* this start of the process is refused, as by an antivirus program */
++    static int count = 0;
++    static const char *refused = std::getenv("SLOPPI_INSTALL_START_FAILS_AT");
++    if ((refused != nullptr && ++count == std::atoi(refused)) || Fails("start")) return nullptr;
++#endif
++    std::wstring command = GetCommandLineW();
++    STARTUPINFOW info{ sizeof(info) };
++    PROCESS_INFORMATION process{};
++    if (!CreateProcessW((root / kExe).c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &info, &process)) return nullptr;
++    CloseHandle(process.hThread);
++    return process.hProcess;
++}
++
++int Count(const json &journal, const char *name) {
++    return journal.contains(name) && journal[name].is_number_unsigned() ? (int)std::min(journal[name].get<uint64_t>(), (uint64_t)100) : 0;
++}
++
++/** True once that process, if it is a Sloppi64, has ended. */
++bool Ended(const json &journal, DWORD timeoutMs) {
++    if (!journal.contains("pid") || !journal["pid"].is_number_unsigned()) return true;
++    const DWORD pid = journal["pid"];
++    HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
++    if (process == nullptr) return true;
++    wchar_t image[2048];
++    DWORD size = 2048; /* after a restart of the PC the number may belong to anything */
++    const bool ours = QueryFullProcessImageNameW(process, 0, image, &size) && _wcsicmp(fs::path(image).filename().c_str(), L"Sloppi64.exe") == 0;
++    const bool ended = !ours || WaitForSingleObject(process, timeoutMs) == WAIT_OBJECT_0;
++    CloseHandle(process);
++    return ended;
++}
++
++/* The game's data, made from the player's ROM. A new version that needs other data puts this aside and asks for the ROM. If
++ * the player has no ROM at hand and closes that, the old version must still have what it needs. */
++constexpr const char *kArchive = "Sloppi64.o2r";
++constexpr const char *kRecipe = "Sloppi64.o2r.recipe";
++
++bool RecipeChanges(const fs::path &root, const Update &update) {
++    if (Unreadable(root / kRecipe)) return true; /* then KeepArchive fails, and nothing is installed */
++    std::ifstream in(root / kRecipe);
++    std::string recipe;
++    return Exists(root / kArchive) && std::getline(in, recipe) && recipe.substr(0, recipe.find_last_not_of(" \r") + 1) != update.recipe;
++}
++
++/** Copies what the disk still has only in memory to the disk itself. */
++bool Flush(const fs::path &file) {
++    Unprotect(file);
++    HANDLE handle = CreateFileW(file.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
++    if (handle == INVALID_HANDLE_VALUE) return false;
++    const bool ok = FlushFileBuffers(handle) != 0 && !Fails("flush");
++    CloseHandle(handle);
++    return ok;
++}
++
++/** A real copy: the new version may write over the file. */
++bool KeepArchive(const fs::path &root, json *journal) {
++    for (const char *name : { kArchive, kRecipe }) {
++        const fs::path as = Previous(root) / name;
++        RemoveAll(as); /* one from before a stop */
++        if (Fails("copy") || !CopyFileW((root / name).c_str(), as.c_str(), TRUE) || !Flush(as)) return false;
++        const std::string hash = Content(as);
++        if (hash.empty() || hash != Content(root / name)) return false; /* a copy that can't be read back is no backup */
++        (*journal)[name] = hash;
++        Step();
++    }
++    return true;
++}
++
++/** What the new version made in the meantime, from the ROM, is set aside and not lost. */
++bool ArchiveBack(const fs::path &root, const json &journal, json *aside, const std::function<bool()> &note) {
++    for (const char *name : { kArchive, kRecipe }) {
++        const fs::path kept = Previous(root) / name, current = root / name;
++        if (!Exists(kept)) continue;
++        if (!Plain(root, name) || !journal.contains(name) || !journal[name].is_string() || journal[name] != Content(kept)) return false;
++        if (Exists(current)) {
++            const std::string hash = Content(current);
++            if (hash.empty() || (journal[name] != hash && !SetAside(root, name, hash, aside, note))) return false;
++        }
++        if (!Replace(kept, current)) return false;
++    }
++    return true;
++}
++
++/** One we shipped under this name, in any release. */
++bool Shipped(const Update &update, const std::string &path, const std::string &hash) {
++    return std::any_of(update.shipped.begin(), update.shipped.end(), [&](const File &f) { return f.sha256 == hash && Lower(f.path) == Lower(path); });
++}
++
++/** What is in the way of the update, or "". Checked before the download and again before the first file moves. */
++std::string InTheWay(const fs::path &root, const Update &update) {
++    for (const fs::path &folder : { Work(root), Previous(root) }) {
++        if (Exists(folder) && !Ours(folder)) return NotOurs(folder);
++    }
++    std::string names;
++    size_t count = 0;
++    for (const File &f : update.files) {
++        const At what = Way(root, f.path);
++        if (what == At::Link) return "The game folder has a link, or a folder, where the new version needs the file " + f.path + ".";
++        const std::string hash = what == At::File ? Content(root / f.path) : "";
++        if (what == At::Unknown || (what == At::File && hash.empty())) {
++            return "The file " + f.path + " in the game folder can't be read. Close other programs that may be using it, then try again.";
++        }
++        if (what == At::Nothing || hash == f.sha256 || Shipped(update, f.path, hash)) continue;
++        if (f.path == kExe) return "This Sloppi64.exe isn't exactly as we released it, so it can't update itself.";
++        if (++count <= 3) names += (count == 1 ? "" : ", ") + f.path;
++    }
++    if (count == 0) return "";
++    if (count > 3) names += " and " + std::to_string(count - 3) + " more";
++    return "The update would replace files in the game folder that are your own, or that were changed: " + names +
++        ". Move them to another folder, then update again. If the game doesn't start without them, download the new version.";
++}
++
++/**
++ * What has to change to make this folder the new version: from the signed list and what is here now, nothing else.
++ * False when a prepared file that is needed is not there or not what was signed, or when a file here is not ours to replace.
++ * A prepared file is not looked at when the folder has the very same one already: it stays unused.
++ */
++bool Plan(const fs::path &root, const Update &update, json *files) {
++    *files = json::array();
++    std::set<std::string> kept;
++    json exe;
++    for (const File &f : update.files) {
++        kept.insert(Lower(f.path));
++        const bool had = Exists(root / f.path);
++        const std::string old = had ? Content(root / f.path) : "";
++        if (had && old.empty()) return false;
++        if (old == f.sha256) continue; /* the same in both versions */
++        if (had && !Shipped(update, f.path, old)) return false;
++        if (!Plain(Work(root), "new/" + f.path) || Content(New(root) / f.path) != f.sha256) return false;
++        json entry = { { "path", f.path }, { "had", had }, { "remove", false }, { "old", old }, { "new", f.sha256 } };
++        if (f.path == kExe) exe = entry;
++        else files->push_back(entry);
++    }
++    for (const File &f : update.shipped) { /* dropped since: removed only if it is still exactly the file we shipped */
++        if (kept.count(Lower(f.path)) || !Plain(root, f.path) || !Exists(root / f.path) || Content(root / f.path) != f.sha256) continue;
++        kept.insert(Lower(f.path));
++        files->push_back({ { "path", f.path }, { "had", true }, { "remove", true }, { "old", f.sha256 }, { "new", "" } });
++    }
++    if (!exe.is_null()) files->push_back(exe); /* last: until then the old version starts, and finishes the job */
++    return true;
++}
++
++/** The notes were lost halfway: finds in sloppi-previous which old files had moved already, so that undoing brings them back too.
++ *  A file that both versions have was never moved, so its copy is still in new/. A new one that replaced nothing has none there any more. */
++void AddMoved(const fs::path &root, const Update &update, json *files) {
++    std::set<std::string> now;
++    json moved = json::array();
++    for (const File &f : update.files) {
++        now.insert(Lower(f.path));
++        if (!Plain(root, f.path) || !Plain(Previous(root), f.path)) continue;
++        const std::string old = Content(Previous(root) / f.path);
++        if (!Exists(Previous(root) / f.path) && !Exists(New(root) / f.path) && !Shipped(update, f.path, f.sha256) && Content(root / f.path) == f.sha256) {
++            moved.push_back({ { "path", f.path }, { "had", false }, { "remove", false }, { "old", "" }, { "new", f.sha256 } }); /* new, and it replaced nothing */
++            continue;
++        }
++        if (old.empty() || old == f.sha256 || !Shipped(update, f.path, old) || Content(root / f.path) != f.sha256) continue;
++        moved.push_back({ { "path", f.path }, { "had", true }, { "remove", false }, { "old", old }, { "new", f.sha256 } });
++    }
++    for (const File &f : update.shipped) {
++        if (now.count(Lower(f.path)) || !Plain(root, f.path) || !Plain(Previous(root), f.path) || Exists(root / f.path) ||
++            Content(Previous(root) / f.path) != f.sha256) continue;
++        now.insert(Lower(f.path));
++        moved.push_back({ { "path", f.path }, { "had", true }, { "remove", true }, { "old", f.sha256 }, { "new", "" } });
++    }
++    for (const json &f : *files) moved.push_back(f); /* the exe stays last */
++    *files = moved;
++}
++
++/** After a stop halfway: every file is either where it was or where it goes, and each is the right one. The notes may name
++ *  as the old file only one that we shipped. */
++bool StillSound(const fs::path &root, const Update &update, const json &journal) {
++    std::map<std::string, std::string> wanted;
++    for (const File &f : update.files) wanted[f.path] = f.sha256;
++    for (const json &f : journal["files"]) {
++        const std::string path = f["path"], old = f["old"], now = f["new"];
++        if (!Plain(root, path) || !Plain(Work(root), "new/" + path) || !Plain(Previous(root), path) || (!f["remove"] && (!wanted.count(path) || wanted[path] != now))) return false;
++        if (f["had"] ? !Shipped(update, path, old) : Exists(Previous(root) / path)) return false;
++        const std::string current = Content(root / path), kept = Content(Previous(root) / path);
++        if (!kept.empty() && kept != old) return false;
++        if (f["remove"]) {
++            if (current != old && kept != old) return false;
++            continue;
++        }
++        const bool done = current == now;
++        if (!done && Content(New(root) / path) != now) return false;
++        if (!done && !f["had"] && Exists(root / path)) return false; /* a file of the player's took the new name meanwhile */
++        if (!done && f["had"] && current != old && kept != old) return false;
++        if (done && f["had"] && kept != old) return false;
++    }
++    return true;
++}
++
++/** What a look at the files of one version says. Held: something else is at a file's place or on the way to it (a link, a folder), or it
++ *  can't be looked up or read, so nothing is sure. Wrong: another content, or missing. place: which file or folder, the first one. */
++struct Files {
++    enum { Right, Wrong, Held } state = Right;
++    std::string place;
++    std::vector<std::string> wrong; /* all that are not right */
++    void Add(int what, const std::string &where) {
++        if (what == Right) return;
++        wrong.push_back(where);
++        if (what > (int)state) { state = what == Held ? Held : Wrong; place = where; }
++    }
++};
++
++/** The place that is held on the way to a file: the link itself, or the folder at a file's place. */
++std::string HeldAt(const fs::path &root, const std::string &path) {
++    for (size_t slash = path.find('/'); slash != std::string::npos; slash = path.find('/', slash + 1)) {
++        if (Look(root / path.substr(0, slash)) != At::Folder) return path.substr(0, slash);
++    }
++    return path;
++}
++
++/** Only the places: whether anything the update has to do with is held, in the game folder and in the updater's own two. */
++Files Places(const fs::path &root, const Update &update, const json &journal) {
++    Files all;
++    const auto look = [&](const fs::path &base, const std::string &path, const std::string &shown) {
++        const At what = Way(base, path);
++        if (what == At::Link || what == At::Unknown) all.Add(Files::Held, shown + HeldAt(base, path));
++    };
++    for (const File &f : update.files) look(root, f.path, "");
++    for (const json &f : journal["files"]) {
++        look(root, f["path"], "");
++        look(root, std::string("sloppi-previous/") + f["path"].get<std::string>(), "");
++        look(root, std::string("sloppi-update/new/") + f["path"].get<std::string>(), "");
++    }
++    return all;
++}
++
++/** Every file of the new version, by place and content. */
++Files NewVersion(const fs::path &root, const Update &update) {
++    Files all;
++    for (const File &f : update.files) {
++        const At what = Way(root, f.path);
++        const std::string hash = what == At::File ? Content(root / f.path) : "";
++        if (what == At::Link || what == At::Unknown) all.Add(Files::Held, HeldAt(root, f.path));
++        else if (what == At::File && hash.empty()) all.Add(Files::Held, f.path);
++        else all.Add(hash == f.sha256 ? Files::Right : Files::Wrong, f.path);
++    }
++    return all;
++}
++
++/** For a file that is neither version's and has no old one kept for it: whether that means that an old file is lost. Not if the update never
++ *  moved it: then the player changed it before the update got there, and its new one still lies in new/. A dropped file has none there. But the
++ *  exe goes last, so once that has moved, the dropped files had too. Nor if the new one is in bad/: Back puts it there only after it has
++ *  found the right old one, so that is back, and was changed since. A file that only the new version has can't cost an old one. And once
++ *  every file was looked at and that is written down ("checked"), a change is the player's: by then new/ may be deleted already. */
++bool OldOneIsLost(const fs::path &root, const json &journal, const json &f) {
++    if (!f["had"] || journal.contains("checked")) return false;
++    const std::string path = f["path"];
++    if (!f["remove"]) return !Exists(New(root) / path) && !Exists(Work(root) / "bad" / path);
++    return std::any_of(journal["files"].begin(), journal["files"].end(), [](const json &g) { return g["path"] == kExe; }) && !Exists(New(root) / kExe);
++}
++
++/** Every file that the update has moved is the old one again, none of the new ones is left, and the game's data is back. */
++Files Restored(const fs::path &root, const json &journal) {
++    Files all;
++    for (const json &f : journal["files"]) {
++        const std::string path = f["path"], was = f["old"], now = f["new"];
++        const At what = Way(root, path);
++        const std::string hash = what == At::File ? Content(root / path) : "";
++        const At kept = Way(root, "sloppi-previous/" + path);
++        if (what == At::Link || what == At::Unknown) all.Add(Files::Held, HeldAt(root, path));
++        else if (what == At::File && hash.empty()) all.Add(Files::Held, path);
++        else if (what == At::Nothing) all.Add(f["had"] ? Files::Wrong : Files::Right, path);
++        else if (f["had"] && hash == was) continue;
++        else if (hash == now) all.Add(!f["had"] && Exists(New(root) / path) ? Files::Right : Files::Wrong, path); /* the player's, see Forward */
++        else all.Add(kept == At::Nothing && path != kExe && !OldOneIsLost(root, journal, f) ? Files::Right : Files::Wrong, path); /* another exe is another version */
++    }
++    for (const char *name : { kArchive, kRecipe }) {
++        if (!journal.contains(name) || !journal[name].is_string()) continue; /* no copy was needed */
++        const At what = Way(root, name);
++        const std::string hash = what == At::File ? Content(root / name) : "";
++        if (what == At::Link || what == At::Unknown || (what == At::File && hash.empty())) all.Add(Files::Held, name);
++        else all.Add(journal[name] == hash ? Files::Right : Files::Wrong, name);
++    }
++    return all;
++}
++
++/** Every file of the old version: those that the update touches, and those that both versions share. */
++Files OldVersion(const fs::path &root, const Update &update, const json &journal) {
++    Files all = Restored(root, journal);
++    std::set<std::string> touched;
++    for (const json &f : journal["files"]) touched.insert(f["path"].get<std::string>());
++    for (const File &f : update.files) {
++        if (touched.count(f.path)) continue;
++        const At what = Way(root, f.path);
++        const std::string hash = what == At::File ? Content(root / f.path) : "";
++        if (what == At::Link || what == At::Unknown) all.Add(Files::Held, HeldAt(root, f.path));
++        else if (what == At::File && hash.empty()) all.Add(Files::Held, f.path);
++        else all.Add(hash == f.sha256 ? Files::Right : Files::Wrong, f.path);
++    }
++    return all;
++}
++
++std::string Names(const std::vector<std::string> &all) {
++    std::string names;
++    for (size_t i = 0; i < all.size() && i < 3; i++) names += (i == 0 ? "" : ", ") + all[i];
++    return all.size() > 3 ? names + " and " + std::to_string(all.size() - 3) + " more" : names;
++}
++
++/** Where files went that were neither version's, or "". Only those that are there: a name is written down before its file moves. */
++std::string KeptAs(const fs::path &root, const json &journal) {
++    std::vector<std::string> names;
++    if (journal.contains("aside") && journal["aside"].is_array()) {
++        for (const json &name : journal["aside"]) {
++            if (name.is_string() && SafePath(name) && Look(root / name.get<std::string>()) == At::File) names.push_back(name);
++        }
++    }
++    return names.empty() ? "" : " Files that had been changed meanwhile were kept as " + Names(names) + ".";
++}
++
++std::string IsHeld(const fs::path &root, const std::string &place, const json &journal) {
++    return "An update isn't finished, because " + place + " in the game folder is a link or something else that doesn't belong there, or can't be read. Nothing was started or "
++        "deleted. Put the real file or folder back in its place, close other programs that may be using it, and start the game again. If that doesn't help, " + kRescue + KeptAs(root, journal);
++}
++
++/** Undoing, honestly. All: every file was checked, and that is written down. Only then may a message say that the old version is back. */
++enum class Undone { All, NotNoted, Part, Unsure };
++
++/** Every file back as far as possible, then a look at each one. What is on disk lets the next start do it again. */
++Undone Undo(const fs::path &root, json *notes, const std::string &cause) {
++    json &journal = *notes;
++    if (!journal.contains("aside") || !journal["aside"].is_array()) journal["aside"] = json::array();
++    journal["state"] = "undoing";
++    journal["cause"] = cause;
++    journal["pid"] = GetCurrentProcessId();
++    WriteJournal(root, journal); /* if this fails, the older notes still lead here: the files can go back all the same */
++    if (journal["files"].empty() || Marked(Previous(root))) {
++        const auto note = [&] { return WriteJournal(root, journal); };
++        for (auto f = journal["files"].rbegin(); f != journal["files"].rend(); ++f) Back(root, *f, &journal["aside"], note);
++        ArchiveBack(root, journal, &journal["aside"], note);
++    }
++    const Files now = Restored(root, journal);
++    if (now.state != Files::Right) {
++        WriteJournal(root, journal);
++        return now.state == Files::Held ? Undone::Unsure : Undone::Part;
++    }
++    const bool before = journal.contains("checked");
++    journal["state"] = "undone";
++    journal["checked"] = true;
++    if (WriteJournal(root, journal)) return Undone::All;
++    journal["state"] = "undoing";
++    if (!before) journal.erase("checked");
++    return Undone::NotNoted;
++}
++
++const wchar_t *const kNoNotes = L"SLOPPI_UPDATE_NO_NOTES"; /* the process that started this one could not write them */
++
++const std::string kUnfinished = std::string("The last update was interrupted, and the game folder can't be written to, maybe because the disk is full. Make some room, then start the "
++                                            "game again. If that doesn't help, ") + kRescue;
++const std::string kCantRead = std::string("The notes of the last update can't be read. Close other programs that may be using the game folder, then start the game again. If that "
++                                          "doesn't help, ") + kRescue;
++const std::string kNoMarker = std::string("The folder sloppi-update holds an update that wasn't finished, but the file made-by-sloppi64.txt in it is missing or damaged, so it was left "
++                                          "alone. It is not known whether the game's files are whole. Please ") + kRescue;
++const std::string kVanished = std::string("The folder sloppi-update disappeared while an update was being installed, so it is not known whether the game's files are whole. Please ") + kRescue;
++const std::string kNotesGone = std::string("An update was interrupted, and its notes are lost or damaged. It is not known whether the game's files are whole, and nothing was deleted. "
++                                           "Please ") + kRescue;
++const std::string kNotFinished = "An update isn't finished yet. Close every Sloppi64 window, then start the game again.";
++
++/** Old program files are in there, not only a marker or a copy of the game's data. */
++bool HoldsProgram(const fs::path &folder) {
++    std::vector<fs::path> inside;
++    List(folder, &inside);
++    return std::any_of(inside.begin(), inside.end(), [](const fs::path &e) {
++        const At what = Look(e);
++        return what == At::Folder ? HoldsProgram(e) : what == At::File && e.filename() != kMarker && e.filename() != kArchive && e.filename() != kRecipe;
++    });
++}
++
++/** Files that are neither version's and stay where they are, or "". */
++std::string LeftAlone(const fs::path &root, const json &journal) {
++    std::vector<std::string> names;
++    for (const json &f : journal["files"]) {
++        const std::string path = f["path"], hash = Content(root / path);
++        if (!hash.empty() && f["old"] != hash && f["new"] != hash) names.push_back(path);
++    }
++    return names.empty() ? "" : " Changed files were left as they are: " + Names(names) + ".";
++}
++
++/** What the player reads after an undone update. Only after Restored has said that it is true. */
++std::string OldIsBack(const fs::path &root, const json &journal) {
++    const bool has = journal.contains("cause") && journal["cause"].is_string() && journal["cause"] != "";
++    return (has ? journal["cause"].get<std::string>() : "The last update was interrupted") + ", so the old version is back." + LeftAlone(root, journal) + KeptAs(root, journal);
++}
++
++/** For a process that has no window and must not go on as the game. */
++void Tell(const std::string &text) {
++#ifdef SLOPPI_UPDATE_TEST
++    if (const char *log = std::getenv("SLOPPI_INSTALL_BOX_LOG"); log != nullptr) {
++        std::ofstream(log, std::ios::app) << "box|" << text << "\n";
++        return;
++    }
++#endif
++    for (const char *name : { "SSB64_HEADLESS", "SSB64_SLOPPI_AUTO", "SSB64_INPUT_SCRIPT", "SSB64_REPLAY_PLAY" }) {
++        if (const char *set = std::getenv(name); set != nullptr && *set != 0) { /* a script or a test: nobody could close the window */
++            std::fprintf(stderr, "Sloppi update: %s\n", text.c_str());
++            return;
++        }
++    }
++    MessageBoxW(nullptr, std::wstring(text.begin(), text.end()).c_str(), L"Sloppi64", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND); /* our texts are ASCII */
++}
++
++/** The start of the game with an unfinished update: what every branch below needs. */
++struct Finish {
++    fs::path root;
++    Update update;
++    bool open = false;      /* the signed text is there, whole, and signed for this program */
++    uint64_t release = 0;   /* this program's */
++    bool whole = false;     /* its own files were all right when it started, so what it has loaded fits together */
++    json journal;
++    std::string *message = nullptr;
++
++    /** This process's own version, every file. */
++    bool OwnFilesAreWhole() const {
++        if (!open || journal.is_null() || release > update.release) return false; /* no list to go by */
++        return (release == update.release ? NewVersion(root, update) : OldVersion(root, update, journal)).state == Files::Right;
++    }
++
++    /** Nothing is started. This process shows the text, and goes on as the game only if its own files are certainly whole. True: exit. */
++    bool Stay(const std::string &text) const {
++        if (whole && OwnFilesAreWhole()) {
++            *message = text;
++            return false;
++        }
++        Tell(text);
++        return true;
++    }
++
++    /** The one place that starts the new version, and only if every file of it is right. Null: look at *why. */
++    HANDLE StartNew(Files *why) const {
++        *why = NewVersion(root, update);
++        return why->state == Files::Right ? Start(root) : nullptr;
++    }
++
++    /** The same for the old version. */
++    HANDLE StartOld(Files *why) const {
++        *why = OldVersion(root, update, journal);
++        return why->state == Files::Right ? Start(root) : nullptr;
++    }
++
++    /** Undoes, and starts the old version if all of it is back. If its notes can't be written the next process would do the same again, so
++     *  that is done only once. True: exit. */
++    bool GoBack(const std::string &cause) {
++        if (!Marked(Work(root))) return Stay(Look(Work(root)) == At::Folder ? kNoMarker : kVanished);
++        if (const Files places = Places(root, update, journal); places.state == Files::Held) return Stay(IsHeld(root, places.place, journal));
++        const Undone undone = Undo(root, &journal, cause);
++        if (undone == Undone::Unsure || undone == Undone::Part) {
++            const Files now = Restored(root, journal);
++            if (now.state == Files::Held) return Stay(IsHeld(root, now.place, journal));
++            return Stay(cause + ", and not everything could be put back. Not the old version's now: " + Names(now.wrong) + ". Nothing was deleted. Close other programs that may be using "
++                "the game folder, make sure that the disk isn't full, and start the game again: it then tries once more. If that doesn't help, " + kRescue + KeptAs(root, journal));
++        }
++        const bool again = GetEnvironmentVariableW(kNoNotes, nullptr, 0) != 0;
++        SetEnvironmentVariableW(kNoNotes, undone == Undone::All ? nullptr : L"1");
++        if (undone == Undone::NotNoted && again) return Stay(kUnfinished + KeptAs(root, journal));
++        if (!open) return Stay(cause + ". What it had changed was put back. Start the game again."); /* without the list the other files can't be checked */
++        Files why;
++        HANDLE process = StartOld(&why);
++        if (process != nullptr) {
++            CloseHandle(process);
++            return true;
++        }
++        if (why.state == Files::Held) return Stay(IsHeld(root, why.place, journal));
++        if (why.state == Files::Wrong) return Stay(cause + ". What it had changed was put back, but these files of the game are not as they should be: " + Names(why.wrong) + ". Please " + kRescue);
++        if (undone == Undone::NotNoted) return Stay(kUnfinished + KeptAs(root, journal));
++        return Stay(OldIsBack(root, journal) + " Windows did not start it. Start the game again.");
++    }
++};
++
++const char *Unpack(const fs::path &zipPath, const fs::path &to, const Update &update) {
++    static const char *const kDamaged = "The download is damaged.";
++    std::map<std::string, const File *> wanted;
++    for (const File &f : update.files) wanted[f.path] = &f;
++    zip_error_t error;
++    zip_error_init(&error);
++    zip_source_t *source = zip_source_win32w_create(zipPath.c_str(), 0, -1, &error);
++    zip_t *archive = source != nullptr ? zip_open_from_source(source, ZIP_RDONLY | ZIP_CHECKCONS, &error) : nullptr;
++    zip_error_fini(&error);
++    if (archive == nullptr) {
++        if (source != nullptr) zip_source_free(source);
++        return kDamaged;
++    }
++    const char *problem = nullptr;
++    std::string top;
++    const zip_int64_t count = zip_get_num_entries(archive, 0);
++    for (zip_int64_t i = 0; i < count && problem == nullptr; i++) {
++        const char *raw = zip_get_name(archive, (zip_uint64_t)i, ZIP_FL_ENC_RAW);
++        const std::string name = raw != nullptr ? raw : "";
++        const size_t slash = name.find('/');
++        if (slash == std::string::npos || slash == 0) { problem = kDamaged; break; }
++        if (top.empty()) top = name.substr(0, slash + 1);
++        const auto entry = wanted.find(name.compare(0, top.size(), top) == 0 ? name.substr(top.size()) : "");
++        if (entry == wanted.end()) { problem = kDamaged; break; } /* an extra, repeated or oddly named file */
++        const File &file = *entry->second;
++        wanted.erase(entry);
++        const fs::path target = to / file.path;
++        std::error_code ec;
++        fs::create_directories(target.parent_path(), ec);
++        zip_file_t *in = zip_fopen_index(archive, (zip_uint64_t)i, 0);
++        HANDLE out = CreateFileW(target.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
++        if (out == INVALID_HANDLE_VALUE) problem = "The game folder can't be written to.";
++        else if (in == nullptr) problem = kDamaged;
++        Sha256 sha;
++        uint64_t total = 0;
++        std::vector<char> chunk(1 << 16);
++        while (problem == nullptr) {
++            const zip_int64_t read = zip_fread(in, chunk.data(), chunk.size());
++            if (read == 0) break;
++            DWORD written = 0;
++            if (read < 0 || (total += (uint64_t)read) > file.size) problem = kDamaged;
++            else if (!WriteFile(out, chunk.data(), (DWORD)read, &written, nullptr) || written != (DWORD)read) problem = "The disk is full.";
++            else sha.Add(chunk.data(), (size_t)read);
++        }
++        const auto digest = sha.Finish();
++        if (problem == nullptr && (total != file.size || Hex(digest.data(), digest.size()) != file.sha256)) problem = kDamaged;
++        if (problem == nullptr && !FlushFileBuffers(out)) problem = "The disk is full.";
++        if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
++        if (in != nullptr) zip_fclose(in);
++        Step();
++    }
++    zip_discard(archive);
++    return problem != nullptr ? problem : wanted.empty() ? nullptr : kDamaged;
++}
++
++} // namespace
++
++bool Open(const std::string &envelope, const std::vector<std::string> &keys, Update *out) {
++    const json outer = json::parse(envelope, nullptr, false);
++    if (!outer.is_object() || !outer.contains("payload") || !outer["payload"].is_string() || !outer.contains("signature") ||
++        !outer["signature"].is_string()) return false;
++    const std::string payload = outer["payload"];
++    if (!Signed(payload, outer["signature"], keys)) return false;
++    const json j = json::parse(payload, nullptr, false);
++    try { /* signed, so a wrong type here is our own mistake; it must still not crash the game */
++        Update u;
++        if (!j.at("release").is_number_unsigned() || !j.at("zip_size").is_number_unsigned()) return false;
++        u.release = j.at("release");
++        u.version = j.at("version");
++        u.notes = j.at("notes");
++        u.tag = j.at("tag");
++        u.zip = j.at("zip");
++        u.zipSha256 = j.at("zip_sha256");
++        u.zipSize = j.at("zip_size");
++        u.recipe = j.at("asset_recipe");
++        if (u.release == 0 || u.release > 1000000 || !Token(u.version, 24) || !Token(u.tag, 40) || !Token(u.zip, 80) ||
++            !Digest(u.zipSha256) || u.zipSize == 0 || u.zipSize > kMaxFileSize) return false;
++        std::set<std::string> seen;
++        bool exe = false;
++        for (const json &f : j.at("files")) {
++            File file{ f.at("path"), f.at("size"), f.at("sha256") };
++            if (!SafePath(file.path) || PlayersFile(file.path) || !Digest(file.sha256) || file.size > kMaxFileSize ||
++                !f.at("size").is_number_unsigned() || !seen.insert(Lower(file.path)).second || seen.size() > kMaxFiles) return false;
++            exe = exe || file.path == kExe;
++            u.files.push_back(file);
++        }
++        for (const json &f : j.at("shipped")) {
++            File file{ f.at("path"), 0, f.at("sha256") };
++            if (!SafePath(file.path) || PlayersFile(file.path) || !Digest(file.sha256) || u.shipped.size() >= kMaxShipped) return false;
++            u.shipped.push_back(file);
++        }
++        if (!exe) return false;
++        *out = u;
++        return true;
++    } catch (const json::exception &) {
++        return false;
++    }
++}
++
++fs::path ProgramFolder() {
++    std::vector<wchar_t> path(32768);
++    const DWORD size = GetModuleFileNameW(nullptr, path.data(), (DWORD)path.size());
++    return fs::path(std::wstring(path.data(), size)).parent_path();
++}
++
++fs::path DownloadPath(const fs::path &root) { return Work(root) / "download.zip"; }
++
++std::string CanInstall(const fs::path &root, const Update &update) {
++    static const char *const kReadOnly = "The game folder can't be written to.";
++    if (!OtherCopies(root).empty()) return "Close the other Sloppi64 window first.";
++    if (Look(Work(root)) == At::Folder && Look(Work(root) / kMarker) == At::File && Unreadable(Work(root) / kMarker)) return kCantRead;
++    if (const json last = ReadJournal(root); Ours(Work(root)) && (Unreadable(JournalPath(root)) || (last.is_null() ? Exists(Work(root) / kEnvelope) : last["state"] != "ready"))) {
++        return "The last update isn't finished yet. Close the game and start it again."; /* its notes and files are still needed */
++    }
++    if (const std::string problem = InTheWay(root, update); !problem.empty()) return problem;
++    if (!Claim(Work(root))) return kReadOnly;
++    if (!WriteDurably(Work(root) / "check", "x")) return kReadOnly;
++    /* Replacing the exe is what an update needs, and some protected folders allow new files but not that. Asking for the
++     * right to delete it shows that, and moves nothing. */
++    HANDLE exe = CreateFileW((root / kExe).c_str(), DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
++    if (exe == INVALID_HANDLE_VALUE) return kReadOnly;
++    CloseHandle(exe);
++    uint64_t needed = update.zipSize + (50ull << 20);
++    for (const File &f : update.files) needed += f.size;
++    std::error_code ec;
++    if (RecipeChanges(root, update)) {
++        const uint64_t size = fs::file_size(root / kArchive, ec);
++        if (ec) return "The game's data (Sloppi64.o2r or Sloppi64.o2r.recipe) can't be read. Close other programs that may be using it, then try again.";
++        needed += 2 * size; /* the one kept, and the new one */
++    }
++    ULARGE_INTEGER available{};
++    if (GetDiskFreeSpaceExW(root.c_str(), &available, nullptr, nullptr) && available.QuadPart < needed) return "There isn't enough free disk space.";
++    return "";
++}
++
++std::string Stage(const fs::path &root, const fs::path &zip, const Update &update, const std::string &envelope) {
++    std::error_code ec;
++    if (!Ours(Work(root))) return NotOurs(Work(root));
++    if (fs::file_size(zip, ec) != update.zipSize || ec || Content(zip) != update.zipSha256) return "The download is damaged.";
++    RemoveAll(New(root));
++    if (const char *problem = Unpack(zip, New(root), update)) return problem;
++    fs::remove(zip, ec);
++    if (!WriteDurably(Work(root) / kEnvelope, envelope) ||
++        !WriteJournal(root, { { "state", "ready" }, { "pid", GetCurrentProcessId() }, { "files", json::array() } })) {
++        fs::remove(Work(root) / kEnvelope, ec); /* it stands for an update that is ready or begun */
++        return "The game folder can't be written to.";
++    }
++    return "";
++}
++
++void Discard(const fs::path &root) {
++    if (!Marked(Work(root))) return;
++    const json journal = ReadJournal(root);
++    if (Unreadable(JournalPath(root)) || (journal.is_null() && Exists(Work(root) / kEnvelope))) return; /* begun, and its notes are lost */
++    if (journal.is_null() || journal["state"] == "ready") Clear(Work(root));
++}
++
++bool Relaunch(const fs::path &root, const Update &update) {
++    if (!InTheWay(root, update).empty()) return false; /* nothing has moved: every file here that the update knows is still one that we shipped */
++    HANDLE process = Start(root);
++    if (process == nullptr) return false;
++    CloseHandle(process);
++    return true;
++}
++
++bool FinishAtStart(const fs::path &root, const std::vector<std::string> &keys, uint64_t release, std::string *message) {
++    if (Look(Work(root)) != At::Folder) { /* first the folder itself: nothing is looked at through a link */
++        if (Look(Work(root)) == At::Nothing || KeptRelease(Previous(root)) <= release || !HoldsProgram(Previous(root))) return false;
++        Tell(kNotesGone); /* the folder was replaced by something else halfway */
++        return true;
++    }
++    Finish now;
++    now.root = root;
++    now.release = release;
++    now.message = message;
++    const bool marked = Marked(Work(root)), locked = marked && Unreadable(Work(root) / kMarker);
++    const bool closed = marked && (Unreadable(Work(root) / kEnvelope) || Unreadable(JournalPath(root))); /* asked first: this waits */
++    const std::string envelope = marked ? ReadText(Work(root) / kEnvelope) : "";
++    now.open = Open(envelope, keys, &now.update);
++    const Update &update = now.update;
++    json &journal = now.journal;
++    if (now.open && !locked && !Ours(Work(root))) { /* its marker is damaged, but the signed text in it says as much */
++        Unprotect(Work(root) / kMarker);
++        WriteDurably(Work(root) / kMarker, kMarkerText);
++    }
++    const bool noted = Look(JournalPath(root)) == At::File && Look(Work(root) / kEnvelope) == At::File;
++    if ((!Ours(Work(root)) && !noted)) return false; /* not the updater's: never touched */
++    journal = ReadJournal(root);
++    const std::string asRead = ReadText(JournalPath(root)) + "\n" + envelope;
++    const auto notes = [&root] { return ReadText(JournalPath(root)) + "\n" + ReadText(Work(root) / kEnvelope); };
++    /* Something can't be read, or is not certainly ours: no telling how far it got, so nothing is touched. */
++    const bool unread = locked || closed || (Marked(Work(root)) && ReadText(Work(root) / kEnvelope) != envelope);
++    if (unread || !Ours(Work(root))) {
++        const std::string text = unread ? kCantRead : kNoMarker;
++        if (!journal.is_null() && journal["state"] == "ready") { /* that is the state before the first file moves */
++            *message = text;
++            return false;
++        }
++        now.whole = now.OwnFilesAreWhole();
++        return now.Stay(text);
++    }
++
++    static const std::set<std::string> states = { "ready", "swapping", "installed", "undoing", "undone" };
++    const bool lost = journal.is_null() || !states.count(journal["state"].get<std::string>());
++    if (lost) journal = { { "state", "ready" }, { "files", json::array() } };
++    std::string state = journal["state"];
++    bool untouched = !lost && state == "ready"; /* no file has moved, for certain */
++    /* With the notes lost, sloppi-previous tells whether old files had moved, and for which update. */
++    const bool program = lost && HoldsProgram(Previous(root));
++    bool begun = program && now.open && release < update.release && KeptRelease(Previous(root)) == update.release;
++    if (lost && !begun) {
++        const bool newer = now.open && release >= update.release; /* this is the new version, or a newer one unzipped over it */
++        const bool cut = !Exists(Work(root) / kEnvelope) && (Exists(DownloadPath(root)) || !Exists(New(root))); /* stopped while downloading: nothing had begun */
++        const uint64_t kept = KeptRelease(Previous(root));
++        if (!newer && !cut && program && (kept == 0 || kept > release)) { /* it may be a mix, and what is there may be needed */
++            Tell(kNotesGone);
++            return true;
++        }
++        if (!Exists(Work(root) / kEnvelope) || newer) {
++            if (now.open && release == update.release) { /* a tidying up that was cut short looks the same, so this is only said, and once */
++                const Files files = NewVersion(root, update);
++                if (files.state != Files::Right) *message = "The notes of the last update are lost, and these files or folders are missing, changed, links, or can't be read: " +
++                    Names(files.wrong) + ". If the game has problems, download it again into a new folder.";
++            }
++            if (OtherCopies(root).empty()) Clear(Work(root));
++            return false;
++        }
++        untouched = true;
++    }
++    if (state == "installed" && now.open && release < update.release) { /* it says so, but this is the old version */
++        const std::string exe = Content(root / kExe);
++        const bool back = std::any_of(journal["files"].begin(), journal["files"].end(), [&](const json &f) { return f["path"] == kExe && f["old"] == exe; });
++        state = back ? "undoing" : "ready"; /* the exe is the first file that undoing puts back, and the notes may have failed */
++        begun = !back && HoldsProgram(Previous(root)) && KeptRelease(Previous(root)) == update.release; /* then those are the only old files */
++    }
++    if (!untouched) now.whole = !begun && now.OwnFilesAreWhole();
++    else now.whole = true;
++
++    if (state == "installed") { /* this is the new version, not yet at its menu */
++        if (!Ended(journal, 0)) return false; /* the old one is watching, and has looked at every file */
++        if (const Files places = Places(root, update, journal); places.state == Files::Held) return now.Stay(IsHeld(root, places.place, journal));
++        if (!now.open || release > update.release) { /* a newer one was unzipped over it, or there is nothing to go by; sloppi-previous stays */
++            if (!now.open) *message = "The notes of the last update are damaged, so it can't be checked any more. If the game has problems, download it again into a new folder.";
++            Clear(Work(root));
++            return false;
++        }
++        if (!OtherCopies(root).empty()) return false; /* the player started it more than once: that is no failed start */
++        if (!now.whole) return now.GoBack("The new version isn't complete"); /* a file changed after the last check. Held is looked at above and in there */
++        const int starts = Count(journal, "starts") + 1;
++        journal["starts"] = starts;
++        if (starts <= kUnwatchedStarts) {
++            WriteJournal(root, journal);
++            return false;
++        }
++        return now.GoBack("The new version didn't start");
++    }
++    if (state == "undone" && now.open && (release > update.release || (release == update.release && now.whole))) { /* unzipped by hand after the undo */
++        if (OtherCopies(root).empty()) Clear(Work(root));
++        return false;
++    }
++    const auto isBack = [&] { return (now.open ? OldVersion(root, update, journal) : Restored(root, journal)).state == Files::Right; };
++    Ended(journal, 30000);
++    for (int i = 0; !untouched && state != "undone" && i < kLockRetries && !OtherCopies(root).empty() && notes() == asRead; i++) Sleep(kLockWaitMs); /* the one that started this may be ending */
++    if (notes() != asRead) { /* another copy went on with the update meanwhile, so what is known here is out of date */
++        Tell("An update was finished or undone just now. If no game window is open, start the game again.");
++        return true;
++    }
++    if (!OtherCopies(root).empty()) { /* another copy is running, or is doing this now */
++        if (state == "undone" && isBack()) *message = OldIsBack(root, journal); /* and once more when alone */
++        else if (!untouched) return now.Stay(kNotFinished);
++        return false;
++    }
++
++    if (state == "undone") {
++        if (isBack()) { /* looked at again, because the backup goes now */
++            *message = OldIsBack(root, journal);
++            Clear(Work(root));
++            Clear(Previous(root));
++            return false;
++        }
++        state = "undoing";
++    }
++    if (now.open && release > update.release && (state == "undoing" || state == "swapping")) {
++        Clear(Work(root)); /* a newer version was unzipped over a half finished update, so the folder is that one now */
++        return false;
++    }
++    if (!untouched) { /* going on or back would have to stop there, and leave more of a mix */
++        Files places = Places(root, update, journal);
++        for (const json &f : journal["files"]) {
++            const std::string path = f["path"];
++            if (Way(root, path) == At::File && Content(root / path).empty()) places.Add(Files::Held, path);
++        }
++        if (places.state == Files::Held) return now.Stay(IsHeld(root, places.place, journal));
++    }
++    if (state == "undoing") return now.GoBack(journal.contains("cause") && journal["cause"].is_string() ? journal["cause"].get<std::string>() : "The last update was interrupted");
++
++    if (state == "ready") {
++        std::string problem;
++        json files;
++        if (now.open && release >= update.release) { /* this version, or a newer one, was unzipped over the game meanwhile */
++            Clear(Work(root));
++            return false;
++        }
++        if (!now.open) problem = "The prepared update was damaged, so it wasn't installed. Nothing has changed.";
++        else if (problem = InTheWay(root, update); !problem.empty()) problem += " The update wasn't installed.";
++        else if (!Plan(root, update, &files)) problem = "A file of the update is missing or was changed, maybe by an antivirus program. It wasn't installed, and nothing has changed.";
++        else if (begun) AddMoved(root, update, &files);
++        else if (!Claim(Previous(root), KeptFor(update.release))) problem = "The folder sloppi-previous can't be prepared, maybe because the disk is full or something in it is in use. The update wasn't installed.";
++        if (problem.empty() && RecipeChanges(root, update) && !KeepArchive(root, &journal)) problem = "The game's data couldn't be copied, maybe because the disk is full. The update wasn't installed.";
++        if (!problem.empty() && !untouched) return now.Stay(kNotesGone); /* some files had moved: all that is there may be needed */
++        if (!problem.empty()) {
++            *message = problem;
++            Clear(Work(root));
++            return false;
++        }
++        journal["files"] = files;
++        journal["state"] = "swapping";
++    } else if (now.open && release == update.release && NewVersion(root, update).state == Files::Right) {
++        /* All of the new version is here: the stop came after the last file, or the player unzipped it by hand. */
++        journal["state"] = "installed";
++        journal["starts"] = 1;
++        WriteJournal(root, journal);
++        return false;
++    } else if (!now.open || !Marked(Previous(root)) || !StillSound(root, update, journal)) {
++        return now.GoBack("The update was interrupted and couldn't be finished");
++    }
++    journal["pid"] = GetCurrentProcessId();
++    if (!WriteJournal(root, journal) && state == "ready") { /* halfway the notes on disk say so already, and staying there is the worst */
++        if (!untouched) return now.Stay(kUnfinished);
++        *message = "The game folder can't be written to, maybe because the disk is full. The update wasn't installed yet.";
++        return false;
++    }
++    Step();
++    if (Look(root / "reloc_sizes.cache") == At::File && !Fails("delete")) DeleteFileW((root / "reloc_sizes.cache").c_str()); /* sizes the old build worked out; the game makes it again */
++    bool ok = true;
++    for (const json &f : journal["files"]) {
++        ok = Forward(root, f);
++        if (!ok) break;
++    }
++    if (const Files files = NewVersion(root, update); files.state != Files::Right) {
++        if (files.state == Files::Held) return now.Stay(IsHeld(root, files.place, journal)); /* neither called finished nor undone, see above */
++        ok = false;
++    }
++    if (ok) {
++        journal["state"] = "installed";
++        ok = WriteJournal(root, journal);
++        if (!ok) return now.GoBack("The update couldn't write down that it was finished");
++        Step();
++    }
++    if (!ok) return now.GoBack("The update couldn't replace a file");
++
++    /* Stay until the new version is at its menu. If it fails first, for example because a DLL is wrong, go back. */
++    Files why;
++    HANDLE child = now.StartNew(&why);
++    if (why.state == Files::Held) return now.Stay(IsHeld(root, why.place, journal));
++    DWORD code = 1;
++    if (child != nullptr) {
++        while (WaitForSingleObject(child, 500) == WAIT_TIMEOUT) {
++            if (!Exists(JournalPath(root))) {
++                CloseHandle(child);
++                return true;
++            }
++        }
++        GetExitCodeProcess(child, &code);
++        CloseHandle(child);
++    }
++    if (code != 0 && Exists(JournalPath(root))) {
++        if (!OtherCopies(root).empty()) return now.Stay(kNotFinished); /* a second copy of the new version is running from these files */
++        return now.GoBack("The new version didn't start");
++    }
++    return true;
++}
++
++/** False when it has to be tried again: a note can't be read or deleted just now. */
++static bool ConfirmOnce(const fs::path &root, const std::vector<std::string> &keys, uint64_t release, std::string *message) {
++    if (!Marked(Work(root))) return true;
++    if (Unreadable(JournalPath(root))) return false;
++    const json journal = ReadJournal(root);
++    if (journal.is_null() || journal["state"] != "installed") return true;
++    if (Unreadable(Work(root) / kEnvelope)) return false;
++    Update update; /* the old version, started once more while the installer was at work, says nothing about the new one */
++    if (!Open(ReadText(Work(root) / kEnvelope), keys, &update) || update.release != release) return true; /* nor does anything unsigned */
++    if (const Files files = NewVersion(root, update); files.state != Files::Right) { /* something came after the last check: all notes stay */
++        *message = files.state == Files::Held ? IsHeld(root, files.place, journal)
++            : "The update isn't finished, because these files are not the new version's: " + Names(files.wrong) + ". Nothing was deleted. Close the game and start it again. If that doesn't help, " + kRescue;
++        return true;
++    }
++    if (Fails("confirm")) return false;
++    Unprotect(JournalPath(root));
++    std::error_code ec;
++    fs::remove(JournalPath(root), ec); /* first: this is what ends the update */
++    if (Exists(JournalPath(root))) return false;
++    Clear(Work(root));
++    return true;
++}
++
++std::string Confirm(const fs::path &root, const std::vector<std::string> &keys, uint64_t release) {
++    std::string message;
++    for (int i = 0; !ConfirmOnce(root, keys, release, &message) && i < 8; i++) Sleep(kLockWaitMs); /* about two seconds: this is on the title screen */
++    return message;
++}
++
++} // namespace sloppi_install
++
++#endif // _WIN32
+diff --git a/port/enhancements/SloppiInstall.h b/port/enhancements/SloppiInstall.h
+new file mode 100644
+--- /dev/null
++++ b/port/enhancements/SloppiInstall.h
+@@ -0,0 +1,61 @@
++/**
++ * SloppiInstall.h - checks, unpacks and installs a signed Sloppi64 update. Windows only.
++ *
++ * No game code in here: test_install.py builds it alone and stops it at every step.
++ */
++#pragma once
++
++#include <cstdint>
++#include <filesystem>
++#include <string>
++#include <vector>
++
++namespace sloppi_install {
++
++namespace fs = std::filesystem;
++
++struct File {
++    std::string path; /* relative, with /, as in the zip below its top folder */
++    uint64_t size = 0;
++    std::string sha256;
++};
++
++struct Update {
++    uint64_t release = 0;
++    std::string version, notes, tag, zip, zipSha256, recipe;
++    uint64_t zipSize = 0;
++    std::vector<File> files;
++    std::vector<File> shipped; /* every file of every earlier release, one entry for each version of it (size unused) */
++};
++
++/** Opens update.json. False unless one of the keys (hex, X then Y) signed it and every field is sound. */
++bool Open(const std::string &envelope, const std::vector<std::string> &keys, Update *out);
++
++/** The folder the game runs from. */
++fs::path ProgramFolder();
++
++/* Each returns "" when all went well, or a sentence for the player. envelope: update.json as it was signed. */
++std::string CanInstall(const fs::path &root, const Update &update);
++std::string Stage(const fs::path &root, const fs::path &zip, const Update &update, const std::string &envelope);
++
++fs::path DownloadPath(const fs::path &root);
++/** Forgets a download or an unpacked update that has not started to install. */
++void Discard(const fs::path &root);
++
++/** Starts the game again; the new process installs what Stage prepared. False when Windows refuses, or when a file is no longer as it was. */
++bool Relaunch(const fs::path &root, const Update &update);
++
++/**
++ * First thing in main(). Installs a prepared update, or finishes or undoes one that was interrupted. Before the first file
++ * moves it opens the signed list again, with this program's keys, and compares with it every file in the game folder that the new
++ * version has or an earlier one had, and every prepared file that the installation needs. After the last move it compares
++ * every file of the new version.
++ * True: another process has taken over, or this one has shown a message and must not go on as the game, so exit now. *message gets a sentence when there is something to tell the player.
++ */
++bool FinishAtStart(const fs::path &root, const std::vector<std::string> &keys, uint64_t release, std::string *message);
++
++/** The version with this release number has reached its menu: if it is the one just installed, and all of its
++ *  files are right, keep it. Returns "" or a sentence for the player. */
++std::string Confirm(const fs::path &root, const std::vector<std::string> &keys, uint64_t release);
++
++} // namespace sloppi_install
+diff --git a/port/enhancements/SloppiUpdater.cpp b/port/enhancements/SloppiUpdater.cpp
+new file mode 100644
+--- /dev/null
++++ b/port/enhancements/SloppiUpdater.cpp
+@@ -0,0 +1,444 @@
++/**
++ * SloppiUpdater.cpp - tells the player at start-up that a newer Sloppi64 is out and, if they agree, installs it
++ *.
++ *
++ * It takes the place of upstream's Updater.cpp, which SRD_NO_NET leaves out. Once per start it fetches one small file
++ * from our GitHub releases on a background thread. If the release number there is higher than this build's, the
++ * start-up popup (port/gui/UpdatePopup.cpp) offers the update. Nothing is downloaded until the player says yes.
++ *
++ * The file is signed with a key kept off GitHub. A file with no good signature is ignored, whatever it says.
++ */
++#if defined(_WIN32) && defined(SRD_NETPLAY)
++
++#include "enhancements.h"
++#include "SloppiInstall.h"
++
++#include "../port_log.h"
++#include "netplay/rmgk_lobby.h"
++#include "netplay/sloppi_client.h"
++
++#include <libultraship/libultraship.h>
++#include <ship/Context.h>
++#include <ship/window/Window.h>
++
++#include <algorithm>
++#include <atomic>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <functional>
++#include <mutex>
++#include <string>
++#include <thread>
++#include <vector>
++
++#define WIN32_LEAN_AND_MEAN
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <shellapi.h>
++#include <winhttp.h>
++
++/* Set by the release build from version.json. 0 is a local build: it never checks. */
++#ifndef SLOPPI_RELEASE
++#define SLOPPI_RELEASE 0
++#endif
++#ifndef SLOPPI_VERSION
++#define SLOPPI_VERSION "dev"
++#endif
++/* The public halves of the update keys, from version.json: 128 hex digits each, commas between. With none,
++ * the game never checks. */
++#ifndef SLOPPI_UPDATE_KEYS
++#define SLOPPI_UPDATE_KEYS ""
++#endif
++#ifndef SSB64_ASSET_RECIPE_HASH
++#define SSB64_ASSET_RECIPE_HASH ""
++#endif
++#define SLOPPI_STR2(x) #x
++#define SLOPPI_STR(x) SLOPPI_STR2(x)
++
++extern "C" unsigned char port_diag_get_scene_curr(void);
++
++namespace ssb64 {
++namespace enhancements {
++
++namespace {
++
++constexpr const wchar_t *kPath = L"/james3927/Sloppi64/releases/latest/download/update.json";
++constexpr const char *kDownloadPage = "https://github.com/james3927/Sloppi64/releases/latest";
++/* make_update.py looks for this in the exe, so a zip can't be published under the wrong number. */
++constexpr const char *kReleaseMarker = "SLOPPI64_RELEASE=" SLOPPI_STR(SLOPPI_RELEASE) ";";
++constexpr const char *kRecipeMarker = "SLOPPI64_RECIPE=" SSB64_ASSET_RECIPE_HASH ";"; /* and for this */
++constexpr const char *kCheckCVar = "gNetplay.CheckUpdates"; /* the row in ONLINE & PRIVACY (mnnetplay.c) */
++
++constexpr int kPhaseTimeoutMs = 5000;
++constexpr DWORD kTotalTimeoutMs = 15000;
++constexpr size_t kMaxBody = 4 * 1024 * 1024;
++constexpr size_t kMaxNotes = 600;
++constexpr int kMaxNoteLines = 10;
++constexpr DWORD kStallMs = 30000; /* a download may take long, but not stand still */
++
++/* nSCKindTitle and nSCKindModeSelect (decomp/src/sc/scdef.h), as port.cpp's other scene checks use them. */
++constexpr unsigned char kSceneTitle = 1;
++constexpr unsigned char kSceneModeSelect = 7;
++
++std::atomic<bool> sStarted{ false };
++std::atomic<bool> sChecking{ false };
++std::atomic<bool> sAvailable{ false };
++std::atomic<bool> sFailed{ false };
++std::atomic<bool> sNeedsRom{ false };
++std::atomic<bool> sDownloading{ false };
++std::atomic<bool> sReady{ false };
++std::atomic<bool> sCancel{ false };
++/* Never freed: a check still running when the player quits must not touch destroyed objects. */
++struct Text {
++    std::mutex mutex;
++    std::string version, notes, status, progress, notice, envelope;
++    sloppi_install::Update update;
++};
++Text &sText = *new Text;
++
++bool EnvSet(const char *name) {
++    const char *value = std::getenv(name);
++    return value != nullptr && value[0] != '\0' && std::strcmp(value, "0") != 0;
++}
++
++/* Scripts, tests and the automatic mode have nobody to answer a popup, and it would hold the menus. */
++bool Unattended() {
++    const char *update = std::getenv("SLOPPI_UPDATE");
++    if (update != nullptr && std::strcmp(update, "0") == 0) return true;
++#ifdef SLOPPI_UPDATE_TEST
++    if (EnvSet("SLOPPI_UPDATE_TEST_SCRIPT")) return false; /* a script answers the prompt */
++#endif
++    for (const char *name : { "SSB64_HEADLESS", "SSB64_SLOPPI_AUTO", "SSB64_INPUT_SCRIPT", "SSB64_REPLAY_PLAY" }) {
++        if (EnvSet(name)) return true;
++    }
++    return false;
++}
++
++/* The prompt's buttons. The pads are read in the game's code and the prompt is drawn later in the frame. */
++enum PadGate { kPadsFree, kPadsTaken, kPadsUntilReleased };
++std::atomic<int> sPads{ kPadsFree };
++std::atomic<unsigned> sPressed{ 0 };
++unsigned short sHeld[4];
++
++struct Handle {
++    HINTERNET h = nullptr;
++    explicit Handle(HINTERNET handle) : h(handle) {}
++    ~Handle() { if (h != nullptr) WinHttpCloseHandle(h); }
++    Handle(const Handle &) = delete;
++    Handle &operator=(const Handle &) = delete;
++    explicit operator bool() const { return h != nullptr; }
++};
++
++/** Gets a file piece by piece; false from sink stops it. Redirects never go from https to http (WinHTTP's default). */
++bool Fetch(const wchar_t *path, DWORD waitMs, const std::function<bool(const char *, DWORD)> &sink) {
++    const wchar_t *host = L"github.com";
++    INTERNET_PORT port = INTERNET_DEFAULT_HTTPS_PORT;
++    DWORD flags = WINHTTP_FLAG_SECURE;
++#ifdef SLOPPI_UPDATE_TEST /* test builds only: updater_test.py serves the files on this PC */
++    if (const char *test = std::getenv("SLOPPI_UPDATE_TEST_PORT")) {
++        host = L"127.0.0.1";
++        port = (INTERNET_PORT)std::atoi(test);
++        flags = 0;
++    }
++#endif
++    Handle session(WinHttpOpen(L"Sloppi64", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
++                               WINHTTP_NO_PROXY_BYPASS, 0));
++    if (!session) return false;
++    WinHttpSetTimeouts(session.h, waitMs, waitMs, waitMs, waitMs);
++    Handle connection(WinHttpConnect(session.h, host, port, 0));
++    if (!connection) return false;
++    Handle request(WinHttpOpenRequest(connection.h, L"GET", path, nullptr, WINHTTP_NO_REFERER,
++                                      WINHTTP_DEFAULT_ACCEPT_TYPES, flags));
++    if (!request) return false;
++    if (!WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
++        !WinHttpReceiveResponse(request.h, nullptr)) {
++        return false;
++    }
++    DWORD status = 0, size = sizeof(status);
++    if (!WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
++                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX) || status != 200) {
++        return false;
++    }
++    char chunk[16384];
++    for (;;) {
++        DWORD read = 0;
++        if (!WinHttpReadData(request.h, chunk, sizeof(chunk), &read)) return false;
++        if (read == 0) return true;
++        if (!sink(chunk, read)) return false;
++    }
++}
++
++/** Plain, short text: printable ASCII and, for the notes, line breaks. Anything else is dropped. */
++std::string PlainText(const std::string &text, size_t maxLength, int maxLines) {
++    std::string out;
++    int lines = 1;
++    for (char c : text) {
++        if (out.size() >= maxLength) return out + "...";
++        if (c == '\n') {
++            if (++lines > maxLines) return out;
++            out += c;
++        } else if (c >= 0x20 && c < 0x7F) {
++            out += c;
++        }
++    }
++    return out;
++}
++
++std::vector<std::string> Keys() {
++    std::string list = SLOPPI_UPDATE_KEYS;
++#ifdef SLOPPI_UPDATE_TEST
++    if (const char *test = std::getenv("SLOPPI_UPDATE_TEST_KEYS")) list = test;
++#endif
++    std::vector<std::string> keys;
++    for (size_t at = 0; at < list.size();) {
++        const size_t end = std::min(list.find(',', at), list.size());
++        if (end > at) keys.push_back(list.substr(at, end - at));
++        at = end + 1;
++    }
++    return keys;
++}
++
++void SetStatus(const char *status) {
++    std::lock_guard<std::mutex> lock(sText.mutex);
++    sText.status = status;
++}
++
++void SetProgress(const std::string &text) {
++    std::lock_guard<std::mutex> lock(sText.mutex);
++    sText.progress = text;
++}
++
++void Check() {
++    /* 0 until the first scene: archives, controllers, adapters and the first-run set-up all come first. */
++    while (port_diag_get_scene_curr() == 0) Sleep(100);
++    const ULONGLONG deadline = GetTickCount64() + kTotalTimeoutMs;
++    std::string body;
++    sloppi_install::Update update;
++    if (!Fetch(kPath, kPhaseTimeoutMs, [&](const char *data, DWORD size) {
++            body.append(data, size);
++            return body.size() <= kMaxBody && GetTickCount64() < deadline;
++        })) {
++        port_log("Sloppi update: no answer\n");
++        sFailed.store(true);
++        SetStatus("Unable to check for updates.");
++    } else if (!sloppi_install::Open(body, Keys(), &update)) {
++        port_log("Sloppi update: unreadable or unsigned answer\n");
++        sFailed.store(true);
++        SetStatus("Unable to read update information.");
++    } else if (update.release <= (uint64_t)SLOPPI_RELEASE) {
++        port_log("Sloppi update: up to date (latest %u)\n", (unsigned)update.release);
++        SetStatus("Up to date.");
++    } else {
++        port_log("Sloppi update: release %u is out\n", (unsigned)update.release);
++        sNeedsRom.store(update.recipe != SSB64_ASSET_RECIPE_HASH);
++        {
++            std::lock_guard<std::mutex> lock(sText.mutex);
++            sText.version = update.version;
++            sText.notes = PlainText(update.notes, kMaxNotes, kMaxNoteLines);
++            sText.status = "A newer Sloppi64 is out.";
++            sText.update = update;
++            sText.envelope = body;
++        }
++        sAvailable.store(true);
++    }
++    sChecking.store(false);
++}
++
++/** "", or what to tell the player. */
++std::string Download(const std::filesystem::path &root, const sloppi_install::Update &update, const std::string &envelope) {
++    if (const std::string problem = sloppi_install::CanInstall(root, update); !problem.empty()) return problem;
++    HANDLE file = CreateFileW(sloppi_install::DownloadPath(root).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
++    if (file == INVALID_HANDLE_VALUE) return "The game folder can't be written to.";
++    const std::string url = "/james3927/Sloppi64/releases/download/" + update.tag + "/" + update.zip; /* checked: plain ASCII */
++    uint64_t total = 0;
++    bool full = false;
++    const bool got = Fetch(std::wstring(url.begin(), url.end()).c_str(), kStallMs, [&](const char *data, DWORD size) {
++        DWORD written = 0;
++        total += size;
++        if (sCancel.load() || total > update.zipSize) return false;
++        if (!WriteFile(file, data, size, &written, nullptr) || written != size) {
++            full = true;
++            return false;
++        }
++        char text[64];
++        std::snprintf(text, sizeof(text), "Downloading: %d%% of %.1f MB", (int)(total * 100 / update.zipSize), update.zipSize / 1048576.0);
++        SetProgress(text);
++        return true;
++    });
++    CloseHandle(file);
++    if (sCancel.load()) return "Cancelled.";
++    if (full) return "The disk is full.";
++    if (!got) return "The download stopped.";
++    SetProgress("Checking the download...");
++    return sloppi_install::Stage(root, sloppi_install::DownloadPath(root), update, envelope);
++}
++
++/** Waiting for, in, or setting up a match or a room. */
++bool BusyOnline() {
++#ifdef SLOPPI_UPDATE_TEST
++    if (const char *file = std::getenv("SLOPPI_UPDATE_TEST_BUSY")) {
++        if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) return true;
++    }
++#endif
++    switch (sloppi_client_state()) {
++        case SLOPPI_CLI_QUEUED:
++        case SLOPPI_CLI_DIRECT_WAIT:
++        case SLOPPI_CLI_CONNECTING_UDP:
++        case SLOPPI_CLI_IN_MATCH:
++        case SLOPPI_CLI_ROOM_WAIT:
++            return true;
++        default:
++            break;
++    }
++    const int room = rmgk_lobby_state();
++    return room == RMGK_LOBBY_ROOM_BUSY || room == RMGK_LOBBY_IN_ROOM || room == RMGK_LOBBY_MATCH;
++}
++
++} // namespace
++
++void CheckForUpdatesAsync(bool force) {
++    if (sChecking.load() || (sStarted.load() && !force)) return;
++    if (SLOPPI_RELEASE == 0 || Keys().empty() || Unattended()) return;
++    if (!force && CVarGetInteger(kCheckCVar, 1) == 0) return;
++    sStarted.store(true);
++    sFailed.store(false);
++    sAvailable.store(false);
++    SetStatus("");
++    sChecking.store(true);
++    port_log("Sloppi update: checking, this is %s (%s %s)\n", SLOPPI_VERSION, kReleaseMarker, kRecipeMarker);
++    std::thread(Check).detach();
++}
++
++bool MayShowUpdatePrompt() {
++    const unsigned char scene = port_diag_get_scene_curr();
++    if ((scene != kSceneTitle && scene != kSceneModeSelect) || BusyOnline()) return false;
++    port_log("Sloppi update: prompt shown in scene %u\n", (unsigned)scene);
++    return true;
++}
++
++void TakePadsForUpdatePrompt(bool take) {
++    if (take && sPads.load() != kPadsTaken) {
++        for (unsigned short &held : sHeld) held = 0xFFFF; /* a button already down is not an answer */
++        sPressed.store(0);
++        sPads.store(kPadsTaken);
++    } else if (!take && sPads.load() == kPadsTaken) {
++        sPads.store(kPadsUntilReleased); /* the A that answers must not also pick a menu item */
++    }
++}
++
++unsigned TakeUpdatePromptButtons() { return sPressed.exchange(0); }
++
++void OpenDownloadPage() {
++#ifdef SLOPPI_UPDATE_TEST
++    if (std::getenv("SLOPPI_UPDATE_TEST_PORT") != nullptr) {
++        port_log("Sloppi update: would open %s\n", kDownloadPage);
++        return;
++    }
++#endif
++    ShellExecuteA(nullptr, "open", kDownloadPage, nullptr, nullptr, SW_SHOWNORMAL);
++}
++
++void StartGameUpdate() {
++    if (!sAvailable.load() || sDownloading.exchange(true)) return;
++    sCancel.store(false);
++    SetProgress("Starting the download...");
++    port_log("Sloppi update: the player said yes\n");
++    std::thread([] {
++        sloppi_install::Update update;
++        std::string envelope;
++        {
++            std::lock_guard<std::mutex> lock(sText.mutex);
++            update = sText.update;
++            envelope = sText.envelope;
++        }
++        const std::filesystem::path root = sloppi_install::ProgramFolder();
++        const std::string problem = Download(root, update, envelope);
++        if (!problem.empty()) {
++            sloppi_install::Discard(root);
++            port_log("Sloppi update: not installed: %s\n", problem.c_str());
++            SetProgress(problem);
++        } else {
++            port_log("Sloppi update: ready, restarting\n");
++            SetProgress("Restarting...");
++            sReady.store(true);
++        }
++        sDownloading.store(false);
++    }).detach();
++}
++
++void CancelGameUpdate() { sCancel.store(true); }
++
++void RestartAfterUpdate() {
++    const std::filesystem::path root = sloppi_install::ProgramFolder();
++    if (!sReady.exchange(false)) return;
++    sloppi_install::Update update;
++    {
++        std::lock_guard<std::mutex> lock(sText.mutex);
++        update = sText.update;
++    }
++    if (!sloppi_install::Relaunch(root, update)) {
++        SetProgress("Close the game and start it again to finish the update.");
++        return;
++    }
++    Ship::Context::GetInstance()->GetWindow()->Close();
++}
++
++bool FinishUpdateAtStart() {
++    std::string message;
++    if (sloppi_install::FinishAtStart(sloppi_install::ProgramFolder(), Keys(), SLOPPI_RELEASE, &message)) return true;
++    std::lock_guard<std::mutex> lock(sText.mutex);
++    if (!Unattended()) sText.notice = message;
++    return false;
++}
++
++bool IsCheckingForUpdates() { return sChecking.load(); }
++/* Always false: PortMenu.cpp reacts to it at once, even in a match, with a notice about a menu players can't open. Only
++ * the popup, which waits for the main menu, tells the player. */
++bool IsUpdateAvailable() { return false; }
++bool IsNewerReleaseOut() { return sAvailable.load(); }
++bool DidUpdateCheckFail() { return sFailed.load(); }
++std::string GetUpdateStatus() { std::lock_guard<std::mutex> lock(sText.mutex); return sText.status; }
++std::string GetLatestVersion() { std::lock_guard<std::mutex> lock(sText.mutex); return sText.version; }
++std::string GetUpdateNotes() { std::lock_guard<std::mutex> lock(sText.mutex); return sText.notes; }
++std::string GetInstalledVersion() { return SLOPPI_VERSION; }
++
++bool UpdateNeedsRom() { return sNeedsRom.load(); }
++std::string GetUpdateNotice() { std::lock_guard<std::mutex> lock(sText.mutex); return sText.notice; }
++
++bool IsDownloading() { return sDownloading.load(); }
++bool IsDownloadComplete() { return sReady.load(); }
++std::string GetDownloadStatus() { std::lock_guard<std::mutex> lock(sText.mutex); return sText.progress; }
++bool CanRestartAfterUpdate() { return sReady.load(); }
++
++} // namespace enhancements
++} // namespace ssb64
++
++/* Called for each port after every kind of pad, key and adapter has been turned into N64 buttons. */
++extern "C" void port_update_prompt_filter(int port, unsigned short *button, signed char *stick_x, signed char *stick_y) {
++    using namespace ssb64::enhancements;
++    static bool sConfirmed = false;
++    const unsigned char scene = port_diag_get_scene_curr();
++    if (!sConfirmed && (scene == kSceneTitle || scene == kSceneModeSelect)) { /* an update got us here: keep it */
++        sConfirmed = true;
++        const std::string message = sloppi_install::Confirm(sloppi_install::ProgramFolder(), Keys(), SLOPPI_RELEASE);
++        if (!message.empty()) port_log("Sloppi update: %s\n", message.c_str());
++        if (!message.empty() && !Unattended()) {
++            std::lock_guard<std::mutex> lock(sText.mutex);
++            sText.notice = message; /* the prompt shows it */
++        }
++    }
++    const int gate = sPads.load();
++    if (gate == kPadsFree || port < 0 || port >= 4) return;
++    if (gate == kPadsTaken) sPressed.fetch_or(*button & ~sHeld[port]);
++    sHeld[port] = *button;
++    if (gate == kPadsUntilReleased && (sHeld[0] | sHeld[1] | sHeld[2] | sHeld[3]) == 0) sPads.store(kPadsFree);
++    *button = 0;
++    *stick_x = 0;
++    *stick_y = 0;
++}
++
++#endif // _WIN32 && SRD_NETPLAY
+diff --git a/port/enhancements/enhancements.h b/port/enhancements/enhancements.h
+--- a/port/enhancements/enhancements.h
++++ b/port/enhancements/enhancements.h
+@@ -123,7 +123,7 @@
+  * @return false on Windows, true elsewhere.
+  */
+ inline bool CanInstallUpdateInGame() {
+-#if defined(_WIN32)
++#if defined(_WIN32) && !defined(SRD_NETPLAY) /* Sloppi64: SloppiInstall.cpp does it, with no script */
+     return false;
+ #else
+     return true;
+@@ -138,6 +138,22 @@
+ std::string GetUpdateStatus();
+ std::string GetDownloadStatus();
+ std::string GetLatestVersion();
++/* Sloppi64 (port/enhancements/SloppiUpdater.cpp): when the prompt may appear, and what it says. */
++bool IsNewerReleaseOut();
++bool MayShowUpdatePrompt();
++/* While taken, every pad feeds the prompt instead of the game. The buttons are the N64's, newly pressed since last asked. */
++void TakePadsForUpdatePrompt(bool take);
++unsigned TakeUpdatePromptButtons();
++std::string GetUpdateNotes();
++/* The game's data has changed, so it will ask for the ROM again. */
++bool UpdateNeedsRom();
++void CancelGameUpdate();
++void OpenDownloadPage();
++/* What to tell the player about an update that was undone; empty when there is nothing. */
++std::string GetUpdateNotice();
++/* First thing in main(). True: another process is installing an update, so exit. */
++bool FinishUpdateAtStart();
++std::string GetInstalledVersion();
+ 
+ #if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP)
+ // After a finished update, relaunch the freshly installed build: the homebrew loader on Switch, the AppImage on
+diff --git a/port/gui/UpdatePopup.cpp b/port/gui/UpdatePopup.cpp
+--- a/port/gui/UpdatePopup.cpp
++++ b/port/gui/UpdatePopup.cpp
+@@ -4,7 +4,6 @@
+ 
+ #include <imgui.h>
+ #include <ship/Context.h>
+-#include <ship/controller/controldeck/ControlDeck.h>
+ #include <ship/window/Window.h>
+ #include <ship/window/gui/Gui.h>
+ 
+@@ -14,19 +13,15 @@ namespace ssb64 {
+ 
+ namespace {
+ 
+-constexpr int32_t kUpdatePopupInputBlockId = 0x5550;
+-
+ /* The Switch SDL maps buttons by position: Nintendo A (right face button) arrives as GamepadFaceRight and
+  * Nintendo B (bottom) as GamepadFaceDown, the reverse of the Xbox layout. Pressing B on a docked Switch
+  * started the update before this swap. */
+ #ifdef __SWITCH__
+ constexpr ImGuiKey kConfirmKey = ImGuiKey_GamepadFaceRight;
+ constexpr ImGuiKey kCancelKey = ImGuiKey_GamepadFaceDown;
+-constexpr const char* kCloseGameLabel = "Close game (+)";
+ #else
+ constexpr ImGuiKey kConfirmKey = ImGuiKey_GamepadFaceDown;
+ constexpr ImGuiKey kCancelKey = ImGuiKey_GamepadFaceRight;
+-constexpr const char* kCloseGameLabel = "Close game (Start)";
+ #endif
+ 
+ enum class UpdateStage { Checking, Offered, Downloading, Finished, Dismissed };
+@@ -48,6 +43,10 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+     }
+ 
+     void DrawElement() override {
++        if (mStage == UpdateStage::Dismissed && mMessage.empty() && !enhancements::GetUpdateNotice().empty()) {
++            mStage = UpdateStage::Checking; /* Sloppi64: the new version could not be confirmed, and that came after the update check */
++            mFocusPending = true;
++        }
+         if (mStage == UpdateStage::Dismissed) return;
+         if (mStage == UpdateStage::Checking && !AdvanceFromChecking()) return;
+         if (mStage == UpdateStage::Downloading) AdvanceFromDownloading();
+@@ -55,7 +54,7 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+         CaptureInput();
+         BeginCenteredWindow();
+         if (mStage == UpdateStage::Offered) DrawOffer();
+-        else if (mStage == UpdateStage::Downloading) ImGui::TextUnformatted(enhancements::GetDownloadStatus().c_str());
++        else if (mStage == UpdateStage::Downloading) DrawDownloading();
+         else DrawResult();
+         ImGui::End();
+         mFocusPending = false;
+@@ -66,6 +65,8 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+     bool mCheckStarted = false;
+     bool mFocusPending = true;
+     bool mRestartRequested = false;
++    std::string mMessage;
++    unsigned mPressed = 0; /* N64 buttons pressed since the last frame */
+ 
+     /**
+      * Starts the release check once and moves on when it ends.
+@@ -76,11 +77,18 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+             mCheckStarted = true;
+             enhancements::CheckForUpdatesAsync(false);
+         }
++        if (!enhancements::GetUpdateNotice().empty()) { /* Sloppi64: the last update was undone; say so, and offer nothing */
++            if (!enhancements::MayShowUpdatePrompt()) return false;
++            mMessage = enhancements::GetUpdateNotice();
++            mStage = UpdateStage::Finished;
++            return true;
++        }
+         if (enhancements::IsCheckingForUpdates()) return false;
+-        if (!enhancements::IsUpdateAvailable()) {
++        if (!enhancements::IsNewerReleaseOut()) {
+             mStage = UpdateStage::Dismissed;
+             return false;
+         }
++        if (!enhancements::MayShowUpdatePrompt()) return false; /* Sloppi64: only on the title or main menu */
+         mStage = UpdateStage::Offered;
+         return true;
+     }
+@@ -92,26 +100,26 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+             mRestartRequested = true;
+             enhancements::RestartAfterUpdate();
+         }
++        mMessage = enhancements::GetDownloadStatus();
+     }
+ 
+     /** Keeps the game from reading the pad and lets the pad drive the popup's buttons. */
+     void CaptureInput() {
+-        Ship::Context::GetInstance()->GetControlDeck()->BlockGameInput(kUpdatePopupInputBlockId);
+-        ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
++        /* Sloppi64: ImGui's own pad support reads Xbox pads only, and BlockGameInput misses raphnet adapters. */
++        enhancements::TakePadsForUpdatePrompt(true);
++        mPressed = enhancements::TakeUpdatePromptButtons();
+     }
+ 
+     void ReleaseInput() {
+-        auto gui = Ship::Context::GetInstance()->GetWindow()->GetGui();
+-        Ship::Context::GetInstance()->GetControlDeck()->UnblockGameInput(kUpdatePopupInputBlockId);
+-        if (!gui->GetMenuOrMenubarVisible()) {
+-            ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+-        }
++        enhancements::TakePadsForUpdatePrompt(false);
+         mStage = UpdateStage::Dismissed;
+     }
+ 
+     void BeginCenteredWindow() {
+-        const ImVec2 center(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f);
+-        ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
++        /* Sloppi64: inside the game window. With viewports on, DisplaySize alone put it at the desktop's corner. */
++        const ImGuiViewport* viewport = ImGui::GetMainViewport();
++        ImGui::SetNextWindowViewport(viewport->ID);
++        ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+         if (mFocusPending) ImGui::SetNextWindowFocus();
+         ImGui::Begin("Update available", nullptr,
+                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+@@ -119,8 +127,8 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+     }
+ 
+     void DrawVersionLine() {
+-        ImGui::Text("BattleShip Remix %s is available (installed: %s).", enhancements::GetLatestVersion().c_str(),
+-                    BATTLESHIP_CURRENT_VERSION);
++        ImGui::Text("Sloppi64 %s is out. You have %s.", enhancements::GetLatestVersion().c_str(),
++                    enhancements::GetInstalledVersion().c_str());
+     }
+ 
+     void DrawOffer() {
+@@ -129,7 +137,9 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+             return;
+         }
+         DrawVersionLine();
+-        ImGui::TextUnformatted("Download and install it now? The game restarts when it finishes.");
++        DrawNotes();
++        ImGui::TextUnformatted("Update now? The game downloads it and restarts. Your settings and saves stay.");
++        if (enhancements::UpdateNeedsRom()) ImGui::TextUnformatted("Keep your Smash Remix ROM ready: this version reads it again.");
+         if (mFocusPending) ImGui::SetKeyboardFocusHere();
+         if (ImGui::Button("Update (A)") || PadPressed(kConfirmKey)) {
+             enhancements::StartGameUpdate();
+@@ -140,13 +150,30 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+         if (ImGui::Button("Later (B)") || PadPressed(kCancelKey)) ReleaseInput();
+     }
+ 
++    void DrawNotes() {
++        ImGui::TextUnformatted("Online play won't work until you update.");
++        const std::string notes = enhancements::GetUpdateNotes(); /* plain text: never a format string */
++        if (notes.empty()) return;
++        ImGui::Separator();
++        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32.0f);
++        ImGui::TextUnformatted(notes.c_str());
++        ImGui::PopTextWrapPos();
++        ImGui::Separator();
++    }
++
++    void DrawDownloading() {
++        ImGui::TextUnformatted(enhancements::GetDownloadStatus().c_str());
++        if (ImGui::Button("Cancel (B)") || PadPressed(kCancelKey)) enhancements::CancelGameUpdate();
++    }
++
+     /** Offer for platforms that do not install updates themselves (Windows): open the release page. */
+     void DrawReleasePageOffer() {
+         DrawVersionLine();
+-        ImGui::TextUnformatted("Download the zip from the release page and extract it into the game folder,");
+-        ImGui::TextUnformatted("replacing the old files.");
++        DrawNotes();
++        ImGui::TextUnformatted("Update now? This opens the download page. Unzip the new version over your");
++        ImGui::TextUnformatted("Sloppi64 folder to keep your settings and saves.");
+         if (mFocusPending) ImGui::SetKeyboardFocusHere();
+-        if (ImGui::Button("Open release page (A)") || PadPressed(kConfirmKey)) {
++        if (ImGui::Button("Update (A)") || PadPressed(kConfirmKey)) {
+             enhancements::StartGameUpdate();
+             ReleaseInput();
+             return;
+@@ -156,29 +183,32 @@ class UpdatePopupWindow : public Ship::GuiWindow {
+     }
+ 
+     /**
+-     * Reads a pad button straight from ImGui, so the popup answers the pad even when ImGui's gamepad
+-     * navigation has no focused item (docked Switch: the touch screen is out of reach).
++     * Answers any pad, key or adapter the player has mapped to the N64 button.
+      * @return true on the frame the button goes down, never on the frame the popup first appears
+      */
+     bool PadPressed(ImGuiKey key) {
+-        return !mFocusPending && ImGui::IsKeyPressed(key, false);
++        const unsigned button = (key == kConfirmKey) ? 0x8000u : (key == kCancelKey) ? 0x4000u : 0x1000u; /* A, B, START */
++        return !mFocusPending && (mPressed & button) != 0;
+     }
+ 
++    /** Installed updates restart the game at once, so this is only for one that failed, or was undone. */
+     void DrawResult() {
+-        const bool needsManualInstall = enhancements::IsDownloadComplete() && !mRestartRequested;
+-        if (needsManualInstall) {
+-            ImGui::TextUnformatted("Update downloaded. Finish the install, then reopen the game.");
+-        } else {
++        if (mRestartRequested) {
+             ImGui::TextUnformatted(enhancements::GetDownloadStatus().c_str());
++            return;
+         }
++        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 40.0f);
++        ImGui::TextUnformatted(mMessage.c_str());
++        ImGui::PopTextWrapPos();
++        ImGui::TextUnformatted("You can also get the new version from our download page.");
+         if (mFocusPending) ImGui::SetKeyboardFocusHere();
+-        if (needsManualInstall) {
+-            if (ImGui::Button(kCloseGameLabel) || PadPressed(ImGuiKey_GamepadStart)) {
+-                Ship::Context::GetInstance()->GetWindow()->Close();
+-            }
+-            ImGui::SameLine();
++        if (ImGui::Button("Open download page (A)") || PadPressed(kConfirmKey)) {
++            enhancements::OpenDownloadPage();
++            ReleaseInput();
++            return;
+         }
+-        if (ImGui::Button("Continue (A)") || PadPressed(kConfirmKey)) ReleaseInput();
++        ImGui::SameLine();
++        if (ImGui::Button("Later (B)") || PadPressed(kCancelKey)) ReleaseInput();
+     }
+ };
+ 
+diff --git a/port/port.cpp b/port/port.cpp
+--- a/port/port.cpp
++++ b/port/port.cpp
+@@ -291,6 +291,9 @@
+ 
+ static void portWriteMinidump(EXCEPTION_POINTERS* info, const char* prefix)
+ {
++	/* Tests on a hidden desktop (updater_test.py): Windows' own text input code throws there while it holds a
++	 * lock, and writing the dump then waits for that lock for ever. The log still names the exception. */
++	if (const char *off = std::getenv("SSB64_NO_MINIDUMP"); off != nullptr && off[0] == '1') return;
+ 	char dumpPath[MAX_PATH];
+ 	std::time_t t = std::time(nullptr);
+ 	std::snprintf(dumpPath, sizeof(dumpPath), "crash_%lld.dmp", (long long)t);
+@@ -1454,6 +1457,9 @@
+ #endif
+ 
+ int main(int argc, char* argv[]) {
++#if defined(_WIN32) && defined(SRD_NETPLAY)
++	if (ssb64::enhancements::FinishUpdateAtStart()) return 0; /* before anything opens a file */
++#endif
+ 	PS5_BOOT_TRACE("main entered");
+ #ifdef __PS5__
+ 	ps5_install_crash_trace();
+diff --git a/port/port_input_script.cpp b/port/port_input_script.cpp
+--- a/port/port_input_script.cpp
++++ b/port/port_input_script.cpp
+@@ -161,7 +161,7 @@
+     }
+ }
+ 
+-extern "C" int port_input_script_override(int port, unsigned short *button, signed char *stick_x, signed char *stick_y)
++static int scriptOrRaphnet(int port, unsigned short *button, signed char *stick_x, signed char *stick_y)
+ {
+     loadScriptOnce();
+     if (battleOnly() && port_scene_is_vs_battle() == 0) {
+@@ -182,3 +182,13 @@
+     /* raphnet raw adapters replace the mapped ports' pads (port/input/raphnet_raw.cpp). */
+     return port_raphnet_override(port, button, stick_x, stick_y);
+ }
++
++/* port/enhancements/SloppiUpdater.cpp: while the update prompt is up, it takes every pad and the game reads nothing. */
++extern "C" void port_update_prompt_filter(int port, unsigned short *button, signed char *stick_x, signed char *stick_y);
++
++extern "C" int port_input_script_override(int port, unsigned short *button, signed char *stick_x, signed char *stick_y)
++{
++    const int replaced = scriptOrRaphnet(port, button, stick_x, stick_y);
++    port_update_prompt_filter(port, button, stick_x, stick_y);
++    return replaced;
++}

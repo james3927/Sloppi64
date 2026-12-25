@@ -1,0 +1,132 @@
+diff --git a/src/ft/ftremix/ftremixairecoverylogicsharedrules.c b/src/ft/ftremix/ftremixairecoverylogicsharedrules.c
+index c81e2fc..e762d1a 100644
+--- a/src/ft/ftremix/ftremixairecoverylogicsharedrules.c
++++ b/src/ft/ftremix/ftremixairecoverylogicsharedrules.c
+@@ -10,6 +10,8 @@
+ #include "ft/ftremix/ftremixairecoverylogicids.h"
+ #include "ft/ftremix/ftremixairecoverylogicrules.h"
+ 
++extern f32 syUtilsArcTan2(f32 y, f32 x);
++
+ #define FTREMIX_AI_RLOGIC_MARIO_UP_HIGH_Y (-2000.0F)
+ #define FTREMIX_AI_RLOGIC_MARIO_DSP_MIN_X 2560.0F
+ #define FTREMIX_AI_RLOGIC_MARIO_MASH_END_FRAME 50
+@@ -82,7 +84,7 @@ static void ftRemixAiRecoveryLogicPikachuFirstZip(const FTRemixAiRecoveryLogicSt
+     {
+         return;
+     }
+-    angle = atan2f(y_diff, x_diff);
++    angle = syUtilsArcTan2(y_diff, x_diff);
+     angle += (x_diff < 0.0F) ? -FTREMIX_AI_RLOGIC_PIKACHU_ZIP_DEVIATION : FTREMIX_AI_RLOGIC_PIKACHU_ZIP_DEVIATION;
+ 
+     result->sets_target = 1;
+diff --git a/src/ft/ftremix/ftremixaisharedrules.c b/src/ft/ftremix/ftremixaisharedrules.c
+index 15f7714..abd40b4 100644
+--- a/src/ft/ftremix/ftremixaisharedrules.c
++++ b/src/ft/ftremix/ftremixaisharedrules.c
+@@ -4,6 +4,8 @@
+ #include <math.h>
+ #include "ft/ftremix/ftremixaisharedrules.h"
+ 
++extern f32 syUtilsArcTan2(f32 y, f32 x);
++
+ int ftRemixAiSharedIsMarinaCargoStatus(int status_id)
+ {
+     return (status_id >= FTREMIX_AI_SHARED_MARINA_CARGO_FIRST) && (status_id <= FTREMIX_AI_SHARED_MARINA_CARGO_LAST);
+@@ -64,7 +66,7 @@ float ftRemixAiSharedPkThunderAimOffset(float own_x, float own_y, float ledge_x,
+     float x_distance = fabsf(ledge_x - own_x);
+     float y_delta = (ledge_y - own_y) + FTREMIX_AI_SHARED_PKTHUNDER_LEDGE_Y_OFFSET;
+ 
+-    return FTREMIX_AI_SHARED_PKTHUNDER_MULTIPLIER * atan2f(y_delta, x_distance);
++    return FTREMIX_AI_SHARED_PKTHUNDER_MULTIPLIER * syUtilsArcTan2(y_delta, x_distance);
+ }
+ 
+ #endif
+diff --git a/src/gm/gmremixspecialzoomko.c b/src/gm/gmremixspecialzoomko.c
+index 1389c0a..958df7f 100644
+--- a/src/gm/gmremixspecialzoomko.c
++++ b/src/gm/gmremixspecialzoomko.c
+@@ -8,7 +8,7 @@
+ #include <ft/fighter.h>
+ #include <mp/map.h>
+ 
+-extern f32 atan2f(f32 y, f32 x);
++extern f32 syUtilsArcTan2(f32 y, f32 x);
+ #include <sc/scmanager.h>
+ #include <sc/sctypes.h>
+ #include "ft/ftremix/ftremixhooks.h"
+@@ -138,7 +138,7 @@ sb32 ftRemixSpecialZoomCheckKO(FTStruct *fp)
+     Vec3f *pos = fp->coll_data.p_translate;
+     f32 vel_x = fp->physics.vel_damage_air.x;
+     f32 vel_y = fp->physics.vel_damage_air.y;
+-    f32 angle = atan2f(fp->physics.vel_damage_air.y, fp->physics.vel_damage_air.x);
++    f32 angle = syUtilsArcTan2(fp->physics.vel_damage_air.y, fp->physics.vel_damage_air.x);
+     f32 x = pos->x;
+     f32 y = pos->y;
+     f32 max_y = pos->y;
+diff --git a/src/gr/grremix/grremixmetallicbeelaser.c b/src/gr/grremix/grremixmetallicbeelaser.c
+index 25e78a2..7693df2 100644
+--- a/src/gr/grremix/grremixmetallicbeelaser.c
++++ b/src/gr/grremix/grremixmetallicbeelaser.c
+@@ -16,6 +16,8 @@
+ #include "ef/efmanager.h"
+ #include <math.h>
+ 
++extern f32 syUtilsArcTan2(f32 y, f32 x);
++
+ #define GRREMIX_METALLIC_LASER_KIND 0x29              /* Projectile.id.METALLICMADNESS_BEELASER (Projectile.asm) */
+ #define GRREMIX_METALLIC_LASER_SPAWN_FLAGS 1U         /* asm a3 = 1 (hit all players); not a WEAPON_FLAG_* name */
+ #define GRREMIX_METALLIC_LASER_SPAWN_OFFSET_X 194.0F  /* asm x_spawn: +194 when facing right, -194 when facing left */
+@@ -290,7 +292,7 @@ static void grRemixMetallicLaserSetAngle(GObj *laser_gobj)
+ {
+     WPStruct *wp = wpGetStruct(laser_gobj);
+ 
+-    DObjGetStruct(laser_gobj)->rotate.vec.f.z = atan2f(wp->physics.vel_air.x, wp->physics.vel_air.y);
++    DObjGetStruct(laser_gobj)->rotate.vec.f.z = syUtilsArcTan2(wp->physics.vel_air.x, wp->physics.vel_air.y);
+ }
+ 
+ #endif
+diff --git a/src/gr/grremix/grremixthunderball.c b/src/gr/grremix/grremixthunderball.c
+index 6d90f4f..f9b990a 100644
+--- a/src/gr/grremix/grremixthunderball.c
++++ b/src/gr/grremix/grremixthunderball.c
+@@ -18,6 +18,8 @@
+ #include <wp/wpmario/wpmariofireball.h>
+ #include <wp/wpfox/wpfoxblaster.h>
+ #include <ef/efmanager.h>
++
++extern f32 syUtilsArcTan2(f32 y, f32 x);
+ #include "gr/grremix/grremixthunderball.h"
+ #include "it/itremix/itremixcacodemon.h"
+ #include <math.h>
+@@ -133,7 +135,7 @@ static void grRemixThunderballAim(WPStruct *wp, ITRemixCacodemonVars *vars, Vec3
+         return;
+     }
+     target_pos = &DObjGetStruct(vars->target_gobj)->translate.vec.f;
+-    angle = atan2f(target_pos->y - spawn_pos->y, target_pos->x - spawn_pos->x);
++    angle = syUtilsArcTan2(target_pos->y - spawn_pos->y, target_pos->x - spawn_pos->x);
+     wp->physics.vel_air.x = GRREMIX_THUNDERBALL_SPEED * cosf(angle);
+     wp->physics.vel_air.y = GRREMIX_THUNDERBALL_SPEED * sinf(angle);
+ }
+diff --git a/src/it/itremix/itremixbasketball.c b/src/it/itremix/itremixbasketball.c
+index deca9ec..790f418 100644
+--- a/src/it/itremix/itremixbasketball.c
++++ b/src/it/itremix/itremixbasketball.c
+@@ -16,6 +16,8 @@
+ #include "gm/gmremixsmashketballstate.h"
+ #include "it/itmain.h"
+ #include "it/itmap.h"
++
++extern f32 syUtilsArcTan2(f32 y, f32 x);
+ #include "it/itmanager.h"
+ #include "it/itvisuals.h"
+ #include "it/itcommon/itbombhei.h"
+@@ -706,7 +708,7 @@ static void itRemixBasketballAdjustHitbox(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     f32 speed = itRemixBasketballGetSpeed(ip);
+-    f32 angle_rad = atan2f(ip->physics.vel_air.y, fabsf(ip->physics.vel_air.x));
++    f32 angle_rad = syUtilsArcTan2(ip->physics.vel_air.y, fabsf(ip->physics.vel_air.x));
+     f32 angle_deg = (angle_rad / ITREMIX_BASKETBALL_PI) * ITREMIX_BASKETBALL_FIRE_ANGLE_SCALE;
+ 
+     ip->attack_coll.damage = (s32) (ITREMIX_BASKETBALL_FIRE_DAMAGE_BASE + (speed * ITREMIX_BASKETBALL_FIRE_DAMAGE_SPEED));

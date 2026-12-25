@@ -1,0 +1,15 @@
+diff --git a/src/ft/ftremix/ftremixsandbagrules.h b/src/ft/ftremix/ftremixsandbagrules.h
+index 2754b61..1163f99 100644
+--- a/src/ft/ftremix/ftremixsandbagrules.h
++++ b/src/ft/ftremix/ftremixsandbagrules.h
+@@ -11,8 +11,8 @@
+ /** Action.HeadStand: Sandbag's unique headstand status (Character.edit_action(SANDBAG, 0xE0)). */
+ #define FTREMIXSANDBAG_STATUS_HEADSTAND 0xE0
+ 
+-/** Action.Idle. */
+-#define FTREMIXSANDBAG_STATUS_IDLE 0x09
++/** Action.Idle (Action.asm: constant Idle(0x00A), nFTCommonStatusWait); 0x09 is RebirthWait. */
++#define FTREMIXSANDBAG_STATUS_IDLE 0x0A
+ 
+ /** Returned by ftRemixSandbagGetLandingStatus when the vanilla down bounce runs. */
+ #define FTREMIXSANDBAG_STATUS_NONE (-1)

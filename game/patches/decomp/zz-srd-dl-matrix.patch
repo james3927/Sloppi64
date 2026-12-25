@@ -1,0 +1,37 @@
+--- a/src/sys/netsync.c
++++ b/src/sys/netsync.c
+@@ -1638,6 +1638,19 @@ u32 syNetSyncHashUnions(void)
+ /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): `dl`, the display lists of the last frame drawn before the tick was recorded: every command's first
+  * word, and the second word only of value-carrying RDP commands (colours, rectangles, scissor, combine, other modes),
+  * so no pointer enters. Catches draw-only changes (text, HUD, colours) that leave game state alone. */
++static sb32 syNetSyncDLMatrixEnabled(void)
++{
++	static s32 enabled = -1;
++
++	if (enabled < 0)
++	{
++		const char *text = getenv("SSB64_SYNC_DL_MATRIX");
++
++		enabled = ((text != NULL) && (text[0] != 0) && (text[0] != '0')) ? 1 : 0;
++	}
++	return enabled;
++}
++
+ void syNetSyncNoteDisplayLists(void)
+ {
+ 	extern SYTaskmanDLBuffer sSYTaskmanDLBuffers[2][4];
+@@ -1669,6 +1682,14 @@ void syNetSyncNoteDisplayLists(void)
+ 				h = hu(h, (u32)g->words.w1);
+ 				break;
+ 			default:
++				/* Sloppi64 (pc/patches/decomp/zz-srd-dl-matrix.patch): with SSB64_SYNC_DL_MATRIX=1 the
++				 * matrix words a DObj draw emits inline (G_MOVEWORD G_MW_MATRIX) are values too. A pose that only
++				 * reaches the screen through its matrix (an item's facing rotation) is then visible while the
++				 * object is drawn. Off by default, so existing dl references are unchanged. */
++				if ((op == G_MOVEWORD) && (((w0 >> 16) & 0xFF) == G_MW_MATRIX) && syNetSyncDLMatrixEnabled())
++				{
++					h = hu(h, (u32)g->words.w1);
++				}
+ 				break;
+ 			}
+ 		}

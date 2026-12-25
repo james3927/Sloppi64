@@ -1,0 +1,262 @@
+diff --git a/src/ft/ftremix/goemon/ftremixgoemonnsp.c b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+--- a/src/ft/ftremix/goemon/ftremixgoemonnsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+@@ -91,12 +91,7 @@ typedef struct FTRemixGoemonChargeVars
+     s32 charge_flag;
+ } FTRemixGoemonChargeVars;
+ 
+-/* Per-projectile Ryo state, kept in the weapon-specific union (N64 0x01B4, 0x01B8 in the Remix build). */
+-typedef struct FTRemixGoemonRyoVars
+-{
+-    s32 charge_flag;
+-    GObj *linked_gobj;
+-} FTRemixGoemonRyoVars;
++#include "ftremixgoemonryo.h"
+ 
+ /* Sloppi64 (pc-state-gap): offsets of the host pointers in FTRemixGoemonRyoVars, so the trace's `vars` hash
+  * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
+@@ -279,8 +274,12 @@ static f32 ftRemixGoemonRyoFacingAngle(f32 vel_x)
+ }
+ 
+ /* ryo_rotation_: sets the Ryo's rotation and, when it has an effect object, the effect's y rotation. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPRyoRotation
++extern void rmxGoemonNSPRyoRotation(GObj *);
++#endif
+ static void ftRemixGoemonRyoRotate(GObj *ryo_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPRyoRotation
+     WPStruct *wp = wpGetStruct(ryo_gobj);
+     FTRemixGoemonRyoVars *vars = ftRemixGoemonRyoVars(ryo_gobj);
+     DObj *dobj = DObjGetStruct(ryo_gobj);
+@@ -293,6 +292,9 @@ static void ftRemixGoemonRyoRotate(GObj *ryo_gobj)
+     dobj->rotate.vec.f.x = facing;
+     dobj->rotate.vec.f.y = 0.0F;
+     dobj->rotate.vec.f.z = ftRemixGoemonFloatFromBits(GOEMON_RYO_BASE_ANGLE_BITS);
++#else
++    rmxGoemonNSPRyoRotation(ryo_gobj);
++#endif
+ }
+ 
+ /* Sets the linked effect object's destruction flag, which ends the sparkle or fire effect with the Ryo. */
+@@ -322,18 +324,43 @@ static void ftRemixGoemonRyoBurst(GObj *ryo_gobj, sb32 is_charged)
+ /* ryo_destruction_: destroys the Ryo with its burst. Used by the hurtbox, shield, hitbox, absorb and expire paths.
+  * The asm skips the burst when the Ryo has no linked effect object (its null check jumps past it); the port always
+  * plays it. See docs/remix/deviations.md. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPRyoDestruction
++extern s32 rmxGoemonNSPRyoDestruction(GObj *);
++#endif
+ static sb32 ftRemixGoemonRyoDestruction(GObj *ryo_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPRyoDestruction
+     FTRemixGoemonRyoVars *vars = ftRemixGoemonRyoVars(ryo_gobj);
+ 
+     ftRemixGoemonRyoEndEffect(vars);
+     ftRemixGoemonRyoBurst(ryo_gobj, vars->charge_flag != FALSE);
+     return TRUE;
++#else
++    /* BSR also bursts when the effect allocation failed. */
++    FTRemixGoemonRyoVars *vars = ftRemixGoemonRyoVars(ryo_gobj);
++    if (vars->linked_gobj == NULL)
++    {
++        ftRemixGoemonRyoBurst(ryo_gobj, vars->charge_flag != FALSE);
++        return TRUE;
++    }
++    return rmxGoemonNSPRyoDestruction(ryo_gobj);
++#endif
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxGoemonNSPRyoCollision
++s32 srdBsrGoemonRyoDestroy(GObj *gobj)
++{
++    return ftRemixGoemonRyoDestruction(gobj);
++}
++#endif
++
+ /* ryo_main_: the Ryo's per-frame update (proc_update). Returns TRUE when the Ryo is destroyed. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPRyoMain
++extern s32 rmxGoemonNSPRyoMain(GObj *);
++#endif
+ static sb32 ftRemixGoemonRyoMain(GObj *ryo_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPRyoMain
+     WPStruct *wp = wpGetStruct(ryo_gobj);
+     FTRemixGoemonRyoVars *vars = ftRemixGoemonRyoVars(ryo_gobj);
+     const FTRemixGoemonRyoProperties *props = (vars->charge_flag != FALSE) ? &sFTRemixGoemonFireRyoProperties : &sFTRemixGoemonRyoProperties;
+@@ -346,16 +373,26 @@ static sb32 ftRemixGoemonRyoMain(GObj *ryo_gobj)
+     wpMainApplyGravityClampTVel(wp, props->gravity, props->max_speed);
+     dobj->rotate.vec.f.y -= props->rotation_speed;
+     return FALSE;
++#else
++    return rmxGoemonNSPRyoMain(ryo_gobj);
++#endif
+ }
+ 
+ /* ryo_collision_: destroys the Ryo when the map collision test hits. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPRyoCollision
++extern s32 rmxGoemonNSPRyoCollision(GObj *);
++#endif
+ static sb32 ftRemixGoemonRyoProcMap(GObj *ryo_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPRyoCollision
+     if (wpMapTestAllCheckCollEnd(ryo_gobj))
+     {
+         return ftRemixGoemonRyoDestruction(ryo_gobj);
+     }
+     return FALSE;
++#else
++    return rmxGoemonNSPRyoCollision(ryo_gobj);
++#endif
+ }
+ 
+ /* ryo_reflect_: the Samus bomb reflector, then the Ryo's rotation is updated. */
+@@ -375,8 +412,12 @@ static sb32 ftRemixGoemonRyoShieldBounce(GObj *ryo_gobj)
+ }
+ 
+ /* effect_projectile_main_: follows the Ryo's translate, and destroys itself once the Ryo is gone. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPEffectProjectileMain
++extern s32 rmxGoemonNSPEffectProjectileMain(GObj *);
++#endif
+ static sb32 ftRemixGoemonEffectMain(GObj *effect_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPEffectProjectileMain
+     FTRemixGoemonRyoVars *vars = ftRemixGoemonRyoVars(effect_gobj);
+     DObj *ryo_dobj;
+ 
+@@ -395,6 +436,14 @@ static sb32 ftRemixGoemonEffectMain(GObj *effect_gobj)
+     }
+     DObjGetStruct(effect_gobj)->translate.vec.f = ryo_dobj->translate.vec.f;
+     return FALSE;
++#else
++    /* The host can clear the back pointer independently of the death flag. */
++    if (ftRemixGoemonRyoVars(effect_gobj)->linked_gobj == NULL)
++    {
++        return TRUE;
++    }
++    return rmxGoemonNSPEffectProjectileMain(effect_gobj);
++#endif
+ }
+ 
+ /* Ryo weapon descriptor fields shared by the Ryo and its effect. */
+@@ -661,6 +710,7 @@ static void ftRemixGoemonNSPGroundToAir(GObj *fighter_gobj)
+ }
+ 
+ /* GoemonNSP.air_to_ground_: moves an aerial special to its grounded status. */
++#ifndef SRD_OVERRIDE_rmxGoemonNSPAirToGround
+ static void ftRemixGoemonNSPAirToGround(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -670,6 +720,13 @@ static void ftRemixGoemonNSPAirToGround(GObj *fighter_gobj)
+     ground_status = sFTRemixGoemonAirToGroundStatus[fp->status_id - nFTRemixGoemonStatusNSPAirBegin];
+     ftMainSetStatus(fighter_gobj, ground_status, fighter_gobj->anim_frame, 1.0F, GOEMON_NSP_CONTINUE_FLAGS);
+ }
++#else
++extern void rmxGoemonNSPAirToGround(GObj *);
++void ftRemixGoemonNSPAirToGround(GObj *fighter_gobj)
++{
++    rmxGoemonNSPAirToGround(fighter_gobj);
++}
++#endif
+ 
+ /* GoemonNSP.ground_collision_ */
+ static void ftRemixGoemonNSPGroundProcMap(GObj *fighter_gobj)
+@@ -684,8 +741,12 @@ static void ftRemixGoemonNSPAirProcMap(GObj *fighter_gobj)
+ }
+ 
+ /* GoemonNSP.kirby_ground_to_air_: moves a grounded Kirby special to its aerial status. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPKirbyGroundToAir
++extern void rmxGoemonNSPKirbyGroundToAir(GObj *);
++#endif
+ static void ftRemixGoemonNSPKirbyGroundToAir(GObj *fighter_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPKirbyGroundToAir
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     s32 air_status;
+ 
+@@ -693,17 +754,27 @@ static void ftRemixGoemonNSPKirbyGroundToAir(GObj *fighter_gobj)
+     air_status = sFTRemixGoemonKirbyGroundToAirStatus[fp->status_id - nFTRemixGoemonKirbyStatusNSPGroundBegin];
+     ftMainSetStatus(fighter_gobj, air_status, fighter_gobj->anim_frame, 1.0F, GOEMON_NSP_CONTINUE_FLAGS);
+     ftPhysicsClampAirVelXMax(fp);
++#else
++    rmxGoemonNSPKirbyGroundToAir(fighter_gobj);
++#endif
+ }
+ 
+ /* GoemonNSP.kirby_air_to_ground_: moves an aerial Kirby special to its grounded status. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPKirbyAirToGround
++extern void rmxGoemonNSPKirbyAirToGround(GObj *);
++#endif
+ static void ftRemixGoemonNSPKirbyAirToGround(GObj *fighter_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPKirbyAirToGround
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     s32 ground_status;
+ 
+     mpCommonSetFighterGround(fp);
+     ground_status = sFTRemixGoemonKirbyAirToGroundStatus[fp->status_id - nFTRemixGoemonKirbyStatusNSPAirBegin];
+     ftMainSetStatus(fighter_gobj, ground_status, fighter_gobj->anim_frame, 1.0F, GOEMON_NSP_CONTINUE_FLAGS);
++#else
++    rmxGoemonNSPKirbyAirToGround(fighter_gobj);
++#endif
+ }
+ 
+ /* GoemonNSP.kirby_ground_collision_: the floor check (0x800DDDDC), with the Kirby ground-to-air transition. */
+@@ -735,11 +806,28 @@ static f32 ftRemixGoemonNSPCycleStartFrame(GObj *fighter_gobj, s32 target, s32 w
+ }
+ 
+ /* ground_transition_ and kirby_ground_transition_: changes the walk status, keeping the cycle position. */
++#ifdef SRD_OVERRIDE_rmxGoemonNSPGroundTransition
++extern void rmxGoemonNSPGroundTransition(GObj *, s32, s32);
++#endif
+ static void ftRemixGoemonNSPGroundTransition(GObj *fighter_gobj, s32 target, s32 wait_status)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonNSPGroundTransition
+     f32 start_frame = ftRemixGoemonNSPCycleStartFrame(fighter_gobj, target, wait_status);
+ 
+     ftMainSetStatus(fighter_gobj, target, start_frame, 1.0F, GOEMON_NSP_CONTINUE_FLAGS);
++#else
++    if (wait_status == nFTRemixGoemonStatusNSPGroundWait)
++    {
++        /* The verified a2 comparison is the host's target == wait test.
++         * Passing the shared helper's wait_status as a2 would reset every walk. */
++        rmxGoemonNSPGroundTransition(fighter_gobj, target, target);
++    }
++    else
++    {
++        f32 start_frame = ftRemixGoemonNSPCycleStartFrame(fighter_gobj, target, wait_status);
++        ftMainSetStatus(fighter_gobj, target, start_frame, 1.0F, GOEMON_NSP_CONTINUE_FLAGS);
++    }
++#endif
+ }
+ 
+ /* The original ground interrupts call separate two-argument transitions.
+@@ -843,7 +931,12 @@ static void ftRemixGoemonNSPAirProcPhysics(GObj *fighter_gobj)
+     {
+         return;
+     }
++#ifndef SRD_OVERRIDE_rmxGoemonNSPAirControl
+     ftPhysicsClampAirVelXStickRange(fp, GOEMON_NSP_AIR_CONTROL_STICK_MIN, attr->air_accel, GOEMON_NSP_AIR_SPEED);
++#else
++    extern void rmxGoemonNSPAirControl(FTStruct *, FTAttributes *);
++    rmxGoemonNSPAirControl(fp, attr);
++#endif
+     ftPhysicsApplyAirVelXFriction(fp, attr);
+ }
+ 
+diff --git a/src/ft/ftremix/goemon/ftremixgoemonryo.h b/src/ft/ftremix/goemon/ftremixgoemonryo.h
+new file mode 100644
+--- /dev/null
++++ b/src/ft/ftremix/goemon/ftremixgoemonryo.h
+@@ -0,0 +1,13 @@
++#ifndef FTREMIXGOEMONRYO_H
++#define FTREMIXGOEMONRYO_H
++
++#include <wp/weapon.h>
++
++/* Per-projectile Ryo state, kept in the weapon-specific union (N64 0x01B4, 0x01B8 in the Remix build). */
++typedef struct FTRemixGoemonRyoVars
++{
++    s32 charge_flag;
++    GObj *linked_gobj;
++} FTRemixGoemonRyoVars;
++
++#endif

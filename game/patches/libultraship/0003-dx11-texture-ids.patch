@@ -1,0 +1,32 @@
+diff --git a/include/fast/backends/gfx_direct3d_common.h b/include/fast/backends/gfx_direct3d_common.h
+index e92e717..3a09b44 100644
+--- a/include/fast/backends/gfx_direct3d_common.h
++++ b/include/fast/backends/gfx_direct3d_common.h
+@@ -261,7 +261,10 @@ class GfxRenderingAPIDX11 final : public GfxRenderingAPI {
+ 
+     std::vector<struct TextureData> mTextures;
+     int mCurrentTile;
+-    uint32_t mCurrentTextureIds[SHADER_MAX_TEXTURES];
++    // Sloppi64: zeroed. A shader can sample (and every draw sets a sampler for) a slot no SelectTexture has set yet,
++    // and an uninitialised id indexed mTextures out of bounds: a garbage view crashed D3D11 on the first Mode Select
++    // frames, about half of fullscreen boots.
++    uint32_t mCurrentTextureIds[SHADER_MAX_TEXTURES] = {};
+ 
+     std::vector<FramebufferDX11> mFrameBuffers;
+ 
+diff --git a/src/fast/backends/gfx_direct3d11.cpp b/src/fast/backends/gfx_direct3d11.cpp
+index ed85350..84549d5 100644
+--- a/src/fast/backends/gfx_direct3d11.cpp
++++ b/src/fast/backends/gfx_direct3d11.cpp
+@@ -765,6 +765,11 @@ void GfxRenderingAPIDX11::DrawTriangles(float buf_vbo[], size_t buf_vbo_len, siz
+     bool textures_changed = false;
+ 
+     for (int i = 0; i < SHADER_MAX_TEXTURES; i++) {
++        // Sloppi64: an id past the texture list (a slot nothing selected yet) binds texture 0, the window framebuffer's
++        // slot, whose view and sampler are null, instead of reading beyond mTextures.
++        if (mCurrentTextureIds[i] >= mTextures.size()) {
++            mCurrentTextureIds[i] = 0;
++        }
+         if (mShaderProgram->usedTextures[i]) {
+             if (mLastResourceViews[i].Get() != mTextures[mCurrentTextureIds[i]].resource_view.Get()) {
+                 mLastResourceViews[i] = mTextures[mCurrentTextureIds[i]].resource_view.Get();

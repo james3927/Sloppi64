@@ -1,0 +1,15 @@
+diff --git a/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c b/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
+--- a/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
++++ b/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
+@@ -353,5 +353,11 @@
+     return weapon_gobj;
+ }
+ 
++/* Remix's patched charge-shot factory uses this descriptor for Mewtwo and its copies. */
++GObj *srdBsrMewtwoAttach(GObj *fighter_gobj, Vec3f *pos, s32 charge_level)
++{
++    return ftRemixMewtwoShadowBallMakeWeapon(fighter_gobj, pos, charge_level);
++}
++
+ /* MewtwoNSP.begin_initial_: common start of the neutral special (ground and air). Based on 0x8015DB64. */
+ static void ftRemixMewtwoSpecialNBeginInitial(GObj *fighter_gobj, s32 status_id)

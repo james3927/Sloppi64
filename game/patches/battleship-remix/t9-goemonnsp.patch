@@ -1,0 +1,18 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1255,6 +1255,14 @@
+         endif()
+     endif()
+     set_source_files_properties(${SRD_TWINS} PROPERTIES COMPILE_OPTIONS "${_srd_twin_opts}")
++    # M6 already owns these parents. Mark just those translation units so
++    # the composed build can select the same leaves as the BSR callbacks.
++    foreach(_srd_src IN LISTS SRD_TWINS)
++        get_filename_component(_srd_unit "${_srd_src}" NAME_WE)
++        if(_srd_unit STREQUAL "rmxGoemonNSPAirPhysics" OR _srd_unit STREQUAL "rmxGoemonNSPAirCollision")
++            set_property(SOURCE "${_srd_src}" APPEND PROPERTY COMPILE_DEFINITIONS "SRD_UNIT_${_srd_unit}=1")
++        endif()
++    endforeach()
+     message(STATUS "SRD twins: ${SRD_TWINS} (overrides: ${SRD_OVERRIDES}; ubsan: ${SRD_TWIN_UBSAN})")
+ endif()
+ 

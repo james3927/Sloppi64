@@ -1,0 +1,30 @@
+--- a/src/ft/ftremix/dedede/ftremixdedededsp.c
++++ b/src/ft/ftremix/dedede/ftremixdedededsp.c
+@@ -273,6 +273,12 @@
+     ftRemixDededeDSPSetOnHit(fp);
+ }
+ 
++/* DededeDSP.air_shoot_initial_ passes only the fighter object. */
++void srdBsrDededeDSPAirShootInitial(GObj *fighter_gobj)
++{
++    ftRemixDededeDSPShootSetStatus(fighter_gobj, nFTRemixDededeStatusDSPAirShoot);
++}
++
+ /* DededeDSP.ground_begin_transition_ */
+ static void ftRemixDededeDSPGroundBeginTransition(GObj *fighter_gobj)
+ {
+--- a/src/ft/ftremix/marina/ftremixmarinadsp.c
++++ b/src/ft/ftremix/marina/ftremixmarinadsp.c
+@@ -338,6 +338,12 @@
+     ftRemixMarinaDSPSetStatusAnimEvents(fighter_gobj, nFTRemixMarinaStatusDSPAStow, 0);
+ }
+ 
++/* MarinaDSP.air_stow_initial_ is the held-item branch of the aerial entry. */
++void srdBsrMarinaDSPAirStowInitial(GObj *fighter_gobj)
++{
++    ftRemixMarinaDSPSetStatusAnimEvents(fighter_gobj, nFTRemixMarinaStatusDSPAStow, 0);
++}
++
+ static void ftRemixMarinaDSPGroundWaitSetStatus(GObj *fighter_gobj)
+ {
+     ftRemixMarinaDSPWaitSetStatus(fighter_gobj, nFTRemixMarinaStatusDSPGWait);

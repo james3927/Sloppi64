@@ -1,0 +1,21 @@
+--- a/src/ft/ftcomputer.c
++++ b/src/ft/ftcomputer.c
+@@ -6253,6 +6253,10 @@
+         }
+         break;
+ 
++#if !(defined(PORT) && defined(REGION_REMIX))
++    /* Sloppi64: AI.asm improve_remix_charged_NSP_1 (0x80136C40) replaces this whole dispatch with DK, JDK,
++     * DSamus, Sheik, Mewtwo and then Giant DK; Samus (and Kirby with Samus's power) has no Z cancel in Remix. With this
++     * case a CPU Samus pressed Z out of its charge one rng draw early (character coverage, Samus 0/15 synced). */
+     case nFTKindSamus:
+         if
+         (
+@@ -6270,6 +6274,7 @@
+             return TRUE;
+         }
+         break;
++#endif
+ #if defined(PORT) && defined(REGION_REMIX)
+     default:
+         if (ftRemixAiSpecialsCancelChargeWithZ(fp))

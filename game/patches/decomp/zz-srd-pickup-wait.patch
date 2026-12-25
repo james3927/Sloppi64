@@ -1,0 +1,36 @@
+--- a/src/it/itprocess.c
++++ b/src/it/itprocess.c
+@@ -100,6 +100,20 @@
+     }
+ }
+
++#ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_itProcessUpdatePickupWait /* Sloppi64 twin replaces this pickup timer */
++static void itProcessUpdatePickupWait(GObj *item_gobj, ITStruct *ip)
++{
++    if ((itRemixBasketballIsDespawnBlocked(item_gobj) == FALSE) && (itRemixHeartIsDespawnBlocked(item_gobj) == FALSE))
++    {
++        ip->pickup_wait--;
++    }
++}
++#else
++extern void itProcessUpdatePickupWait(GObj *item_gobj, ITStruct *ip);
++#endif
++#endif
++
+ // 0x8016F534
+ void itProcessProcItemMain(GObj *item_gobj)
+ {
+@@ -127,9 +141,10 @@
+     if (ip->is_allow_pickup)
+     {
+ #ifdef REGION_REMIX
+-        if ((itRemixBasketballIsDespawnBlocked(item_gobj) == FALSE) && (itRemixHeartIsDespawnBlocked(item_gobj) == FALSE))
++        itProcessUpdatePickupWait(item_gobj, ip);
++#else
++        ip->pickup_wait--;
+ #endif
+-        ip->pickup_wait--;
+
+         if (ip->pickup_wait <= ITEM_DESPAWN_FLASH_BEGIN_DEFAULT)
+         {

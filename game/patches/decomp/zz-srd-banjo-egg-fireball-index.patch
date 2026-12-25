@@ -1,0 +1,14 @@
+--- a/src/ft/ftremix/banjo/ftremixbanjonsp.c
++++ b/src/ft/ftremix/banjo/ftremixbanjonsp.c
+@@ -422,7 +422,10 @@
+     /* The asm stores the duration at N64 WPStruct 0x268, but the decomp names 0x264 as lifetime, the field that
+      * wpMainDecLifeCheckExpire counts down. Writing lifetime follows the expiry check; see the notes file. */
+     wp->lifetime = props->duration;
+-    wp->weapon_vars.charge_shot.is_full_charge = FALSE; /* N64 0x29C, cleared as the asm does */
++    /* BanjoSpecial.asm:524/603 sw r0, 0x029C: the fireball index (weapon_vars +0), not charge_shot.is_full_charge
++     * (+4). The backward egg's proc_map is wpMarioFireballProcMap, which indexes the fireball table with it; left
++     * stale from the weapon slot's last user it read past the table and crashed (Banjo vs Yoshi, 3/3). */
++    wp->weapon_vars.fireball.index = 0;
+     wp->attack_coll.element = 0;
+     wp->attack_coll.fgm_id = BANJO_EGG_HIT_FGM;
+     wp->physics.vel_air.x = __cosf(angle) * props->speed * (f32) fp->lr;

@@ -1,0 +1,540 @@
+diff --git a/src/ft/ftremix/ftremixpartimage.c b/src/ft/ftremix/ftremixpartimage.c
+--- a/src/ft/ftremix/ftremixpartimage.c
++++ b/src/ft/ftremix/ftremixpartimage.c
+@@ -407,6 +407,33 @@
+ }
+ 
+ /**
++ * Netplay rollback: runs at the end of every battle tick (scVSBattleFuncUpdate), first pass and resimulation alike. The draw
++ * (ftDisplayMainProcDisplay, the HUD stock icons, efManagerYoshiShieldProcDisplay) registers palette tokens and attaches the egg
++ * shield MObj on first use, but a resimulated tick never draws, so the token table, the MObj pool and the MObjs differed from the
++ * first pass. Doing that work here first leaves the draw only re-writing the same values.
++ */
++extern void ftRemixSizeMoveFxUpdateSim(void);
++extern void ftRemixDragonKingNSPUpdateSim(void);
++extern void ftRemixGoemonUSPCloudUpdateSim(void);
++
++void ftRemixPartImageUpdateSim(void)
++{
++    GObj *fighter_gobj;
++
++    for (fighter_gobj = gGCCommonLinks[nGCCommonLinkIDFighter]; fighter_gobj != NULL; fighter_gobj = fighter_gobj->link_next)
++    {
++        FTStruct *fp = ftGetStruct(fighter_gobj);
++
++        ftRemixPartImageApplyFighter(fp);
++        (void)ftRemixPartImageGetStockIconLUT(fp, 0);
++    }
++    ftRemixYoshiEggShieldUpdateSim();
++    ftRemixSizeMoveFxUpdateSim(); /* Remix size: effect joints and the Magic Cloud's box the draws size */
++    ftRemixDragonKingNSPUpdateSim();
++    ftRemixGoemonUSPCloudUpdateSim();
++}
++
++/**
+  * Stock icon palette of a fighter in the match HUD (Costumes.asm icon_palette_override_). The Remix array of a character lists a
+  * palette for every costume id from the first extra costume on, so the extra costume's id indexes it directly. Returns the LUT token
+  * of the extra costume, or `vanilla_lut` for a vanilla costume or when the array lists no palette.
+diff --git a/src/ft/ftremix/ftremixpartimage.h b/src/ft/ftremix/ftremixpartimage.h
+--- a/src/ft/ftremix/ftremixpartimage.h
++++ b/src/ft/ftremix/ftremixpartimage.h
+@@ -17,6 +17,8 @@
+  * ftDisplayMainProcDisplay; the CSS must call it after it makes or re-costumes a fighter model.
+  */
+ void ftRemixPartImageApplyFighter(FTStruct *fp);
++void ftRemixPartImageUpdateSim(void);
++void ftRemixYoshiEggShieldUpdateSim(void);
+ 
+ /** Number of extra costumes of `fkind` (byte 0 of its Costumes.extra_costumes_table part table), 0 when it has none. */
+ s32 ftRemixPartImageGetExtraCostumeCount(s32 fkind);
+diff --git a/src/ft/ftremix/ftremixpartimagepalette.c b/src/ft/ftremix/ftremixpartimagepalette.c
+--- a/src/ft/ftremix/ftremixpartimagepalette.c
++++ b/src/ft/ftremix/ftremixpartimagepalette.c
+@@ -143,6 +143,13 @@
+ 
+     if ((array != NULL) && (array->count >= count))
+     {
++        /* Netplay rollback: this cache outlives a restore, the token table does not. Revalidate the slot tokens before
++         * the array token, in the order the first build registers them, so a resimulated tick registers what the first
++         * pass did (an array token alone left its palettes pointing at reused indices). */
++        for (i = 0; i < array->count; i++)
++        {
++            array->slots[i] = ftRemixPartImageGetPaletteToken(remix_ram_image_read_word(array_addr + (i * sizeof(u32))));
++        }
+         array->token = ftRemixPartImageEnsureToken(array->token, array->slots);
+ 
+         return array->token;
+diff --git a/src/ft/ftremix/ftremixyoshiegg.c b/src/ft/ftremix/ftremixyoshiegg.c
+--- a/src/ft/ftremix/ftremixyoshiegg.c
++++ b/src/ft/ftremix/ftremixyoshiegg.c
+@@ -223,6 +223,41 @@
+     mobj->palette_id = ftRemixYoshiEggOwnerPaletteIndex(fp);
+ }
+ 
++extern void efManagerYoshiShieldProcDisplay(GObj *effect_gobj);
++
++/** Netplay rollback: the egg shield MObj, palette and scale of every live egg shield, ahead of its draw (see
++ * ftRemixPartImageUpdateSim). The scale is Size.asm adjust_size_egg_shield_ (ftRemixSizeScaleYoshiShield): only the draw set
++ * scale.z (the make sets x and y to 1.5), so a resimulated tick, which never draws, kept z at 1.0 and the joints column
++ * differed from the first pass (forced matrix D=8: replay/349/363/589, set2_112). */
++void ftRemixYoshiEggShieldUpdateSim(void)
++{
++    static const s32 links[] = { nGCCommonLinkIDEffect, nGCCommonLinkIDSpecialEffect };
++    GObj *effect_gobj;
++    s32 i;
++
++    for (i = 0; i < ARRAY_COUNT(links); i++)
++    {
++        for (effect_gobj = gGCCommonLinks[links[i]]; effect_gobj != NULL; effect_gobj = effect_gobj->link_next)
++        {
++            EFStruct *ep;
++
++            if (effect_gobj->proc_display != efManagerYoshiShieldProcDisplay)
++            {
++                continue;
++            }
++            ep = efGetStruct(effect_gobj);
++
++            if ((ep != NULL) && (ep->fighter_gobj != NULL))
++            {
++                FTStruct *fp = ftGetStruct(ep->fighter_gobj);
++
++                ftRemixSizeScaleYoshiShield(effect_gobj, fp);
++                ftRemixPartImageYoshiEggShieldApply(effect_gobj, fp);
++            }
++        }
++    }
++}
++
+ /** alter_yoshi_egg_color_ _eggthrow (0x8015EAF4): colours the egg a Yoshi throws like its shield. */
+ void ftRemixYoshiEggColorThrownEgg(GObj *egg_gobj, FTStruct *owner_fp)
+ {
+diff --git a/src/sc/sccommon/scvsbattle.c b/src/sc/sccommon/scvsbattle.c
+--- a/src/sc/sccommon/scvsbattle.c
++++ b/src/sc/sccommon/scvsbattle.c
+@@ -168,6 +168,20 @@
+ 		ftDisplayMainUpdateMagnifySim(); /* netplay: magnify state is simulation state (rollback task 06) */
+ 	}
+ #endif
++#if defined(PORT) && defined(REGION_REMIX)
++	{
++		extern void ftRemixPartImageUpdateSim(void);
++
++		ftRemixPartImageUpdateSim(); /* netplay: palette tokens and egg shield MObjs before the draw */
++	}
++#endif
++#ifdef PORT
++	{
++		extern void lbParticleFreezeReadyTransformsSim(void);
++
++		lbParticleFreezeReadyTransformsSim(); /* netplay: the first draw's freeze of new particle transforms */
++	}
++#endif
+ 	syNetSyncRecordTick();
+ 	syNetReplayUpdate();
+ 	syNetPeerUpdate();
+Only in b/decomp/src/sc/sccommon: scvsbattle.c.orig
+diff --git a/src/sys/taskman.c b/src/sys/taskman.c
+--- a/src/sys/taskman.c
++++ b/src/sys/taskman.c
+@@ -1071,6 +1071,12 @@
+ 
+ 		return syTaskmanCheckBreakLoop();
+ 	}
++	if ((draw == FALSE) && (dSYTaskmanUpdateCount % sSYTaskmanFrameInterval == 0))
++	{
++		/* Netplay rollback: sim code stamps GObjs with this counter (gcLinkGObjDLCommon frame_draw_last), so a
++		 * resimulated tick counts the draw it skips, as the first pass did. */
++		dSYTaskmanFrameCount++;
++	}
+ 	return FALSE;
+ }
+ 
+diff --git a/src/lb/lbcommon.c b/src/lb/lbcommon.c
+--- a/src/lb/lbcommon.c
++++ b/src/lb/lbcommon.c
+@@ -1719,6 +1719,55 @@
+     return 0;
+ }
+ 
++#ifdef PORT
++/* Netplay rollback: an effect attached to a fighter joint draws through func_ovl0_800C994C, 800CB140 or 800CB2F0. Each
++ * calls func_ovl2_800EDBA4, which caches the joint chain's world matrices in its FTParts (unk_dobjtrans_0x5,
++ * mtx_translate) until the fighter's next ftMainProcPhysicsMap, and gameplay that runs before it reads the cache
++ * (gmCollisionGetFighterPartsWorldPosition: replay's ChargeSparkle lands a few ulps off the recomputed walk). A
++ * resimulated tick never draws, so in a rollback session these draws leave the chain as they found it, as
++ * srdDrawAttachmentMatrix does. */
++#include <string.h>
++#define SRD_PARTS_CHAIN_MAX 32
++typedef struct SRDPartsChain
++{
++    s32 num;
++    FTParts *parts[SRD_PARTS_CHAIN_MAX];
++    FTParts saved[SRD_PARTS_CHAIN_MAX];
++} SRDPartsChain;
++
++static void srdPartsChainSave(SRDPartsChain *chain, DObj *joint)
++{
++    chain->num = 0;
++
++    if (g_rb_active == FALSE)
++    {
++        return;
++    }
++    for (; (joint != NULL) && (joint != DOBJ_PARENT_NULL) && (chain->num < SRD_PARTS_CHAIN_MAX); joint = joint->parent)
++    {
++        FTParts *parts = ftGetParts(joint);
++
++        if (parts == NULL)
++        {
++            break;
++        }
++        chain->parts[chain->num] = parts;
++        memcpy(&chain->saved[chain->num], parts, sizeof(FTParts));
++        chain->num++;
++    }
++}
++
++static void srdPartsChainRestore(SRDPartsChain *chain)
++{
++    s32 i;
++
++    for (i = 0; i < chain->num; i++)
++    {
++        memcpy(chain->parts[i], &chain->saved[i], sizeof(FTParts));
++    }
++}
++#endif
++
+ // 0x800C994C
+ sb32 func_ovl0_800C994C(Mtx *mtx, DObj *dobj, Gfx **dls)
+ {
+@@ -1748,9 +1797,17 @@
+     }
+ #endif
+ 
++#ifdef PORT
++    SRDPartsChain chain;
++
++    srdPartsChainSave(&chain, attach_dobj);
++#endif
+     parts = attach_dobj->user_data.p;
+     func_ovl2_800EDBA4(attach_dobj);
+     gmCollisionCopyMatrix(f, parts->mtx_translate);
++#ifdef PORT
++    srdPartsChainRestore(&chain);
++#endif
+     gGCScaleX = sqrtf(SQUARE(f[0][0]) + SQUARE(f[0][1]) + SQUARE(f[0][2]));
+     syMatrixF2LFixedW(&f, mtx);
+ 
+@@ -2298,6 +2355,11 @@
+     attach_dobj = dobj->user_data.p;
+     parts = attach_dobj->user_data.p;
+     
++#ifdef PORT
++    SRDPartsChain chain;
++
++    srdPartsChainSave(&chain, attach_dobj);
++#endif
+     func_ovl2_800EDBA4(attach_dobj);
+     
+     magnitude = sqrtf
+@@ -2354,6 +2416,9 @@
+     
+         syMatrixF2LFixedW(&f, mtx);
+     }
++#ifdef PORT
++    srdPartsChainRestore(&chain);
++#endif
+     return 0;
+ }
+ 
+@@ -2363,11 +2428,19 @@
+     s32 unused;
+     DObj *attach_dobj = dobj->user_data.p;
+     
++#ifdef PORT
++    SRDPartsChain chain;
++
++    srdPartsChainSave(&chain, attach_dobj);
++#endif
+     func_ovl2_800EDBA4(attach_dobj);
+     
+     dobj->rotate.vec.f.z = (ftGetParts(attach_dobj)->mtx_translate[0][2] > 0.0F) ?
+     attach_dobj->rotate.vec.f.x : -attach_dobj->rotate.vec.f.x;
+ 
++#ifdef PORT
++    srdPartsChainRestore(&chain);
++#endif
+     return 1;
+ }
+ 
+diff --git a/src/lb/lbparticle.c b/src/lb/lbparticle.c
+--- a/src/lb/lbparticle.c
++++ b/src/lb/lbparticle.c
+@@ -138,6 +138,46 @@
+ 	return i;
+ }
+ 
++#ifdef PORT
++/* Netplay rollback: the draw (lbParticleDrawTextures) freezes a Ready transform's affine at its first draw and marks it
++ * Finished. A resimulated tick never draws, so a transform allocated inside the window stayed Ready there (replay,
++ * replay). Run at the end of every battle tick, first pass and resimulation alike, this does the freeze the draw
++ * would do next, from the same pose; the draw then finds it Finished. Same condition as the draw (size != 0). */
++void lbParticleFreezeReadyTransformsSim(void)
++{
++    LBParticle *pc;
++    s32 j;
++
++    if (ftDisplayMainIsMagnifySim() == FALSE)
++    {
++        return;
++    }
++    for (j = 0; j < ARRAY_COUNT(sLBParticleStructsAllocLinks); j++)
++    {
++        for (pc = sLBParticleStructsAllocLinks[j]; pc != NULL; pc = pc->next)
++        {
++            if ((pc->size != 0.0F) && (pc->xf != NULL) && (pc->xf->transform_status == nLBTransformStatusReady))
++            {
++                syMatrixTraRotRpyRScaF
++                (
++                    &pc->xf->affine,
++                    pc->xf->translate.x,
++                    pc->xf->translate.y,
++                    pc->xf->translate.z,
++                    pc->xf->rotate.x,
++                    pc->xf->rotate.y,
++                    pc->xf->rotate.z,
++                    pc->xf->scale.x,
++                    pc->xf->scale.y,
++                    pc->xf->scale.z
++                );
++                pc->xf->transform_status = nLBTransformStatusFinished;
++            }
++        }
++    }
++}
++#endif
++
+ // 0x800CE0D8
+ LBTransform* lbParticleGetTransform(u8 status, u16 generator_id)
+ {
+diff --git a/src/ft/ftdisplaymain.c b/src/ft/ftdisplaymain.c
+--- a/src/ft/ftdisplaymain.c
++++ b/src/ft/ftdisplaymain.c
+@@ -1,4 +1,5 @@
+ #include <ft/fighter.h>
++#include <string.h>
+ #ifdef REGION_REMIX
+ #include "remix/remix_roster_data.h"
+ #include "ft/ftremix/ftremixhooks.h"
+@@ -1251,6 +1252,12 @@
+     *ry = (cobj->viewport.vp.vscale[1] / 4) * (tempy * scale);
+ }
+ 
++/* Netplay: func_ovl2_800EB924 for gameplay checks, without the window's widescreen compression, so every peer agrees. */
++void ftDisplayMainProjectSim(CObj *cobj, Mtx44f mtx, Vec3f *vec, f32 *rx, f32 *ry)
++{
++    ftDisplayMainProject4x3(cobj, mtx, vec, rx, ry);
++}
++
+ /* The main-camera branch of ftDisplayMainProcDisplay, state part only. */
+ static void ftDisplayMainUpdateMagnifyFighter(FTStruct *fp, CObj *cobj, Mtx44f mtx)
+ {
+@@ -1323,6 +1330,12 @@
+     cobj = CObjGetStruct(gGMCameraGObj);
+     gmCameraMakeSimMatrix(cobj, mtx);
+ 
++    /* Gameplay reads gGMCameraMatrix between draws (wpLinkBoomerangCheckOffCamera). Only the draw wrote it
++     * (gmCameraLookAtFuncMatrix, the same math as gmCameraMakeSimMatrix), so a resimulated tick read the matrix
++     * restored with the window's first tick (set2_59: a returning boomerang destroyed a tick early at D=8). Write it
++     * here, at the end of every tick; the next draw writes the same value. */
++    memcpy(gGMCameraMatrix, mtx, sizeof(Mtx44f));
++
+     for (fighter_gobj = gGCCommonLinks[nGCCommonLinkIDFighter]; fighter_gobj != NULL; fighter_gobj = fighter_gobj->link_next)
+     {
+         if (!(fighter_gobj->flags & GOBJ_FLAG_HIDDEN))
+diff --git a/src/wp/wplink/wplinkboomerang.c b/src/wp/wplink/wplinkboomerang.c
+--- a/src/wp/wplink/wplinkboomerang.c
++++ b/src/wp/wplink/wplinkboomerang.c
+@@ -109,6 +109,17 @@
+         {
+             wp->weapon_vars.boomerang.adjust_angle_delay = 0;
+ 
++#ifdef PORT
++            /* Netplay: the off-camera test is gameplay, so it must not depend on each peer's window aspect. */
++            extern sb32 ftDisplayMainIsMagnifySim(void);
++            extern void ftDisplayMainProjectSim(CObj *cobj, Mtx44f mtx, Vec3f *vec, f32 *rx, f32 *ry);
++
++            if (ftDisplayMainIsMagnifySim() != FALSE)
++            {
++                ftDisplayMainProjectSim(CObjGetStruct(gGMCameraGObj), gGMCameraMatrix, &DObjGetStruct(weapon_gobj)->translate.vec.f, &pos_x, &pos_y);
++            }
++            else
++#endif
+             func_ovl2_800EB924(CObjGetStruct(gGMCameraGObj), gGMCameraMatrix, &DObjGetStruct(weapon_gobj)->translate.vec.f, &pos_x, &pos_y);
+ 
+             camera_bound_x = (gGMCameraStruct.viewport_width / 2) + 40.0F;
+diff --git a/src/ft/ftremix/ftremixsizemovefx.c b/src/ft/ftremix/ftremixsizemovefx.c
+--- a/src/ft/ftremix/ftremixsizemovefx.c
++++ b/src/ft/ftremix/ftremixsizemovefx.c
+@@ -145,4 +145,77 @@
+ #endif
+ }
+ 
++/**
++ * Netplay rollback: the size routines above (and ftRemixSizeFalconPunchProcDisplay) write joint scales and offsets in the draw,
++ * every frame. A resimulated tick never draws, so an effect made inside the window kept its stale joint values, and a DObj freed
++ * from it carried them to its next user (replay tick 9287: Yoshi's hidden part re-made from a gun blast's 2nd joint, which
++ * ftMainAddHiddenPart does not re-initialise). Run at the end of every battle tick, first pass and resimulation alike, this
++ * writes what the next draw would; the draw then writes the same values. Same owner rules as the routines.
++ */
++void ftRemixSizeMoveFxUpdateSim(void)
++{
++    static const s32 links[] = { nGCCommonLinkIDEffect, nGCCommonLinkIDSpecialEffect };
++    extern void ftRemixSizeFalconPunchProcDisplay(GObj *effect_gobj);
++    GObj *effect_gobj;
++    s32 i;
++
++    for (i = 0; i < ARRAY_COUNT(links); i++)
++    {
++        for (effect_gobj = gGCCommonLinks[links[i]]; effect_gobj != NULL; effect_gobj = effect_gobj->link_next)
++        {
++            void (*proc_display)(GObj *) = effect_gobj->proc_display;
++            DObj *top_joint = DObjGetStruct(effect_gobj);
++            sb32 has_owner;
++            f32 multiplier;
++
++            if ((top_joint == NULL) || (efGetStruct(effect_gobj) == NULL))
++            {
++                continue;
++            }
++            if (proc_display == ftRemixSizeFireSparkProcDisplay)
++            {
++                multiplier = ftRemixSizeMoveFxGetOwnerMultiplier(effect_gobj, &has_owner);
++
++                if (has_owner && (top_joint->child != NULL))
++                {
++                    ftRemixSizeMoveFxSetScale(top_joint->child, multiplier);
++                    top_joint->translate.vec.f.y = FTREMIX_SIZE_GUN_BLAST_Y * multiplier;
++                }
++            }
++            else if (proc_display == ftRemixSizeFalconPunchProcDisplay)
++            {
++                multiplier = ftRemixSizeMoveFxGetOwnerMultiplier(effect_gobj, &has_owner);
++
++                if (has_owner)
++                {
++                    ftRemixSizeMoveFxSetScale(top_joint, multiplier);
++                }
++            }
++            else if (proc_display == ftRemixSizeKirbyCutterProcDisplay)
++            {
++                multiplier = ftRemixSizeMoveFxGetOwnerMultiplier(effect_gobj, &has_owner);
++
++                if (has_owner && (top_joint->child != NULL))
++                {
++                    ftRemixSizeMoveFxSetScale(top_joint->child, multiplier);
++                }
++            }
++            else if (proc_display == ftRemixSizeKirbyCutterTrailProcDisplay)
++            {
++                multiplier = ftRemixSizeMoveFxGetOwnerMultiplier(effect_gobj, &has_owner);
++
++                if (has_owner && (top_joint->child != NULL))
++                {
++                    DObj *second_joint = top_joint->child;
++
++                    ftRemixSizeMoveFxSetScale(second_joint, multiplier);
++                    second_joint->translate.vec.f.x = FTREMIX_SIZE_CUTTER_TRAIL_X * multiplier;
++                    second_joint->translate.vec.f.y = FTREMIX_SIZE_CUTTER_TRAIL_Y * multiplier;
++                    second_joint->translate.vec.f.z = FTREMIX_SIZE_CUTTER_TRAIL_Z * multiplier;
++                }
++            }
++        }
++    }
++}
++
+ #endif
+diff --git a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+--- a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
++++ b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+@@ -198,6 +198,46 @@
+ extern void rmxSizeDragonKingNSPRenderRoutine(GObj *);
+ #endif
+ 
++/* Netplay rollback: rmxSizeDragonKingNSPRenderRoutine's joint scale, written at the end of every battle tick (see
++ * ftRemixSizeMoveFxUpdateSim), so a resimulated tick, which never draws, has it too. Same values as the routine. */
++void ftRemixDragonKingNSPUpdateSim(void)
++{
++#ifdef SRD_OVERRIDE_rmxSizeDragonKingNSPRenderRoutine
++    static const s32 links[] = { nGCCommonLinkIDEffect, nGCCommonLinkIDSpecialEffect };
++    extern void *srdBsrSizeMultiplierTable(void);
++    GObj *effect_gobj;
++    s32 i;
++
++    for (i = 0; i < ARRAY_COUNT(links); i++)
++    {
++        for (effect_gobj = gGCCommonLinks[links[i]]; effect_gobj != NULL; effect_gobj = effect_gobj->link_next)
++        {
++            FTStruct *fp;
++            DObj *joint;
++            f32 s;
++
++            if ((effect_gobj->proc_display != rmxSizeDragonKingNSPRenderRoutine) || (efGetStruct(effect_gobj) == NULL) ||
++                (DObjGetStruct(effect_gobj) == NULL) || (DObjGetStruct(effect_gobj)->child == NULL))
++            {
++                continue;
++            }
++            fp = (FTStruct *)efGetStruct(effect_gobj)->fighter_gobj;
++
++            if (fp == NULL)
++            {
++                continue;
++            }
++            joint = DObjGetStruct(effect_gobj)->child;
++            s = ((f32 *)srdBsrSizeMultiplierTable())[fp->player] *
++                (((fp->fkind == 8U) || (fp->fkind == 0x30U)) ? 0.5F : 0.75F);
++            joint->scale.vec.f.x = s;
++            joint->scale.vec.f.y = s;
++            joint->scale.vec.f.z = s;
++        }
++    }
++#endif
++}
++
+ /* Descriptor body, written after the update proc it names. */
+ static EFDesc sFTRemixDragonKingNSPBallGfxDesc =
+ {
+diff --git a/src/ft/ftremix/goemon/ftremixgoemonusp.c b/src/ft/ftremix/goemon/ftremixgoemonusp.c
+--- a/src/ft/ftremix/goemon/ftremixgoemonusp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonusp.c
+@@ -412,4 +412,28 @@
+ 
+ const s32 dFTRemixGoemonUSPProcsNum = ARRAY_COUNT(dFTRemixGoemonUSPProcs);
+ 
++/* Netplay rollback: the cloud's map collision box is gameplay state that only its draw sized (Size.asm item render_routine_).
++ * Written at the end of every battle tick (see ftRemixSizeMoveFxUpdateSim), so a resimulated tick, which never draws, has it
++ * too; the draw then writes the same values. */
++void ftRemixGoemonUSPCloudUpdateSim(void)
++{
++    GObj *item_gobj;
++
++    for (item_gobj = gGCCommonLinks[nGCCommonLinkIDItem]; item_gobj != NULL; item_gobj = item_gobj->link_next)
++    {
++        ITStruct *ip;
++
++        if (item_gobj->proc_display != ftRemixGoemonUSPCloudProcDisplay)
++        {
++            continue;
++        }
++        ip = itGetStruct(item_gobj);
++
++        if ((ip != NULL) && (ip->owner_gobj != NULL) && (ip->attr != NULL))
++        {
++            ftRemixGoemonUSPCloudApplySize(item_gobj);
++        }
++    }
++}
++
+ #endif

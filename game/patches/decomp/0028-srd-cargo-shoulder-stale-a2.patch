@@ -1,0 +1,28 @@
+diff --git a/src/ft/ftcommon/ftcommoncapture.c b/src/ft/ftcommon/ftcommoncapture.c
+--- a/src/ft/ftcommon/ftcommoncapture.c
++++ b/src/ft/ftcommon/ftcommoncapture.c
+@@ -148,4 +148,8 @@
+ 
++#ifdef REGION_REMIX
++#define FTREMIX_CARGO_SHOULDER_STALE_ATTACK_ID 1 /* a2 left by ftCommonThrownSetStatusImmediate, see below */
++#endif
++
+ // 0x8014E558
+ void ftCommonCaptureShoulderedSetStatus(GObj *fighter_gobj)
+ {
+@@ -165,7 +169,14 @@
+ 
+ #ifdef REGION_REMIX
+     ftRemixMarinaCargoThrowFInitGemSpawned(capture_fp);
+-    damage = ftParamGetStaledDamage(capture_fp->player, ftRemixMarinaCargoThrowFDamage(capture_fp), capture_fp->motion_attack_id, capture_fp->motion_count);
++    /*
++     * MarinaCargo.throw_f_patch_ (0x8014E5C0) replays the displaced `lw a2, 0x0288(s1)` (motion_attack_id) as
++     * `lwc1 a2, 0x0288(s1)`, which bass assembles as lwc1 $f6. a2 keeps what ftCommonThrownSetStatusImmediate left in
++     * it, so the shoulder hit is staled against that value, not the throw's attack id. An argument trace of
++     * ftParamGetStaledDamage on the N64 (s4-dk-cargo, both cargo grabs) shows a2 = 1 there, with the right motion_count;
++     * the stale queue update after it still reads motion_attack_id.
++     */
++    damage = ftParamGetStaledDamage(capture_fp->player, ftRemixMarinaCargoThrowFDamage(capture_fp), FTREMIX_CARGO_SHOULDER_STALE_ATTACK_ID, capture_fp->motion_count);
+ #else
+     damage = ftParamGetStaledDamage(capture_fp->player, 8, capture_fp->motion_attack_id, capture_fp->motion_count);
+ #endif

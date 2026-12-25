@@ -1,0 +1,22 @@
+--- a/src/ft/ftremix/sonic/ftremixsonicusp.c
++++ b/src/ft/ftremix/sonic/ftremixsonicusp.c
+@@ -698,8 +698,11 @@
+     desc.o_attributes = offset;
+     spring = wpManagerMakeWeapon(owner, &desc, pos, flags);
++#ifndef SRD_OVERRIDE_rmxSonicSpringRoom
++    /* Only the host fallback initially inserts the spring on link 14. */
+     if (spring != NULL)
+     {
+         gcMoveGObjDL(spring, SONIC_USP_SPRING_DL_LINK, GOBJ_PRIORITY_DEFAULT);
+     }
++#endif
+     return spring;
+ }
+@@ -741,5 +744,7 @@
+     }
+ 
++#ifndef SRD_OVERRIDE_rmxSonicSpringRoom
+     gcMoveGObjDL(spring_gobj, SONIC_USP_SPRING_DL_LINK, GOBJ_PRIORITY_DEFAULT);
++#endif
+ 
+     wp = wpGetStruct(spring_gobj);

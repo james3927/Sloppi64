@@ -1,0 +1,16 @@
+diff --git a/src/it/itremix/itremixconkergrenade.c b/src/it/itremix/itremixconkergrenade.c
+index 5650c47..964dcfc 100644
+--- a/src/it/itremix/itremixconkergrenade.c
++++ b/src/it/itremix/itremixconkergrenade.c
+@@ -286,7 +286,10 @@ static void itRemixConkerGrenadeSpawnSmoke(GObj *item_gobj, ITStruct *ip)
+     smoke_pos.x = joint->translate.vec.f.x + ((pin_joint->translate.vec.f.x * cos_theta) + (pin_joint->translate.vec.f.y * sin_theta));
+     smoke_pos.y = joint->translate.vec.f.y + ((pin_joint->translate.vec.f.y * cos_theta) - (pin_joint->translate.vec.f.x * sin_theta));
+     smoke_pos.z = joint->translate.vec.f.z;
+-    efManagerFlameLRMakeEffect(&smoke_pos, ip->lr);
++    /* Sloppi64: grenade_main_ calls 0x800FE9B4 with only a0 set. The ROM routine there makes script 0x55 and
++     * draws 2 random numbers (efManagerFlameRandgcMakeEffect; the decomp labels FlameLR with the same address).
++     * FlameLR made script 0x12 with 4 draws: BSR 2 draws ahead every smoke puff (M3 group conker-rng, 12/12). */
++    efManagerFlameRandgcMakeEffect(&smoke_pos);
+ }
+ 
+ /* grenade_main_ */

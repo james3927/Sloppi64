@@ -1,0 +1,1585 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f65fde3..e286f97 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -394,6 +394,9 @@ if(SSB64_VERSION STREQUAL "jp")
+     set(SSB64_ICON_PNG ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon-jp.png)
+ elseif(SSB64_VERSION STREQUAL "remix")
+     set(SSB64_ICON_PNG ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon-remix.png)
++    if(SRD_NETPLAY AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon-sloppi64.png)
++        set(SSB64_ICON_PNG ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon-sloppi64.png)
++    endif()
+ endif()
+ set(SSB64_ICON_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)
+ set(SSB64_ICON_GEN ${SSB64_ICON_GEN_DIR}/port_icon_data.h)
+@@ -732,6 +735,9 @@ endif()
+ # the app-data directory), and the per-platform package scripts.
+ if(SSB64_VERSION STREQUAL "jp")
+     set(SSB64_APP_NAME "BattleShip-JP")
++elseif(SSB64_VERSION STREQUAL "remix" AND SRD_NETPLAY)
++    # Netplay build: the Sloppi64 app (BattleShip Remix with Sloppi online).
++    set(SSB64_APP_NAME "Sloppi64")
+ elseif(SSB64_VERSION STREQUAL "remix")
+     set(SSB64_APP_NAME "BattleShip-Remix")
+ else()
+@@ -1320,6 +1326,9 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Windows" AND NOT BATTLESHIP_UWP)
+         set(SSB64_RC_ICON_PATH "${CMAKE_SOURCE_DIR}/assets/icon-jp.ico")
+     elseif(SSB64_VERSION STREQUAL "remix")
+         set(SSB64_RC_ICON_PATH "${CMAKE_SOURCE_DIR}/assets/icon-remix.ico")
++        if(SRD_NETPLAY AND EXISTS "${CMAKE_SOURCE_DIR}/assets/icon-sloppi64.ico")
++            set(SSB64_RC_ICON_PATH "${CMAKE_SOURCE_DIR}/assets/icon-sloppi64.ico")
++        endif()
+     endif()
+     configure_file(
+         ${CMAKE_SOURCE_DIR}/port/ssb64.rc.in
+@@ -1787,6 +1796,73 @@ endif()
+ ################################################################################
+ add_subdirectory(tests/remix)
+ 
++# GekkoNet netplay (port/netplay): HeatXD/GekkoNet (BSD-2) pinned, with its bundled asio (BSL-1.0).
++# Off by default; FETCHCONTENT_SOURCE_DIR_GEKKONET points at a local checkout for offline builds.
++option(SRD_NETPLAY "Build GekkoNet netplay (port/netplay)" OFF)
++if(SRD_NETPLAY)
++    include(FetchContent)
++    FetchContent_Declare(gekkonet
++        GIT_REPOSITORY https://github.com/HeatXD/GekkoNet.git
++        GIT_TAG 14cbd83db794049fab0ab7940d83345298117b7d)
++    set(SRD_NETPLAY_SAVED_SHARED ${BUILD_SHARED_LIBS})
++    set(BUILD_SHARED_LIBS OFF)
++    FetchContent_MakeAvailable(gekkonet)
++    set(BUILD_SHARED_LIBS ${SRD_NETPLAY_SAVED_SHARED})
++    target_compile_definitions(${PROJECT_NAME} PRIVATE SRD_NETPLAY=1)
++    target_link_libraries(${PROJECT_NAME} PRIVATE GekkoNet)
++    if(WIN32)
++        target_compile_definitions(GekkoNet PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
++        target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32 mswsock)
++        set_property(TARGET GekkoNet PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
++    endif()
++    # RMG-K's netcode core (netplay work, our design note): its GekkoNet fork (BSD-2) and rmgk_gekko (GPL-3), unchanged, over
++    # port/netplay/rmgk_core_shim.cpp. The fork keeps upstream's names (gekko_*, Gekko*, zpp), so both libraries are
++    # compiled with rmgk_shim/srd_rmgk_rename.h force-included: every such name gets an SrdRmgk_ prefix and the
++    # upstream GekkoNet above links as before. Selected at run time with SSB64_NET_CORE=rmgk. The vendored sources
++    # stay byte-for-byte upstream (CRLF, hashed by test_rmgk_vendor.py), so they are read from SRD_ROOT, not bundled.
++    option(SRD_RMGK_CORE "Build RMG-K's netcode core beside the legacy GekkoNet session (SRD_ROOT/pc/netplay-src/rmgk)" OFF)
++    if(SRD_RMGK_CORE)
++        set(SRD_RMGK_DIR ${SRD_ROOT}/../client/rmgk)
++        if(NOT EXISTS ${SRD_RMGK_DIR}/Source/RMG-Core/rmgk_gekko.cpp)
++            message(FATAL_ERROR "SRD_RMGK_CORE needs client/rmgk beside SRD_ROOT (this repository's game folder)")
++        endif()
++        set(SRD_RMGK_SHIM ${CMAKE_CURRENT_SOURCE_DIR}/port/netplay/rmgk_shim)
++        if(MSVC)
++            set(SRD_RMGK_RENAME "/FI${SRD_RMGK_SHIM}/srd_rmgk_rename.h")
++        else()
++            set(SRD_RMGK_RENAME "SHELL:-include ${SRD_RMGK_SHIM}/srd_rmgk_rename.h")
++        endif()
++        file(GLOB SRD_RMGK_GEKKO_SRC ${SRD_RMGK_DIR}/GekkoNet-main/GekkoLib/src/*.cpp)
++        add_library(SrdGekkoNetRmgk STATIC ${SRD_RMGK_GEKKO_SRC})
++        target_include_directories(SrdGekkoNetRmgk PUBLIC ${SRD_RMGK_DIR}/GekkoNet-main/GekkoLib/include
++            PRIVATE ${SRD_RMGK_DIR}/GekkoNet-main/GekkoLib/thirdparty)
++        # No asio (the fork wants address::from_string, gone from upstream's asio): the shim defines the adapter.
++        target_compile_definitions(SrdGekkoNetRmgk PUBLIC GEKKONET_STATIC PRIVATE GEKKONET_NO_ASIO)
++        target_compile_options(SrdGekkoNetRmgk PUBLIC ${SRD_RMGK_RENAME})
++        # OBJECT, not STATIC: its one caller is Windows-only client code, and a static archive nothing pulls from
++        # would leave rmgk_gekko out of the exe unlinked, so a missing symbol would go unseen.
++        add_library(srd_rmgk_core OBJECT ${SRD_RMGK_DIR}/Source/RMG-Core/rmgk_gekko.cpp
++            ${CMAKE_CURRENT_SOURCE_DIR}/port/netplay/rmgk_core_shim.cpp)
++        target_include_directories(srd_rmgk_core PRIVATE ${SRD_RMGK_SHIM} ${SRD_RMGK_DIR}/Source/RMG-Core)
++        target_compile_definitions(srd_rmgk_core PRIVATE RMGK_HAVE_GEKKONET SRD_RMGK_CORE_LIB=1)
++        target_link_libraries(srd_rmgk_core PRIVATE SrdGekkoNetRmgk)
++        set_target_properties(SrdGekkoNetRmgk srd_rmgk_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
++        target_compile_definitions(${PROJECT_NAME} PRIVATE SRD_RMGK_CORE=1)
++        target_link_libraries(${PROJECT_NAME} PRIVATE srd_rmgk_core)
++        if(WIN32)
++            target_compile_definitions(srd_rmgk_core PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
++            target_link_libraries(srd_rmgk_core PRIVATE ws2_32)
++            set_property(TARGET SrdGekkoNetRmgk srd_rmgk_core PROPERTY
++                MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
++        endif()
++    endif()
++endif()
++
++# raphnet raw N64 adapters (port/input/raphnet_raw.cpp) read through SDL2's hidapi.
++if(WIN32)
++    target_compile_definitions(${PROJECT_NAME} PRIVATE RAPHNET_WITH_SDL_HID=1)
++endif()
++
+ # Headless unit tests of the self-updater logic (tests/updater): cmake --build <build> --target run_updater_tests
+ add_subdirectory(tests/updater)
+ 
+diff --git a/port/bridge/lbreloc_bridge.cpp b/port/bridge/lbreloc_bridge.cpp
+index 024c4aa..95c0a3a 100644
+--- a/port/bridge/lbreloc_bridge.cpp
++++ b/port/bridge/lbreloc_bridge.cpp
+@@ -20,6 +20,7 @@
+ 
+ #include <algorithm>
+ #include <chrono>
++#include <cstddef>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -142,6 +143,42 @@ struct PortRelocFileRange
+ 
+ static std::vector<PortRelocFileRange> sPortRelocFileRanges;
+ 
++/* Netplay rollback (task 04): every lbRelocGetExternHeapFile call while rollback is active and the match is at GO is a
++ * file load the match-start preload missed. It mutates the extern heap outside the snapshot, so report it loudly. */
++extern "C" {
++extern s32 g_rb_active; /* decomp/src/sys/rb_audio.c (task 02): sb32 */
++struct RBBattleStatePrefix
++{
++	u8 bytes_0x00[0x11];
++	u8 game_status; /* SCBattleState.game_status, decomp/src/sc/sctypes.h */
++};
++extern RBBattleStatePrefix *gSCManagerBattleState;
++}
++static_assert(offsetof(RBBattleStatePrefix, game_status) == 0x11, "SCBattleState.game_status offset");
++constexpr u8 kRBBattleGameStatusGo = 1; /* nSCBattleGameStatusGo, decomp/src/sc/scdef.h */
++static s32 sRBExternLoadViolations;
++
++static void rbGuardExternHeapLoad(u32 id)
++{
++	if ((g_rb_active == 0) || (gSCManagerBattleState == nullptr) ||
++	    (gSCManagerBattleState->game_status != kRBBattleGameStatusGo))
++	{
++		return;
++	}
++	sRBExternLoadViolations++;
++	if (sRBExternLoadViolations <= 32)
++	{
++		port_log("SSB64: RB LOAD GUARD: lbRelocGetExternHeapFile(file_id=%u) during GO with rollback active "
++		         "(violation %d): preload this file at match start\n", id, (int)sRBExternLoadViolations);
++		spdlog::error("RB load guard: extern heap load of file_id {} during GO with rollback active", id);
++	}
++	if (getenv("SSB64_RB_LOAD_GUARD_ABORT") != nullptr)
++	{
++		port_log("SSB64: RB LOAD GUARD: aborting (SSB64_RB_LOAD_GUARD_ABORT)\n");
++		abort();
++	}
++}
++
+ static void portRelocEvictFileRangesInRange(void *base, size_t size)
+ {
+ 	if ((base == nullptr) || (size == 0))
+@@ -1288,6 +1325,7 @@ void* lbRelocGetExternBufferFile(u32 id)
+ 
+ void* lbRelocGetExternHeapFile(u32 id, void *heap)
+ {
++	rbGuardExternHeapLoad(id);
+ 	sLBRelocExternFileHeap = heap;
+ 	return lbRelocGetExternBufferFile(id);
+ }
+@@ -1672,3 +1710,336 @@ void lbRelocInitSetup(LBRelocSetup *setup)
+ }
+ 
+ } // extern "C"
++
++// // // // // // // // // // // //
++//                               //
++//  NETPLAY ROLLBACK (TASK 04)   //
++//                               //
++// // // // // // // // // // // //
++
++/* A rollback restore rewinds the scene arena (gPortSceneHeap) to an earlier general-heap ptr and copies the snapshot
++ * back over the used part. The port keeps caches keyed on arena addresses outside that snapshot:
++ *   - above the restored ptr every cached address belongs to an allocation the restore abandoned, so
++ *     rb_flush_port_caches() evicts those entries (packed DL, texture, struct fixup, reloc file ranges, status buffers,
++ *     the figatree heap-load cache and the aobj fixup sets);
++ *   - below it the arena bytes come back as they were when the snapshot was taken, so the caches that decide whether a
++ *     figatree is reloaded and whether an anim stream still needs its un-halfswap must come back with them: they are
++ *     rollback state, saved and loaded through RB_FN(lbreloc_rb_size, lbreloc_rb_save, lbreloc_rb_load) (this file:
++ *     sLBRelocInternBuffer, the extern file-id list and heap, sPortForceHeapLoads) and
++ *     RB_FN(port_aobj_rb_size, port_aobj_rb_save, port_aobj_rb_load) (port_aobj_fixup.cpp). With both restored, a
++ *     resimulated tick makes the same reload decisions as the first pass, so figatree loading is idempotent across a
++ *     restore. Entries are written in sorted order so equal state gives equal bytes (the snapshot is hashed). */
++
++extern "C" {
++extern void *gPortSceneHeap;            /* decomp/src/sys/taskman.c */
++extern const size_t gPortSceneHeapSize; /* decomp/src/sys/taskman.c */
++void port_aobj_evict_range(const void *base, unsigned long size);
++size_t port_aobj_rb_size(void);
++void port_aobj_rb_save(void *dst);
++void port_aobj_rb_load(const void *src);
++int port_aobj_unhalfswap_visit(const void *p);
++int port_aobj_is_in_halfswapped_range(const void *p);
++/* libultraship/src/fast/interpreter.cpp */
++void portPackedDisplayListCacheDeleteRange(const void *base, size_t size);
++void portTextureCacheDeleteRange(const void *base, size_t size);
++}
++
++namespace {
++
++struct RBWriter
++{
++	uint8_t *p;
++	void put(uint64_t v) { memcpy(p, &v, sizeof(v)); p += sizeof(v); }
++	void ptr(const void *v) { put(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(v))); }
++};
++
++struct RBReader
++{
++	const uint8_t *p;
++	uint64_t get() { uint64_t v; memcpy(&v, p, sizeof(v)); p += sizeof(v); return v; }
++	void *ptr() { return reinterpret_cast<void *>(static_cast<uintptr_t>(get())); }
++};
++
++constexpr size_t kLBRelocRbFixedWords = 12 + 4 + 1; /* intern buffer, extern list and heap, force-load count */
++constexpr size_t kLBRelocRbEntryWords = 4;          /* key, file_id, end, bump_end */
++
++} // namespace
++
++extern "C" {
++
++/** Bytes lbreloc_rb_save writes now: 136 plus 32 per cached figatree heap load. */
++size_t lbreloc_rb_size(void)
++{
++	return (kLBRelocRbFixedWords + (sPortForceHeapLoads.size() * kLBRelocRbEntryWords)) * sizeof(uint64_t);
++}
++
++/** Saves sLBRelocInternBuffer, sLBRelocExternFileIDs/Num/Max, sLBRelocExternFileHeap and sPortForceHeapLoads. */
++void lbreloc_rb_save(void *dst)
++{
++	RBWriter w = { static_cast<uint8_t *>(dst) };
++	const LBInternBuffer &b = sLBRelocInternBuffer;
++	w.put(b.rom_table_lo);
++	w.put(b.total_files_num);
++	w.put(b.rom_table_hi);
++	w.ptr(b.heap_start);
++	w.ptr(b.heap_ptr);
++	w.ptr(b.heap_end);
++	w.put(static_cast<uint32_t>(b.status_buffer_num));
++	w.put(static_cast<uint32_t>(b.status_buffer_max));
++	w.ptr(b.status_buffer);
++	w.put(static_cast<uint32_t>(b.force_status_buffer_num));
++	w.put(static_cast<uint32_t>(b.force_status_buffer_max));
++	w.ptr(b.force_status_buffer);
++	w.ptr(sLBRelocExternFileIDs);
++	w.put(static_cast<uint32_t>(sLBRelocExternFileIDsNum));
++	w.put(static_cast<uint32_t>(sLBRelocExternFileIDsMax));
++	w.ptr(sLBRelocExternFileHeap);
++
++	std::vector<std::pair<uintptr_t, PortForceHeapLoad>> loads(sPortForceHeapLoads.begin(), sPortForceHeapLoads.end());
++	std::sort(loads.begin(), loads.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
++	w.put(loads.size());
++	for (const auto &load : loads)
++	{
++		w.put(load.first);
++		w.put(load.second.file_id);
++		w.put(load.second.end);
++		w.ptr(load.second.bump_end);
++	}
++}
++
++/** Loads what lbreloc_rb_save wrote. */
++void lbreloc_rb_load(const void *src)
++{
++	RBReader r = { static_cast<const uint8_t *>(src) };
++	LBInternBuffer &b = sLBRelocInternBuffer;
++	b.rom_table_lo = static_cast<uintptr_t>(r.get());
++	b.total_files_num = static_cast<u32>(r.get());
++	b.rom_table_hi = static_cast<uintptr_t>(r.get());
++	b.heap_start = r.ptr();
++	b.heap_ptr = r.ptr();
++	b.heap_end = r.ptr();
++	b.status_buffer_num = static_cast<s32>(r.get());
++	b.status_buffer_max = static_cast<s32>(r.get());
++	b.status_buffer = static_cast<LBFileNode *>(r.ptr());
++	b.force_status_buffer_num = static_cast<s32>(r.get());
++	b.force_status_buffer_max = static_cast<s32>(r.get());
++	b.force_status_buffer = static_cast<LBFileNode *>(r.ptr());
++	sLBRelocExternFileIDs = static_cast<u32 *>(r.ptr());
++	sLBRelocExternFileIDsNum = static_cast<s32>(r.get());
++	sLBRelocExternFileIDsMax = static_cast<s32>(r.get());
++	sLBRelocExternFileHeap = r.ptr();
++
++	sPortForceHeapLoads.clear();
++	const uint64_t count = r.get();
++	for (uint64_t i = 0; i < count; i++)
++	{
++		const uintptr_t key = static_cast<uintptr_t>(r.get());
++		PortForceHeapLoad load;
++		load.file_id = static_cast<u32>(r.get());
++		load.end = static_cast<uintptr_t>(r.get());
++		load.bump_end = r.ptr();
++		sPortForceHeapLoads[key] = load;
++	}
++}
++
++/** Evicts every port cache entry keyed on an address in [lo, hi). */
++void rb_flush_port_caches_range(void *lo, void *hi)
++{
++	const uintptr_t begin = reinterpret_cast<uintptr_t>(lo);
++	const uintptr_t end = reinterpret_cast<uintptr_t>(hi);
++	if ((lo == nullptr) || (end <= begin))
++	{
++		return;
++	}
++	const size_t size = end - begin;
++	portPackedDisplayListCacheDeleteRange(lo, size);
++	portTextureCacheDeleteRange(lo, size);
++	portEvictStructFixupsInRange(lo, size);
++	portRelocEvictFileRangesInRange(lo, size);
++	portForgetForceHeapLoadsInRange(begin, end);
++	portStatusBufferEvictRange(sLBRelocInternBuffer.status_buffer, &sLBRelocInternBuffer.status_buffer_num, begin, end);
++	portStatusBufferEvictRange(sLBRelocInternBuffer.force_status_buffer,
++	                           &sLBRelocInternBuffer.force_status_buffer_num, begin, end);
++	port_aobj_evict_range(lo, static_cast<unsigned long>(size));
++}
++
++/**
++ * Call after a rollback restore with the restored general-heap ptr: evicts the port cache entries keyed on scene-arena
++ * addresses at or above it (up to the arena end) and keeps those below. Reloc tokens are left alone (see the task 04
++ * result: the token table is its own hazard).
++ */
++void rb_flush_port_caches(void *restored_heap_ptr)
++{
++	const uintptr_t base = reinterpret_cast<uintptr_t>(gPortSceneHeap);
++	const uintptr_t end = base + gPortSceneHeapSize;
++	const uintptr_t ptr = reinterpret_cast<uintptr_t>(restored_heap_ptr);
++	if ((gPortSceneHeap == nullptr) || (ptr < base) || (ptr > end))
++	{
++		port_log("SSB64: rb_flush_port_caches: ptr %p outside the scene arena %p+0x%zx, nothing flushed\n",
++		         restored_heap_ptr, gPortSceneHeap, gPortSceneHeapSize);
++		return;
++	}
++	rb_flush_port_caches_range(restored_heap_ptr, reinterpret_cast<void *>(end));
++}
++
++/** lbRelocGetExternHeapFile calls seen while rollback was active at GO (the load guard). */
++int rb_extern_load_violations(void)
++{
++	return static_cast<int>(sRBExternLoadViolations);
++}
++
++/**
++ * SSB64_RB_PORT_SELFTEST part 1: cache flush, RB_FN round trips and the load guard, on a scratch arena. Logs one
++ * "RB_PORT_SELFTEST <name> PASS|FAIL" line per check and returns the number of failed checks. Restores every
++ * static it touches.
++ */
++int rb_port_caches_selftest(void)
++{
++	int failed = 0;
++	auto check = [&failed](const char *name, bool ok) {
++		port_log("RB_PORT_SELFTEST %s %s\n", name, ok ? "PASS" : "FAIL");
++		failed += ok ? 0 : 1;
++	};
++
++	uint8_t *arena = static_cast<uint8_t *>(calloc(1, gPortSceneHeapSize));
++	if (arena == nullptr)
++	{
++		check("arena_alloc", false);
++		return failed;
++	}
++	void *const saved_heap = gPortSceneHeap;
++	const LBInternBuffer saved_intern = sLBRelocInternBuffer;
++	void *const saved_extern_heap = sLBRelocExternFileHeap;
++	const auto saved_force = sPortForceHeapLoads;
++	gPortSceneHeap = arena;
++
++	uint8_t *const lo = arena + 0x1000;                     /* below the restored ptr: kept */
++	uint8_t *const ptr = arena + (gPortSceneHeapSize / 2);  /* the restored general-heap ptr */
++	uint8_t *const hi = ptr + 0x1000;                       /* above it: evicted */
++	auto key = [](const void *p) { return reinterpret_cast<uintptr_t>(p); };
++
++	LBFileNode nodes[4] = { { 5, lo + 0x2000 }, { 6, hi + 0x2000 }, { 7, lo + 0x2100 }, { 8, hi + 0x2100 } };
++	sLBRelocInternBuffer.status_buffer = &nodes[0];
++	sLBRelocInternBuffer.status_buffer_num = sLBRelocInternBuffer.status_buffer_max = 2;
++	sLBRelocInternBuffer.force_status_buffer = &nodes[2];
++	sLBRelocInternBuffer.force_status_buffer_num = sLBRelocInternBuffer.force_status_buffer_max = 2;
++	sPortForceHeapLoads[key(lo + 0x100)] = { 1, key(lo + 0x200), lo + 0x200 };
++	sPortForceHeapLoads[key(hi + 0x100)] = { 2, key(hi + 0x200), hi + 0x200 };
++	sPortForceHeapLoads[key(ptr - 0x10)] = { 9, key(ptr + 0x10), ptr + 0x10 }; /* straddles ptr: its tail was rewound */
++	sPortRelocFileRanges.push_back({ key(lo + 0x1000), 0x100, 3, "rb-selftest-lo" });
++	sPortRelocFileRanges.push_back({ key(hi + 0x1000), 0x100, 4, "rb-selftest-hi" });
++	port_aobj_register_halfswapped_range(lo + 0x3000, 0x100);
++	port_aobj_register_halfswapped_range(hi + 0x3000, 0x100);
++	port_aobj_unhalfswap_visit(lo + 0x3010);
++	port_aobj_unhalfswap_visit(hi + 0x3010);
++
++	/* RB_FN round trips: save, mutate, load, and the state saves to the same bytes again. */
++	{
++		std::vector<uint8_t> a(lbreloc_rb_size());
++		lbreloc_rb_save(a.data());
++		sPortForceHeapLoads[key(lo + 0x900)] = { 10, key(lo + 0x980), lo + 0x980 };
++		sPortForceHeapLoads.erase(key(lo + 0x100));
++		sLBRelocExternFileHeap = lo + 0x777;
++		sLBRelocInternBuffer.heap_ptr = hi;
++		sLBRelocInternBuffer.status_buffer_num = 0;
++		std::vector<uint8_t> mutated(lbreloc_rb_size());
++		lbreloc_rb_save(mutated.data());
++		lbreloc_rb_load(a.data());
++		std::vector<uint8_t> b(lbreloc_rb_size());
++		lbreloc_rb_save(b.data());
++		check("lbreloc_rb_roundtrip", (a == b) && (a != mutated) && (sLBRelocInternBuffer.status_buffer_num == 2) &&
++		                              (sPortForceHeapLoads.count(key(lo + 0x900)) == 0) &&
++		                              (sPortForceHeapLoads.count(key(lo + 0x100)) == 1));
++	}
++	{
++		std::vector<uint8_t> a(port_aobj_rb_size());
++		port_aobj_rb_save(a.data());
++		port_aobj_unhalfswap_visit(lo + 0x3020);
++		port_aobj_register_halfswapped_range(lo + 0x5000, 0x100);
++		port_aobj_rb_load(a.data());
++		std::vector<uint8_t> b(port_aobj_rb_size());
++		port_aobj_rb_save(b.data());
++		check("aobj_rb_roundtrip", (a == b) && (port_aobj_is_in_halfswapped_range(lo + 0x5010) == 0) &&
++		                           (port_aobj_unhalfswap_visit(lo + 0x3010) == 1));
++	}
++
++	rb_flush_port_caches(ptr);
++	check("flush_force_heap_keeps_below", sPortForceHeapLoads.count(key(lo + 0x100)) == 1);
++	check("flush_force_heap_evicts_above", sPortForceHeapLoads.count(key(hi + 0x100)) == 0);
++	check("flush_force_heap_evicts_straddling", sPortForceHeapLoads.count(key(ptr - 0x10)) == 0);
++	{
++		bool has_lo = false;
++		bool has_hi = false;
++		for (const auto &range : sPortRelocFileRanges)
++		{
++			has_lo |= (range.base == key(lo + 0x1000));
++			has_hi |= (range.base == key(hi + 0x1000));
++		}
++		check("flush_file_ranges_keep_below_evict_above", has_lo && !has_hi);
++	}
++	check("flush_status_buffer", (sLBRelocInternBuffer.status_buffer_num == 1) && (nodes[0].id == 5));
++	check("flush_force_status_buffer", (sLBRelocInternBuffer.force_status_buffer_num == 1) && (nodes[2].id == 7));
++	check("flush_aobj_ranges", (port_aobj_is_in_halfswapped_range(lo + 0x3010) == 1) &&
++	                           (port_aobj_is_in_halfswapped_range(hi + 0x3010) == 0));
++	check("flush_aobj_visited", (port_aobj_unhalfswap_visit(lo + 0x3010) == 1) &&
++	                            (port_aobj_unhalfswap_visit(hi + 0x3010) == 0));
++	{
++		const int before = static_cast<int>(sPortForceHeapLoads.size());
++		rb_flush_port_caches(arena + gPortSceneHeapSize + 0x10); /* outside the arena: no-op */
++		check("flush_outside_arena_noop", static_cast<int>(sPortForceHeapLoads.size()) == before);
++	}
++
++	/* Load guard: counts only with rollback active and the match at GO. */
++	{
++		RBBattleStatePrefix state = {};
++		RBBattleStatePrefix *const saved_state = gSCManagerBattleState;
++		const s32 saved_active = g_rb_active;
++		const s32 saved_violations = sRBExternLoadViolations;
++		gSCManagerBattleState = &state;
++		state.game_status = kRBBattleGameStatusGo;
++		g_rb_active = 0;
++		rbGuardExternHeapLoad(0);
++		const bool quiet_inactive = (sRBExternLoadViolations == saved_violations);
++		g_rb_active = 1;
++		state.game_status = 0; /* nSCBattleGameStatusWait */
++		rbGuardExternHeapLoad(0);
++		const bool quiet_wait = (sRBExternLoadViolations == saved_violations);
++		state.game_status = kRBBattleGameStatusGo;
++		rbGuardExternHeapLoad(0);
++		const bool fires_go = (rb_extern_load_violations() == saved_violations + 1);
++		check("load_guard", quiet_inactive && quiet_wait && fires_go);
++		g_rb_active = saved_active;
++		gSCManagerBattleState = saved_state;
++		sRBExternLoadViolations = saved_violations;
++	}
++
++	rb_flush_port_caches_range(arena, arena + gPortSceneHeapSize);
++	sPortForceHeapLoads = saved_force;
++	sLBRelocInternBuffer = saved_intern;
++	sLBRelocExternFileHeap = saved_extern_heap;
++	gPortSceneHeap = saved_heap;
++	free(arena);
++	return failed;
++}
++
++} // extern "C"
++
++/* Netplay rollback (task 05): the loaded reloc file ranges, so the snapshot hash can hash a pointer into a file the
++ * port loaded on the host heap as (file id, offset) instead of a process-specific address. Returns the count;
++ * fills at most cap entries. */
++extern "C" size_t port_reloc_rb_ranges(uintptr_t *bases, size_t *sizes, uint32_t *ids, size_t cap)
++{
++	size_t n = 0;
++
++	for (const auto &range : sPortRelocFileRanges)
++	{
++		if (n < cap)
++		{
++			bases[n] = range.base;
++			sizes[n] = range.size;
++			ids[n] = range.file_id;
++		}
++		n++;
++	}
++	return n;
++}
+diff --git a/port/bridge/lbreloc_byteswap.cpp b/port/bridge/lbreloc_byteswap.cpp
+index bc56447..f26ee5f 100644
+--- a/port/bridge/lbreloc_byteswap.cpp
++++ b/port/bridge/lbreloc_byteswap.cpp
+@@ -2438,3 +2438,90 @@ extern "C" void portRelocFixupVertexAtRuntime(const void *addr, unsigned int num
+ 	portRelocFixupVertexAtRuntimeUnprofiled(addr, num_vtx);
+ 	port_frame_profile_add(PORT_PROFILE_VTX_FIXUP, start_ns);
+ }
++
++/* Netplay rollback (task 05): a file loaded into the scene arena is byte-swap-fixed lazily (Sprite/MObjSub structs,
++ * texture words) the first time the game touches it, and these registries record which words are already fixed.
++ * A rollback restores the arena bytes, so the entries for arena addresses must roll back with them, or a resimulated
++ * tick skips a fixup the restored (unfixed) bytes still need. Entries outside the arena (host-heap files) are left
++ * alone: their bytes are not rolled back either. Saved sorted, as 8-byte words. */
++static uintptr_t sPortFixupRbLo, sPortFixupRbHi;
++static std::vector<uint64_t> sPortFixupRbCache;
++
++extern "C" void port_fixup_rb_set_range(const void *lo, const void *hi)
++{
++	sPortFixupRbLo = reinterpret_cast<uintptr_t>(lo);
++	sPortFixupRbHi = reinterpret_cast<uintptr_t>(hi);
++}
++
++static inline bool port_fixup_rb_in(uintptr_t a) { return (a >= sPortFixupRbLo) && (a < sPortFixupRbHi); }
++
++static void port_fixup_rb_put_set(const std::unordered_set<uintptr_t> &set)
++{
++	const size_t at = sPortFixupRbCache.size();
++	sPortFixupRbCache.push_back(0);
++	for (uintptr_t a : set) if (port_fixup_rb_in(a)) sPortFixupRbCache.push_back(a);
++	std::sort(sPortFixupRbCache.begin() + at + 1, sPortFixupRbCache.end());
++	sPortFixupRbCache[at] = sPortFixupRbCache.size() - at - 1;
++}
++
++extern "C" size_t port_fixup_rb_size(void)
++{
++	sPortFixupRbCache.clear();
++	port_fixup_rb_put_set(sStructU16Fixups);
++	port_fixup_rb_put_set(sTexFixupWords);
++	port_fixup_rb_put_set(sDeswizzle4cFixups);
++	port_fixup_rb_put_set(sChainSlotAddrs);
++	{
++		std::vector<std::pair<uintptr_t, unsigned int>> ext;
++		for (const auto &kv : sTexFixupExtent) if (port_fixup_rb_in(kv.first)) ext.push_back(kv);
++		std::sort(ext.begin(), ext.end());
++		sPortFixupRbCache.push_back(ext.size());
++		for (const auto &kv : ext) { sPortFixupRbCache.push_back(kv.first); sPortFixupRbCache.push_back(kv.second); }
++	}
++	{
++		size_t n = 0;
++		const size_t at = sPortFixupRbCache.size();
++		sPortFixupRbCache.push_back(0);
++		for (const ProtectedRange &r : sProtectedStructRanges) {
++			if (port_fixup_rb_in(r.begin)) { sPortFixupRbCache.push_back(r.begin); sPortFixupRbCache.push_back(r.end); n++; }
++		}
++		sPortFixupRbCache[at] = n;
++	}
++	return sPortFixupRbCache.size() * sizeof(uint64_t);
++}
++
++extern "C" void port_fixup_rb_save(void *dst)
++{
++	memcpy(dst, sPortFixupRbCache.data(), sPortFixupRbCache.size() * sizeof(uint64_t));
++}
++
++static const uint64_t *port_fixup_rb_get_set(const uint64_t *w, std::unordered_set<uintptr_t> &set)
++{
++	for (auto it = set.begin(); it != set.end(); ) {
++		if (port_fixup_rb_in(*it)) it = set.erase(it);
++		else ++it;
++	}
++	const uint64_t n = *w++;
++	for (uint64_t i = 0; i < n; i++) set.insert(static_cast<uintptr_t>(*w++));
++	return w;
++}
++
++extern "C" void port_fixup_rb_load(const void *src)
++{
++	const uint64_t *w = static_cast<const uint64_t *>(src);
++	w = port_fixup_rb_get_set(w, sStructU16Fixups);
++	w = port_fixup_rb_get_set(w, sTexFixupWords);
++	w = port_fixup_rb_get_set(w, sDeswizzle4cFixups);
++	w = port_fixup_rb_get_set(w, sChainSlotAddrs);
++	for (auto it = sTexFixupExtent.begin(); it != sTexFixupExtent.end(); ) {
++		if (port_fixup_rb_in(it->first)) it = sTexFixupExtent.erase(it);
++		else ++it;
++	}
++	uint64_t n = *w++;
++	for (uint64_t i = 0; i < n; i++, w += 2) sTexFixupExtent[static_cast<uintptr_t>(w[0])] = static_cast<unsigned int>(w[1]);
++	sProtectedStructRanges.erase(std::remove_if(sProtectedStructRanges.begin(), sProtectedStructRanges.end(),
++	                                            [](const ProtectedRange &r) { return port_fixup_rb_in(r.begin); }),
++	                             sProtectedStructRanges.end());
++	n = *w++;
++	for (uint64_t i = 0; i < n; i++, w += 2) sProtectedStructRanges.push_back({ static_cast<uintptr_t>(w[0]), static_cast<uintptr_t>(w[1]) });
++}
+diff --git a/port/enhancements/DisableStageHazards.cpp b/port/enhancements/DisableStageHazards.cpp
+index 7348191..93ef5cf 100644
+--- a/port/enhancements/DisableStageHazards.cpp
++++ b/port/enhancements/DisableStageHazards.cpp
+@@ -330,7 +330,21 @@ void ApplyHazardDisable() {
+ 
+ } // namespace
+ 
++/* Netplay rollback (task 04): the tick mutates the sim (ejects/pauses GObjs) from outside the sim tick, so it is off
++ * while rollback is active (g_rb_active, decomp/src/sys/rb_audio.c, task 02). */
++extern "C" int32_t g_rb_active;
++static int32_t sStageHazardsTickRuns;
++
++/** Times port_enhancement_stage_hazards_tick got past the rollback gate (for the netplay self-test). */
++extern "C" int port_enhancement_stage_hazards_tick_runs(void) {
++    return static_cast<int>(sStageHazardsTickRuns);
++}
++
+ extern "C" void port_enhancement_stage_hazards_tick(void) {
++    if (g_rb_active != 0) {
++        return;
++    }
++    sStageHazardsTickRuns++;
+     LatchBattleSettingIfNeeded();
+ 
+     if (sWasInBattle && sDisableHazardsForBattle) {
+diff --git a/port/gameloop.cpp b/port/gameloop.cpp
+index bf444b8..aeae5fa 100644
+--- a/port/gameloop.cpp
++++ b/port/gameloop.cpp
+@@ -462,6 +462,32 @@ extern "C" void port_submit_display_list(void *dl)
+ 	sPendingDisplayList = static_cast<Gfx *>(dl);
+ }
+ 
++/* SSB64_HEADLESS=1 (netplay rollback, Phase 1 task 01): the game still runs every update and builds its display
++ * list, but the port neither walks it through Fast3D nor presents, and skips idle presents and frame pacing, so
++ * replays run as fast as the CPU allows. Game state is unchanged by this switch; note that the RCP cost model
++ * (port_get_last_dl_defer_n) never sees a walked DL here, so it always defers one VI, as SSB64_GFX_DEFER_VI=1 does. */
++static int port_headless_mode(void)
++{
++	static int sHeadless = -1;
++	if (sHeadless < 0) {
++		const char *env = std::getenv("SSB64_HEADLESS");
++		sHeadless = (env != nullptr && std::atoi(env) != 0) ? 1 : 0;
++		if (sHeadless) {
++			port_log("SSB64: headless mode (SSB64_HEADLESS=1): no Fast3D walk, no present, no pacing\n");
++		}
++	}
++	return sHeadless;
++}
++
++extern "C" int port_is_headless(void)
++{
++	return port_headless_mode();
++}
++
++#ifdef SRD_RMGK_CORE
++extern "C" double port_rmgk_core_timesync_scale(void); /* port/netplay/rmgk_core_shim.cpp */
++#endif
++
+ /* Drain any deferred DL on the SDL_main thread. Called from PortPushFrame
+  * after port_resume_service_threads — by that point the scheduler coroutine
+  * has yielded and we own the OS thread context-switch state, so JNI calls
+@@ -825,7 +851,29 @@ void PortPushFrame(void)
+ 	}
+ #endif
+ 	const auto renderStart = std::chrono::steady_clock::now();
+-	port_drain_pending_display_list();
++	if (port_headless_mode()) {
++		sPendingDisplayList = nullptr;
++		/* SSB64_HEADLESS_PACE=1: hold headless runs to the 60 Hz frame rate. Network tests with simulated latency
++		 * otherwise spin thousands of stalled frames per second while waiting for input, which no real client does. */
++		static int sPace = -1;
++		static std::chrono::steady_clock::time_point sNextFrame;
++		if (sPace < 0) {
++			const char *env = std::getenv("SSB64_HEADLESS_PACE");
++			sPace = (env != nullptr && std::atoi(env) != 0) ? 1 : 0;
++			sNextFrame = std::chrono::steady_clock::now();
++		}
++		if (sPace) {
++			sNextFrame += std::chrono::microseconds(16667);
++			const auto now = std::chrono::steady_clock::now();
++			if (sNextFrame > now) {
++				std::this_thread::sleep_until(sNextFrame);
++			} else if (now - sNextFrame > std::chrono::milliseconds(100)) {
++				sNextFrame = now; /* fell behind (loading): do not race to catch up */
++			}
++		}
++	} else {
++		port_drain_pending_display_list();
++	}
+ 	const long long render_us = std::chrono::duration_cast<std::chrono::microseconds>(
+ 		std::chrono::steady_clock::now() - renderStart).count();
+ 
+@@ -844,7 +892,7 @@ void PortPushFrame(void)
+ 	 * 0-submit frames can otherwise hold an older swapchain image. Present
+ 	 * the cached game framebuffer texture through the normal GUI/window path
+ 	 * without re-running any display list or touching game memory. */
+-	if (sDLSubmitsThisFrame == 0) {
++	if (sDLSubmitsThisFrame == 0 && !port_headless_mode()) {
+ 		bool idlePresented = false;
+ 		static int sFreezePacing = -1;
+ 		if (sFreezePacing < 0) {
+@@ -924,6 +972,27 @@ void PortPushFrame(void)
+ 		}
+ 	}
+ 
++#ifdef SRD_RMGK_CORE
++	/* RMG-K core netplay (netplay work): its time sync runs this peer at `scale` of full speed (0.97..1.03) to keep
++	 * the peers level. The present already paced the frame to the display; a peer that is ahead (scale < 1) waits
++	 * the difference here. One that is behind is not sped up: the peer ahead slows down for it. 1.0 outside such a
++	 * match. */
++	{
++		const double scale = port_rmgk_core_timesync_scale();
++		if (scale > 0.0 && scale < 0.9999) {
++			const long long extra_us = (long long)(16667.0 / scale) - 16667;
++			if (extra_us > 0) {
++				const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(extra_us);
++				if (extra_us > 2000) {
++					std::this_thread::sleep_for(std::chrono::microseconds(extra_us - 1500));
++				}
++				while (std::chrono::steady_clock::now() < until) {
++					std::this_thread::yield();
++				}
++			}
++		}
++	}
++#endif
+ 	/* Tell the hang watchdog a frame completed. */
+ 	port_watchdog_note_frame_end();
+ 
+diff --git a/port/gameloop.h b/port/gameloop.h
+index 44fce71..e819cc7 100644
+--- a/port/gameloop.h
++++ b/port/gameloop.h
+@@ -39,6 +39,11 @@ void PortGameShutdown(void);
+  */
+ void port_resume_service_threads(void);
+ 
++/**
++ * Nonzero when SSB64_HEADLESS=1: no Fast3D walk, present or pacing (netplay rollback harness).
++ */
++int port_is_headless(void);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/port/gui/PortMenu.cpp b/port/gui/PortMenu.cpp
+index 642ffd4..d45a2aa 100644
+--- a/port/gui/PortMenu.cpp
++++ b/port/gui/PortMenu.cpp
+@@ -5,6 +5,8 @@
+ //   https://github.com/HarbourMasters/Shipwright
+ // Licensed under the MIT License; see LICENSE at repository root.
+ 
++extern "C" void port_raphnet_draw_settings(void);
++extern "C" void port_netplay_lobby_draw(void);
+ #include "remix/remix_debug.h"
+ #include "remix/remix_modes.h"
+ #include "remix/remix_player_panel.h"
+@@ -114,6 +116,13 @@ static const std::map<int32_t, const char*> kLowResModeMap = {
+     { 7, "N64 integer-scaled (4x, pixel-perfect)" },
+ };
+ 
++// Display-only aspect ratio (latched at startup; never read by simulation).
++// 0 = 4:3 pillarboxed with black bars (default), 1 = Widescreen.
++static const std::map<int32_t, const char*> kAspectRatioMap = {
++    { 0, "4:3 (Black Bars)" },
++    { 1, "Widescreen" },
++};
++
+ // Mirrors dbObjectDisplayMode (src/sys/develop.h). 0 disables the override and
+ // returns the engine's normal rendering.
+ static const std::map<int32_t, const char*> kHitboxViewMap = {
+@@ -1103,17 +1112,17 @@ void PortMenu::AddMenuSettings() {
+         .RaceDisable(false)
+         .Options(ComboboxOptions().Tooltip("Sets the active texture filtering mode.").ComboMap(kTextureFilteringMap));
+ 
+-    AddWidget(path, "Widescreen (Needs reload)", WIDGET_CVAR_CHECKBOX)
++    AddWidget(path, "Aspect Ratio (Needs reload)", WIDGET_CVAR_COMBOBOX)
+         .CVar(enhancements::WidescreenCVarName())
+         .RaceDisable(false)
+-        .Options(CheckboxOptions()
++        .Options(ComboboxOptions()
+                      .Tooltip(
+-                         "Renders battle scenes with a wider field of view to fill widescreen "
+-                         "windows. Title screen, menus, and intros stretch to fill the window "
+-                         "(no widescreen art). Some stages may show authored background edges "
+-                         "that were never visible in 4:3. Experimental — restart required for "
+-                         "the toggle to take effect.")
+-                     .DefaultValue(true));
++                         "Display-only aspect ratio (never affects netplay simulation). "
++                         "4:3 (Black Bars) keeps the unstretched N64 picture pillarboxed inside "
++                         "widescreen windows. Widescreen expands the battle camera to fill the "
++                         "window (menus stretch). Restart required to take effect.")
++                     .ComboMap(kAspectRatioMap)
++                     .DefaultIndex(0));
+ 
+     // Overscan crop. SSB64 bakes a 10px title-safe margin into its GBI scissor on
+     // every side (decomp sys/rdp.c + sys/objdisplay.c); a CRT's overscan hid it,
+@@ -1271,6 +1280,14 @@ void PortMenu::AddMenuSettings() {
+         .HideInSearch(true)
+         .Options(WindowButtonOptions().Tooltip("Toggles the controller configuration window."));
+ 
++    // --- raphnet raw N64 adapters (port/input/raphnet_raw.cpp) ---
++    path.sidebarName = "N64 Adapter (raphnet)";
++    path.column = SECTION_COLUMN_1;
++    AddSidebarEntry("Settings", "N64 Adapter (raphnet)", 1);
++    AddWidget(path, "raphnet raw input", WIDGET_CUSTOM)
++        .RaceDisable(false)
++        .CustomFunction([](WidgetInfo &) { port_raphnet_draw_settings(); });
++
+     // --- Controls sidebar: per-player input remapping ---
+     path.sidebarName = "Control Enhancements";
+     path.column = SECTION_COLUMN_1;
+@@ -2109,6 +2126,9 @@ void PortMenu::AddMenuAbout() {
+     AddWidget(path, "About", WIDGET_SEPARATOR_TEXT);
+     AddWidget(path, "Version: " + std::string(BATTLESHIP_CURRENT_VERSION), WIDGET_TEXT);
+ #ifdef REGION_REMIX
++#ifdef SRD_NETPLAY
++    AddWidget(path, "Sloppi64: Smash Remix with Sloppi online play, built on BattleShip Remix", WIDGET_TEXT);
++#endif
+     AddWidget(path, "BattleShip Remix", WIDGET_TEXT);
+     AddWidget(path, "A fork of BattleShip that plays Smash Remix 2.0.1", WIDGET_TEXT);
+     AddWidget(path, "github.com/lucasliet/BattleShip-remix", WIDGET_TEXT);
+@@ -2225,6 +2245,15 @@ void PortMenu::AddMenuAbout() {
+ 
+ void PortMenu::AddMenuElements() {
+     AddMenuSettings();
++    {
++        // Netplay lobby (port/netplay/netplay_lobby.cpp): host/join, picks, ready, start, rematch.
++        AddMenuEntry("Netplay", CVAR_SETTING("Menu.NetplaySidebarSection"));
++        AddSidebarEntry("Netplay", "Lobby", 1);
++        WidgetPath np = { "Netplay", "Lobby", SECTION_COLUMN_1 };
++        AddWidget(np, "Netplay lobby", WIDGET_CUSTOM)
++            .RaceDisable(false)
++            .CustomFunction([](WidgetInfo &) { port_netplay_lobby_draw(); });
++    }
+     AddMenuAssets();
+ #ifndef DISABLE_SCRIPTING
+     AddMenuMods();
+diff --git a/port/port.cpp b/port/port.cpp
+index 639e061..ee6e2de 100644
+--- a/port/port.cpp
++++ b/port/port.cpp
+@@ -5,6 +5,11 @@
+ #if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP)
+ #define SDL_MAIN_HANDLED
+ #endif
++extern "C" int port_netplay_bootstrap(void);
++extern "C" void port_raphnet_init(void);
++extern "C" void port_raphnet_shutdown(void);
++extern "C" void port_netplay_lobby_poll(void);
++extern "C" void port_netplay_lobby_autotest(void);
+ #include "port.h"
+ #include "gameloop.h"
+ 
+@@ -1262,6 +1267,9 @@ static int PortInitImpl(int argc, char* argv[]) {
+ 	remix_ram_image_load();
+ 	remix_roster_load();
+ 	remix_toggles_init();
++	/* GekkoNet netplay handshake (port/netplay/netplay_gekko.cpp); no-op unless SSB64_NETPLAY_GEKKO is set. */
++	port_netplay_bootstrap();
++	port_raphnet_init(); /* raphnet raw N64 adapters (port/input/raphnet_raw.cpp); idle unless enabled */
+ 	remix_panel_init();
+ 	remix_training_init();
+ 	if (auto window = sContext->GetWindow(); window && window->GetGui()) {
+@@ -1304,6 +1312,7 @@ static int PortInitImpl(int argc, char* argv[]) {
+ }
+ 
+ void PortShutdown(void) {
++	port_raphnet_shutdown();
+ #ifndef DISABLE_SCRIPTING
+ 	// Tear down mod hooks first so no replacement function fires during
+ 	// engine shutdown (replacement code might call into ssb64_game state
+@@ -1671,6 +1680,8 @@ int main(int argc, char* argv[]) {
+ 	double sceneMaxMs = 0.0;
+ 	while (WindowIsRunning()) {
+ 		port_input_script_tick();
++		port_netplay_lobby_poll(); /* netplay lobby (port/netplay/netplay_lobby.cpp); never blocks */
++		port_netplay_lobby_autotest(); /* test driver; no-op unless SSB64_NETPLAY_LOBBY_AUTO is set */
+ 		const auto frameStart = std::chrono::steady_clock::now();
+ 		PortPushFrame();
+ 		const double frameMs =
+diff --git a/port/port_log.c b/port/port_log.c
+--- a/port/port_log.c
++++ b/port/port_log.c
+@@ -7,6 +7,7 @@
+ #ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+ #include <windows.h>
++#include <share.h>
+ #else
+ #include <unistd.h>
+ #endif
+@@ -41,7 +42,18 @@
+ {
+ 	if (sLogFile != NULL) return;
+ 	port_log_now(&sLogStart);
++#ifdef _WIN32
++	/* Every running copy of the game has a log of its own: nobody else can write to this one. Otherwise a debug log that one copy
++	 * sends (netplay_telemetry.cpp, LogTail) would hold what another copy did, with another account and other settings. */
++	sLogFile = _fsopen(path, "w", _SH_DENYWR);
++	for (int i = 2; sLogFile == NULL && i < 10; ++i) {
++		char own[1024];
++		snprintf(own, sizeof(own), "%s.%d", path, i);
++		sLogFile = _fsopen(own, "w", _SH_DENYWR);
++	}
++#else
+ 	sLogFile = fopen(path, "w");
++#endif
+ #if defined(__PS5__) || defined(__SWITCH__)
+ 	/* Each write to the console's storage costs milliseconds (tens of them on the PS5 /data; the
+ 	 * Switch SD card goes through the HOS fs service with newlib's 1 KB stdio buffer): unbuffered
+diff --git a/port/port_aobj_fixup.cpp b/port/port_aobj_fixup.cpp
+index 1ef85c4..d86732b 100644
+--- a/port/port_aobj_fixup.cpp
++++ b/port/port_aobj_fixup.cpp
+@@ -11,7 +11,10 @@
+ #include "port_log.h"
+ #include "resource/RelocPointerTable.h"
+ 
++#include <algorithm>
++#include <cstddef>
+ #include <cstdint>
++#include <cstring>
+ #include <unordered_set>
+ #include <vector>
+ 
+@@ -33,6 +36,19 @@ std::vector<Range> sHalfswappedRanges;
+  * figatree-heap reloads at the same address get re-fixed. */
+ std::unordered_set<uintptr_t> sUnhalfswappedVisited;
+ 
++/* Drops every cached head/visit verdict keyed on an address in [b, e). */
++void evict_sets_in_range(uintptr_t b, uintptr_t e) {
++    auto evict = [&](std::unordered_set<uintptr_t> &set) {
++        for (auto it = set.begin(); it != set.end(); ) {
++            if (*it >= b && *it < e) it = set.erase(it);
++            else ++it;
++        }
++    };
++    evict(sUnhalfswappedVisited);
++    evict(sUnswappedHeads);
++    evict(sRejectedHeads);
++}
++
+ bool is_in_halfswapped_range(const void *p) {
+     uintptr_t addr = reinterpret_cast<uintptr_t>(p);
+     for (const auto &r : sHalfswappedRanges) {
+@@ -324,15 +340,7 @@ extern "C" void port_aobj_register_halfswapped_range(void *base, unsigned long s
+      * anim", leaving TransN.translate at (0,0,0) for the rest of the
+      * attack.  Same shape as project_fixup_idempotency_heap_reuse: cache
+      * keyed on pointer, heap reuses addresses, fresh bytes skip fixup. */
+-    auto evict = [&](std::unordered_set<uintptr_t> &set) {
+-        for (auto it = set.begin(); it != set.end(); ) {
+-            if (*it >= b && *it < e) it = set.erase(it);
+-            else ++it;
+-        }
+-    };
+-    evict(sUnhalfswappedVisited);
+-    evict(sUnswappedHeads);
+-    evict(sRejectedHeads);
++    evict_sets_in_range(b, e);
+     /* Heaps are bump-reset and reloaded at the same base across status
+      * changes, so the same {b,e} arrives repeatedly — update in place
+      * instead of letting the vector (linearly scanned on the per-joint
+@@ -362,3 +370,89 @@ extern "C" void port_aobj_event32_unhalfswap_reset(void) {
+ extern "C" int port_aobj_is_in_halfswapped_range(const void *p) {
+     return is_in_halfswapped_range(p) ? 1 : 0;
+ }
++
++/* Netplay rollback (task 04). The three sets and the range list are keyed on figatree heap addresses, which sit in the
++ * scene arena. After a restore the bytes below the restored heap ptr are the snapshot's, so these verdicts are rollback
++ * state (RB_FN below); entries at or above it belong to abandoned allocations and are evicted by
++ * port_aobj_evict_range (called from rb_flush_port_caches in lbreloc_bridge.cpp). */
++
++/** Drops every cached verdict in [base, base+size) and every halfswapped range starting there; a range that starts
++ *  below base and reaches into it is cut at base. */
++extern "C" void port_aobj_evict_range(const void *base, unsigned long size) {
++    if (base == nullptr || size == 0) return;
++    const uintptr_t b = reinterpret_cast<uintptr_t>(base);
++    const uintptr_t e = b + static_cast<uintptr_t>(size);
++    evict_sets_in_range(b, e);
++    for (auto it = sHalfswappedRanges.begin(); it != sHalfswappedRanges.end(); ) {
++        if ((it->base < e) && (b < it->end)) {
++            if (it->base >= b) {
++                it = sHalfswappedRanges.erase(it);
++                continue;
++            }
++            it->end = b;
++        }
++        ++it;
++    }
++}
++
++namespace {
++
++void rb_put(uint8_t *&p, uint64_t v) {
++    memcpy(p, &v, sizeof(v));
++    p += sizeof(v);
++}
++
++uint64_t rb_get(const uint8_t *&p) {
++    uint64_t v;
++    memcpy(&v, p, sizeof(v));
++    p += sizeof(v);
++    return v;
++}
++
++/* Sorted, so equal sets save to equal bytes whatever their insertion history. */
++void rb_put_set(uint8_t *&p, const std::unordered_set<uintptr_t> &set) {
++    std::vector<uintptr_t> keys(set.begin(), set.end());
++    std::sort(keys.begin(), keys.end());
++    rb_put(p, keys.size());
++    for (uintptr_t k : keys) rb_put(p, k);
++}
++
++void rb_get_set(const uint8_t *&p, std::unordered_set<uintptr_t> &set) {
++    set.clear();
++    const uint64_t n = rb_get(p);
++    for (uint64_t i = 0; i < n; i++) set.insert(static_cast<uintptr_t>(rb_get(p)));
++}
++
++} // namespace
++
++/** Bytes port_aobj_rb_save writes now: 32 plus 8 per cached head/visit and 16 per halfswapped range. */
++extern "C" size_t port_aobj_rb_size(void) {
++    return sizeof(uint64_t) * (4 + sUnswappedHeads.size() + sRejectedHeads.size() + sUnhalfswappedVisited.size() +
++                               2 * sHalfswappedRanges.size());
++}
++
++extern "C" void port_aobj_rb_save(void *dst) {
++    uint8_t *p = static_cast<uint8_t *>(dst);
++    rb_put_set(p, sUnswappedHeads);
++    rb_put_set(p, sRejectedHeads);
++    rb_put_set(p, sUnhalfswappedVisited);
++    rb_put(p, sHalfswappedRanges.size()); /* in list order: restored as is */
++    for (const Range &r : sHalfswappedRanges) {
++        rb_put(p, r.base);
++        rb_put(p, r.end);
++    }
++}
++
++extern "C" void port_aobj_rb_load(const void *src) {
++    const uint8_t *p = static_cast<const uint8_t *>(src);
++    rb_get_set(p, sUnswappedHeads);
++    rb_get_set(p, sRejectedHeads);
++    rb_get_set(p, sUnhalfswappedVisited);
++    sHalfswappedRanges.clear();
++    const uint64_t n = rb_get(p);
++    for (uint64_t i = 0; i < n; i++) {
++        const uintptr_t base = static_cast<uintptr_t>(rb_get(p));
++        const uintptr_t end = static_cast<uintptr_t>(rb_get(p));
++        sHalfswappedRanges.push_back({base, end});
++    }
++}
+diff --git a/port/port_input_script.cpp b/port/port_input_script.cpp
+index 611c09c..48f72a9 100644
+--- a/port/port_input_script.cpp
++++ b/port/port_input_script.cpp
+@@ -2,6 +2,7 @@
+  * port_input_script.cpp — see port_input_script.h.
+  */
+ 
++extern "C" int port_raphnet_override(int port, unsigned short *button, signed char *stick_x, signed char *stick_y);
+ #include "port_input_script.h"
+ 
+ #include <cstdint>
+@@ -106,14 +107,62 @@ void loadScriptOnce()
+ 
+ } /* namespace */
+ 
++extern "C" int port_scene_is_vs_battle(void); /* decomp/src/sc/sccommon/scvsbattle.c */
++
++/* SSB64_INPUT_SCRIPT_BATTLE_ONLY=1 (tests): the script only plays, and its frame count only advances, during VS
++ * battles, so random-input scripts never press menu buttons however fast the menus go by. */
++static bool battleOnly()
++{
++    static int cached = -1;
++    if (cached < 0) {
++        const char *v = std::getenv("SSB64_INPUT_SCRIPT_BATTLE_ONLY");
++        cached = (v != nullptr && std::atoi(v) != 0) ? 1 : 0;
++    }
++    return cached != 0;
++}
++
++extern "C" int syNetGekkoOnlineActive(void); /* decomp/src/sys/netgekko.c (N2b) */
++
++/* SSB64_INPUT_SCRIPT_ONLINE=1 (tests): the script only plays while an online lockstep session is up (N2b), and its frame
++ * count advances once per input this peer submits (port_input_script_online_step, from netgekko.c), not per host frame:
++ * a held frame submits nothing, so counting host frames would make the inputs the session sees vary from run to run. */
++static bool onlineOnly()
++{
++    static int cached = -1;
++    if (cached < 0) {
++        const char *v = std::getenv("SSB64_INPUT_SCRIPT_ONLINE");
++        cached = (v != nullptr && std::atoi(v) != 0) ? 1 : 0;
++    }
++    return cached != 0;
++}
++
+ extern "C" void port_input_script_tick(void)
+ {
++    if (battleOnly() && port_scene_is_vs_battle() == 0) {
++        return;
++    }
++    if (onlineOnly()) {
++        return; /* counted by port_input_script_online_step */
++    }
+     sFrame++;
+ }
+ 
++extern "C" void port_input_script_online_step(void)
++{
++    if (onlineOnly() && syNetGekkoOnlineActive() != 0) {
++        sFrame++;
++    }
++}
++
+ extern "C" int port_input_script_override(int port, unsigned short *button, signed char *stick_x, signed char *stick_y)
+ {
+     loadScriptOnce();
++    if (battleOnly() && port_scene_is_vs_battle() == 0) {
++        return 0;
++    }
++    if (onlineOnly() && syNetGekkoOnlineActive() == 0) {
++        return 0;
++    }
+     for (const ScriptLine &line : sLines) {
+         if (line.port != port || sFrame < line.from || sFrame > line.to) {
+             continue;
+@@ -123,5 +172,6 @@ extern "C" int port_input_script_override(int port, unsigned short *button, sign
+         *stick_y = line.stickY;
+         return 1;
+     }
+-    return 0;
++    /* raphnet raw adapters replace the mapped ports' pads (port/input/raphnet_raw.cpp). */
++    return port_raphnet_override(port, button, stick_x, stick_y);
+ }
+diff --git a/port/remix/remix_hud_text.cpp b/port/remix/remix_hud_text.cpp
+index a52db2e..12b34dc 100644
+--- a/port/remix/remix_hud_text.cpp
++++ b/port/remix/remix_hud_text.cpp
+@@ -166,6 +166,22 @@ extern "C" void remix_hud_text_hide(int slot) {
+     sLabels[slot].active = false;
+ }
+ 
++extern "C" void remix_hud_text_hold(void) {
++    /* A netplay stall skips the battle update (no process puts) while the taskman still counts the update, so a put
++     * would expire after two stalled frames and the label blink. Re-stamp every put that is live now so it stays live
++     * through the update being skipped; expired puts stay expired. */
++    const uint32_t next = dSYTaskmanUpdateCount + 1;
++    for (HudLabel &label : sLabels) {
++        if (label.active && remix_hud_layer_put_is_live(label.putTic, dSYTaskmanUpdateCount, sSYTaskmanFrameInterval)) label.putTic = next;
++    }
++    for (HudBar &bar : sBars) {
++        if (bar.active && remix_hud_layer_put_is_live(bar.putTic, dSYTaskmanUpdateCount, sSYTaskmanFrameInterval)) bar.putTic = next;
++    }
++    for (HudRect &rect : sRects) {
++        if (rect.active && remix_hud_layer_put_is_live(rect.putTic, dSYTaskmanUpdateCount, sSYTaskmanFrameInterval)) rect.putTic = next;
++    }
++}
++
+ extern "C" void remix_hud_text_clear(void) {
+     for (HudLabel &label : sLabels) {
+         label.active = false;
+diff --git a/port/remix/remix_hud_text.h b/port/remix/remix_hud_text.h
+index 302c0f2..fa9c6bd 100644
+--- a/port/remix/remix_hud_text.h
++++ b/port/remix/remix_hud_text.h
+@@ -164,6 +164,8 @@ void remix_hud_text_hide(int slot);
+ 
+ /** Hides every label. Called at each scene change so no label outlives its match. */
+ void remix_hud_text_clear(void);
++/** Netplay stall (battle update skipped): keeps every live put live through this update (no blinking HUD text). */
++void remix_hud_text_hold(void);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/port/remix/remix_ram_image.cpp b/port/remix/remix_ram_image.cpp
+index 1d45084..2d3c1ba 100644
+--- a/port/remix/remix_ram_image.cpp
++++ b/port/remix/remix_ram_image.cpp
+@@ -11,6 +11,7 @@
+ 
+ #include <cstddef>
+ #include <cstdint>
++#include <cstring>
+ #include <memory>
+ #include <vector>
+ 
+@@ -116,3 +117,47 @@ void *remix_ram_image_resolve(uint32_t ram_addr)
+     }
+     return reinterpret_cast<uint8_t *>(sRamImageWords.data()) + byteOffset;
+ }
++
++/* Netplay rollback (task 03): the image is mutable state behind pointers the twins get from pc/bind/homes.c, so the
++ * rollback snapshot saves it through these (rb_state.inc RB_FN). sRamImageWords is sized once at load and never
++ * reallocated, so its data pointer and size are stable for the process. */
++size_t remix_ram_image_rb_size(void)
++{
++    return sRamImageWords.size() * sizeof(uint32_t);
++}
++
++void remix_ram_image_rb_save(void *dst)
++{
++    if (!sRamImageWords.empty()) {
++        std::memcpy(dst, sRamImageWords.data(), remix_ram_image_rb_size());
++    }
++}
++
++void remix_ram_image_rb_load(const void *src)
++{
++    if (!sRamImageWords.empty()) {
++        std::memcpy(sRamImageWords.data(), src, remix_ram_image_rb_size());
++    }
++}
++
++int remix_ram_image_rb_save_range(uint32_t ram_addr, uint32_t size, void *dst)
++{
++    const void *at = remix_ram_image_resolve(ram_addr);
++
++    if ((size == 0) || (at == nullptr) || (remix_ram_image_resolve(ram_addr + size - 1) == nullptr)) {
++        return 0;
++    }
++    std::memcpy(dst, at, size);
++    return 1;
++}
++
++int remix_ram_image_rb_load_range(uint32_t ram_addr, uint32_t size, const void *src)
++{
++    void *at = remix_ram_image_resolve(ram_addr);
++
++    if ((size == 0) || (at == nullptr) || (remix_ram_image_resolve(ram_addr + size - 1) == nullptr)) {
++        return 0;
++    }
++    std::memcpy(at, src, size);
++    return 1;
++}
+diff --git a/port/remix/remix_ram_image.h b/port/remix/remix_ram_image.h
+index c4e9e2c..1824db5 100644
+--- a/port/remix/remix_ram_image.h
++++ b/port/remix/remix_ram_image.h
+@@ -10,6 +10,7 @@
+ #ifndef PORT_REMIX_RAM_IMAGE_H
+ #define PORT_REMIX_RAM_IMAGE_H
+ 
++#include <stddef.h>
+ #include <stdint.h>
+ 
+ #ifdef __cplusplus
+@@ -44,6 +45,21 @@ uint32_t remix_ram_image_read_byte(uint32_t ram_addr);
+  */
+ void *remix_ram_image_make_file(uint32_t start, uint32_t size, void *dst);
+ 
++/**
++ * Netplay rollback snapshot of the image (task 03, rb_state.inc RB_FN). Phase 1a saves the whole image:
++ * remix_ram_image_rb_size() bytes (0 when not loaded), copied out by _rb_save and back by _rb_load.
++ */
++size_t remix_ram_image_rb_size(void);
++void remix_ram_image_rb_save(void *dst);
++void remix_ram_image_rb_load(const void *src);
++
++/**
++ * Phase 1b: save or load one range of the image by Remix RAM address (the writable rows of pc/bind/homes.csv).
++ * Returns 1, or 0 when the range is empty or not inside the loaded image (nothing copied).
++ */
++int remix_ram_image_rb_save_range(uint32_t ram_addr, uint32_t size, void *dst);
++int remix_ram_image_rb_load_range(uint32_t ram_addr, uint32_t size, const void *src);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/port/remix/remix_toggles.cpp b/port/remix/remix_toggles.cpp
+index 90a8731..956c942 100644
+--- a/port/remix/remix_toggles.cpp
++++ b/port/remix/remix_toggles.cpp
+@@ -55,6 +55,9 @@ std::vector<Toggle> sToggles;
+ std::vector<ToggleAllRow> sToggleAllRows;
+ std::unordered_map<uint32_t, size_t> sByAddress;
+ std::unordered_map<size_t, int> sOverrides;
++/* Netplay (task 04): while frozen every read returns the value captured by remix_toggles_freeze(1). */
++bool sFrozen = false;
++std::vector<int> sFrozenValues;
+ 
+ uint32_t ReadWord(uint32_t addr) {
+     const uint32_t *word = static_cast<const uint32_t *>(remix_ram_image_resolve(addr));
+@@ -139,6 +142,9 @@ int Clamp(const Toggle &toggle, int value) {
+ }
+ 
+ int ValueOf(size_t index) {
++    if (sFrozen && (index < sFrozenValues.size())) {
++        return sFrozenValues[index];
++    }
+     const auto override = sOverrides.find(index);
+     if (override != sOverrides.end()) {
+         return override->second;
+@@ -215,6 +221,90 @@ std::map<int32_t, const char *> ComboMap(const Toggle &toggle) {
+ 
+ } // namespace remix_toggles
+ 
++extern "C" int rb_port_caches_selftest(void);                /* port/bridge/lbreloc_bridge.cpp */
++extern "C" int port_enhancement_stage_hazards_tick_runs(void); /* port/enhancements/DisableStageHazards.cpp */
++extern "C" void port_enhancement_stage_hazards_tick(void);
++extern "C" int32_t g_rb_active;                                /* decomp/src/sys/rb_audio.c (task 02) */
++
++namespace {
++
++/**
++ * SSB64_RB_PORT_SELFTEST=1 (netplay task 04): checks the port-side rollback guards once the toggle registry is built,
++ * logs "RB_PORT_SELFTEST <check> PASS|FAIL" lines and a final "RB_PORT_SELFTEST PASS|FAIL failed=<n>", and exits 0
++ * when every check passed, 7 otherwise.
++ */
++void RunRollbackPortSelfTest() {
++    using namespace remix_toggles;
++
++    int failed = 0;
++    auto check = [&failed](const char *name, bool ok) {
++        port_log("RB_PORT_SELFTEST %s %s\n", name, ok ? "PASS" : "FAIL");
++        failed += ok ? 0 : 1;
++    };
++
++    failed += rb_port_caches_selftest();
++
++    /* Stage hazards tick: a no-op while rollback is active. */
++    {
++        const int32_t saved_active = g_rb_active;
++        const int before = port_enhancement_stage_hazards_tick_runs();
++        g_rb_active = 1;
++        port_enhancement_stage_hazards_tick();
++        const bool gated = (port_enhancement_stage_hazards_tick_runs() == before);
++        g_rb_active = 0;
++        port_enhancement_stage_hazards_tick();
++        const bool runs = (port_enhancement_stage_hazards_tick_runs() == before + 1);
++        g_rb_active = saved_active;
++        check("hazards_tick_noop_when_rb_active", gated);
++        check("hazards_tick_runs_when_rb_inactive", runs);
++    }
++
++    /* Toggle freeze: values and hash hold while the CVar underneath changes. */
++    if (sToggles.empty()) {
++        check("toggles_registry_built", false);
++    } else {
++        const Toggle &toggle = sToggles[0];
++        const uint32_t addr = toggle.entryAddr;
++        int runtime = 0;
++        const bool had_runtime = remix_toggle_get_runtime(addr, &runtime) != 0;
++        remix_toggle_clear_runtime(addr);
++        const int cvar_before = CVarGetInteger(toggle.cvar.c_str(), toggle.defaults[0]);
++        const int value = remix_toggle_get(addr);
++        const int other = (value == toggle.min) ? toggle.max : toggle.min;
++
++        const uint64_t hash_live = remix_toggles_hash();
++        remix_toggles_freeze(1);
++        const uint64_t hash_frozen = remix_toggles_hash();
++        CVarSetInteger(toggle.cvar.c_str(), other); /* the menu changes it mid-match */
++        const bool value_held = remix_toggle_get(addr) == value;
++        const bool hash_held = remix_toggles_hash() == hash_frozen;
++        remix_toggle_set_runtime(addr, other); /* and a run-only override */
++        const bool value_held_runtime = remix_toggle_get(addr) == value;
++        const bool hash_held_runtime = remix_toggles_hash() == hash_frozen;
++        remix_toggle_clear_runtime(addr);
++        remix_toggles_freeze(0);
++        const bool live_again = (remix_toggle_get(addr) == other) && (remix_toggles_hash() != hash_frozen);
++
++        CVarSetInteger(toggle.cvar.c_str(), cvar_before);
++        if (had_runtime) {
++            remix_toggle_set_runtime(addr, runtime);
++        }
++        port_log("RB_PORT_SELFTEST toggle[0] '%s' value=%d other=%d hash=%016llx\n", toggle.title.c_str(), value,
++                 other, static_cast<unsigned long long>(hash_frozen));
++        check("toggles_freeze_hash_matches_live", (hash_frozen == hash_live) && (toggle.min != toggle.max));
++        check("toggles_freeze_holds_value_on_cvar_change", value_held && hash_held);
++        check("toggles_freeze_holds_value_on_runtime_override", value_held_runtime && hash_held_runtime);
++        check("toggles_unfreeze_reads_live", live_again);
++        check("toggles_restored", (remix_toggle_get(addr) == value) && (remix_toggles_hash() == hash_live));
++    }
++
++    port_log("RB_PORT_SELFTEST %s failed=%d\n", (failed == 0) ? "PASS" : "FAIL", failed);
++    port_log_flush();
++    port_exit_process((failed == 0) ? 0 : 7);
++}
++
++} // namespace
++
+ extern "C" int remix_toggles_init(void) {
+     using namespace remix_toggles;
+ 
+@@ -222,6 +312,8 @@ extern "C" int remix_toggles_init(void) {
+     sToggleAllRows.clear();
+     sByAddress.clear();
+     sOverrides.clear();
++    sFrozen = false;
++    sFrozenValues.clear();
+     for (int group = 0; group < GroupCount; group++) {
+         CollectGroup(static_cast<Group>(group), sToggles, sToggleAllRows);
+     }
+@@ -245,6 +337,9 @@ extern "C" int remix_toggles_init(void) {
+     }
+     ApplyEnvironment();
+     port_log("SSB64: remix_toggles: %zu toggles, %zu overridden for this run\n", sToggles.size(), sOverrides.size());
++    if (std::getenv("SSB64_RB_PORT_SELFTEST") != nullptr) {
++        RunRollbackPortSelfTest();
++    }
+     return static_cast<int>(sToggles.size());
+ }
+ 
+@@ -333,3 +428,44 @@ extern "C" int remix_toggle_group_snapshot(int group, int *values, int *maxima,
+     }
+     return count;
+ }
++
++extern "C" void remix_toggles_freeze(int enable) {
++    using namespace remix_toggles;
++
++    if (enable == 0) {
++        sFrozen = false;
++        sFrozenValues.clear();
++        return;
++    }
++    sFrozen = false;
++    sFrozenValues.resize(sToggles.size());
++    for (size_t i = 0; i < sToggles.size(); i++) {
++        sFrozenValues[i] = ValueOf(i);
++    }
++    sFrozen = true;
++    port_log("SSB64: remix_toggles: frozen %zu toggles, hash %016llx\n", sFrozenValues.size(),
++             static_cast<unsigned long long>(remix_toggles_hash()));
++}
++
++extern "C" int remix_toggles_frozen(void) {
++    return remix_toggles::sFrozen ? 1 : 0;
++}
++
++extern "C" uint64_t remix_toggles_hash(void) {
++    using namespace remix_toggles;
++
++    /* FNV-1a 64 over the toggle count, then (index, value) of every toggle, as little-endian 32-bit words. */
++    uint64_t hash = 0xcbf29ce484222325ull;
++    auto mix = [&hash](uint32_t word) {
++        for (int shift = 0; shift < 32; shift += 8) {
++            hash ^= (word >> shift) & 0xFFu;
++            hash *= 0x100000001b3ull;
++        }
++    };
++    mix(static_cast<uint32_t>(sToggles.size()));
++    for (size_t i = 0; i < sToggles.size(); i++) {
++        mix(static_cast<uint32_t>(i));
++        mix(static_cast<uint32_t>(ValueOf(i)));
++    }
++    return hash;
++}
+diff --git a/port/remix/remix_toggles.h b/port/remix/remix_toggles.h
+index 5b40b23..91631cc 100644
+--- a/port/remix/remix_toggles.h
++++ b/port/remix/remix_toggles.h
+@@ -66,6 +66,19 @@ void remix_toggles_load_profile(int profile);
+  */
+ int remix_toggle_group_snapshot(int group, int *values, int *maxima, int capacity);
+ 
++/**
++ * Netplay: freezes every toggle at its current value (enable != 0) so CVar edits, profile loads and run-only overrides
++ * made during the match no longer reach the game, or thaws them (enable == 0). Both peers freeze at match start and
++ * compare remix_toggles_hash().
++ */
++void remix_toggles_freeze(int enable);
++
++/** 1 while remix_toggles_freeze(1) is in effect. */
++int remix_toggles_frozen(void);
++
++/** FNV-1a 64 of the toggle count and every (index, value) the game reads now (the frozen values while frozen). */
++uint64_t remix_toggles_hash(void);
++
+ #ifdef __cplusplus
+ }
+ 
+diff --git a/port/resource/RelocPointerTable.cpp b/port/resource/RelocPointerTable.cpp
+index 3772684..d8aeba9 100644
+--- a/port/resource/RelocPointerTable.cpp
++++ b/port/resource/RelocPointerTable.cpp
+@@ -281,3 +281,48 @@ void portRelocResetPointerTable(void)
+ }
+ 
+ } /* extern "C" */
++
++/* Netplay rollback (task 05): a figatree (re)load inside a resimulated tick registers tokens; their values come from
++ * sNextIndex, the free list and the slot generations, so the token table is rollback state (task 04 finding 1).
++ * Saved as 8-byte words: next index, free-list count, the free list, then (ptr, gen) for slots [1, next). Slots at or
++ * above next are always zero (the index only grows; the reset clears everything), so a load zeroes them. */
++extern "C" size_t port_reloc_ptrtable_rb_size(void)
++{
++    const size_t used = (sSlots != nullptr && sNextIndex > 1) ? (sNextIndex - 1) : 0;
++    return 8 * (2 + sFreeIndices.size() + 2 * used);
++}
++
++extern "C" void port_reloc_ptrtable_rb_save(void *dst)
++{
++    uint64_t *w = static_cast<uint64_t *>(dst);
++    const uint32_t used = (sSlots != nullptr && sNextIndex > 1) ? (sNextIndex - 1) : 0;
++    *w++ = sNextIndex;
++    *w++ = sFreeIndices.size();
++    for (uint32_t index : sFreeIndices) *w++ = index;
++    for (uint32_t i = 1; i <= used; i++) {
++        *w++ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sSlots[i].ptr));
++        *w++ = sSlots[i].gen;
++    }
++}
++
++extern "C" void port_reloc_ptrtable_rb_load(const void *src)
++{
++    const uint64_t *w = static_cast<const uint64_t *>(src);
++    const uint32_t next = static_cast<uint32_t>(*w++);
++    const size_t nfree = static_cast<size_t>(*w++);
++    sFreeIndices.assign(w, w + nfree);
++    w += nfree;
++    if (sSlots == nullptr) {
++        sNextIndex = next;
++        return;
++    }
++    for (uint32_t i = 1; i < next && i < sCapacity; i++) {
++        sSlots[i].ptr = reinterpret_cast<void *>(static_cast<uintptr_t>(*w++));
++        sSlots[i].gen = static_cast<uint32_t>(*w++);
++    }
++    for (uint32_t i = next; i < sNextIndex && i < sCapacity; i++) {
++        sSlots[i].ptr = nullptr;
++        sSlots[i].gen = 0;
++    }
++    sNextIndex = next;
++}
+diff --git a/port/stubs/n64_stubs.c b/port/stubs/n64_stubs.c
+index e2cb08a..96be982 100644
+--- a/port/stubs/n64_stubs.c
++++ b/port/stubs/n64_stubs.c
+@@ -11,6 +11,7 @@
+  * coroutine-aware message queues, and no-ops for hardware operations.
+  */
+ 
++extern int g_rb_active; /* decomp/src/sys/rb_audio.c (task 02) */
+ #include <ssb_types.h>
+ #include <PR/os.h>
+ #include <PR/sptask.h>
+@@ -615,6 +616,9 @@ void osSpTaskStartGo(OSTask *tp)
+ 	}
+ 	if (sPortGfxDeferN >= 1) {
+ 		defer_n = sPortGfxDeferN;
++	} else if (g_rb_active != 0) {
++		/* netplay rollback (task 05): render cost must not feed sim timing on any peer */
++		defer_n = 1;
+ 	} else {
+ 		defer_n = port_get_last_dl_defer_n();
+ 		if (defer_n < 1) defer_n = 1;
+diff --git a/port/widescreen/widescreen.cpp b/port/widescreen/widescreen.cpp
+index 6c46f45..3b0ca9b 100644
+--- a/port/widescreen/widescreen.cpp
++++ b/port/widescreen/widescreen.cpp
+@@ -12,16 +12,19 @@ constexpr const char* kWidescreenCVar = "gEnhancements.Widescreen";
+ // 1 = Center4_3 (letterboxed 2D, undistorted, but 3D leaks past the 2D bars).
+ constexpr const char* kWidescreen2DPolicyCVar = "gEnhancements.Widescreen2DPolicy";
+ 
+-#ifdef __SWITCH__
+-// Hardware test: Center4_3 leaves side bars on battle backdrops and offsets the
+-// CSS fighters from the selector, so the Switch stays 4:3 until the Phase 2 anchors land.
++// Default to 4:3 pillarboxed with black bars (display-only; persisted in
++// gEnhancements.Widescreen as 0 = 4:3, 1 = Widescreen).
+ constexpr int kWidescreenDefault = 0;
+-#else
+-constexpr int kWidescreenDefault = 1;
+-#endif
+ 
+ bool widescreen_enabled() {
+-    return CVarGetInteger(kWidescreenCVar, kWidescreenDefault) != 0;
++    /* Latch once at startup (first called from port.cpp's boot aspect latch)
++     * so changing the Aspect Ratio dropdown mid-session persists the new value
++     * for the next launch without distorting the active framebuffer. */
++    static int s_latched = -1;
++    if (s_latched < 0) {
++        s_latched = (CVarGetInteger(kWidescreenCVar, kWidescreenDefault) != 0) ? 1 : 0;
++    }
++    return s_latched != 0;
+ }
+ 
+ int widescreen_2d_policy() {

@@ -1,0 +1,105 @@
+diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
+index 0e77018..59e51bc 100644
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -788,6 +788,7 @@ void ftManagerInitFighter(GObj *fighter_gobj, FTDesc *desc)
+     /* AirDodge.asm reset_air_dash_initial_ (0x800D7DB4), at the initial script dispatch that the switch below replaces */
+     ftRemixAirDodgeResetAirDash(fp);
+     ftRemixInitialScriptArmor(fp); /* MLuigi.asm and gbowser.asm initial_script_ */
++    ftRemixInitialScriptClear(fp); /* Character.initial_script rows inherited from a vanilla parent */
+ #endif
+     switch (fp->fkind)
+     {
+diff --git a/src/ft/ftremix/ftremixinitialarmor.c b/src/ft/ftremix/ftremixinitialarmor.c
+index ed5dc4b..0421a1c 100644
+--- a/src/ft/ftremix/ftremixinitialarmor.c
++++ b/src/ft/ftremix/ftremixinitialarmor.c
+@@ -31,4 +31,65 @@ void ftRemixInitialScriptArmor(FTStruct *fp)
+     *ftRemixFighterWord(fp, FTREMIX_ARMOR_PASSIVE_FIRST_WORD) = 0;
+ }
+ 
++
++/* Character.asm define_character parents, and the initial_script patch in each fighter file */
++void ftRemixInitialScriptClear(FTStruct *fp)
++{
++    switch (fp->fkind)
++    {
++    case REMIX_ID_DRM:        /* MARIO parent */
++    case REMIX_ID_WARIO:
++    case REMIX_ID_JMARIO:
++    case REMIX_ID_PIANO:
++    case REMIX_ID_GOEMON:
++    case REMIX_ID_EBI:
++    case REMIX_ID_CRASH:
++    case REMIX_ID_LANKY:
++    case REMIX_ID_NWARIO:
++    case REMIX_ID_NDRM:
++    case REMIX_ID_NGOEMON:
++    case REMIX_ID_NCRASH:
++    case REMIX_ID_JLUIGI:     /* LUIGI parent */
++    case REMIX_ID_DRL:
++    case REMIX_ID_JDK:        /* DONKEY parent */
++    case REMIX_ID_JPUFF:      /* JIGGLYPUFF parent */
++    case REMIX_ID_EPUFF:
++    case REMIX_ID_GND:        /* CAPTAIN parent */
++    case REMIX_ID_JFALCON:
++    case REMIX_ID_SANDBAG:
++    case REMIX_ID_BANJO:
++    case REMIX_ID_DRAGONKING:
++    case REMIX_ID_RANDOM:
++    case REMIX_ID_NGND:
++    case REMIX_ID_NMARTH:
++    case REMIX_ID_NDEDEDE:
++    case REMIX_ID_NBANJO:
++    case REMIX_ID_MARTH:      /* Marth.asm:487, Roy.asm:503: 0x800D7DCC */
++    case REMIX_ID_ROY:
++    case REMIX_ID_PEACH:      /* Peach.asm:504, NPeach.asm:268 */
++    case REMIX_ID_NPEACH:
++    case REMIX_ID_SONIC:      /* Sonic.asm:396, SSonic.asm:327, NSonic.asm:249 */
++    case REMIX_ID_SSONIC:
++    case REMIX_ID_NSONIC:
++        *ftRemixFighterWord(fp, 0x0ADC) = 0;
++        break;
++
++    case REMIX_ID_JSAMUS:     /* SAMUS parent (Dark Samus has its own case in ftManagerInitFighter) */
++    case REMIX_ID_ESAMUS:
++    case REMIX_ID_NDSAMUS:
++    case REMIX_ID_SHEIK:      /* 0x800D7DEC "use samus jump": Sheik.asm:531, NSheik.asm:299, Marina.asm:643, */
++    case REMIX_ID_NSHEIK:     /* NMarina.asm:404, Mewtwo.asm:400, Peppy.asm:301 */
++    case REMIX_ID_MARINA:
++    case REMIX_ID_NMARINA:
++    case REMIX_ID_MTWO:
++    case REMIX_ID_PEPPY:
++        *ftRemixFighterWord(fp, 0x0ADC) = 0;
++        *ftRemixFighterWord(fp, 0x0AE0) = 0;
++        break;
++
++    default:
++        break;
++    }
++}
++
+ #endif
+diff --git a/src/ft/ftremix/ftremixinitialarmor.h b/src/ft/ftremix/ftremixinitialarmor.h
+index 625cbef..0b1f771 100644
+--- a/src/ft/ftremix/ftremixinitialarmor.h
++++ b/src/ft/ftremix/ftremixinitialarmor.h
+@@ -14,6 +14,18 @@
+  */
+ void ftRemixInitialScriptArmor(FTStruct *fp);
+ 
++/**
++ * Passive-word reset of the Remix fighters at every spawn and respawn (Character.initial_script, Character.asm:265):
++ * a new fighter runs the vanilla case of its parent (0x800D7DCC Mario/Luigi/Captain/Donkey/Purin: 0x0ADC = 0;
++ * 0x800D7DEC Samus: 0x0ADC and 0x0AE0 = 0) unless its own file patches the entry. The vanilla switch in
++ * ftManagerInitFighter only sees vanilla kinds, so without this Marth and Roy keep the Dancing Blade first-use flag
++ * across a stock. Fighters with their own initial_script_ (Dedede,
++ * Metal Luigi, Giga Bowser), Dark Samus, J Kirby and the Link family are handled at their own case.
++ *
++ * @param fp Fighter being initialised.
++ */
++void ftRemixInitialScriptClear(FTStruct *fp);
++
+ #endif
+ 
+ #endif

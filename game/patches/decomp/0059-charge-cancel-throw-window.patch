@@ -1,0 +1,49 @@
+diff --git a/src/ft/ftchar/ftsamus/ftsamusspecialn.c b/src/ft/ftchar/ftsamus/ftsamusspecialn.c
+--- a/src/ft/ftchar/ftsamus/ftsamusspecialn.c
++++ b/src/ft/ftchar/ftsamus/ftsamusspecialn.c
+@@ -203,7 +203,12 @@
+     {
+         ftSamusSpecialNDestroyChargeShot(fp);
+ 
+-#ifdef PORT
++#if defined(PORT) && defined(REGION_REMIX)
++        /* DestroyChargeShot restores the fighter in a2 on both branches.
++         * Keep the resulting escape throw window open without exposing
++         * an address in the PC state. See 0057 for the same countdown. */
++        ftCommonEscapeSetStatus(fighter_gobj, status_id, -1);
++#elif defined(PORT)
+         /*
+          * WARNING: Undefined behavior in the original game — this call omits
+          * the third argument (itemthrow_buffer_tics). PORT: pass 0 so the
+diff --git a/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c b/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
+--- a/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
++++ b/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
+@@ -187,7 +187,12 @@
+     {
+         ftKirbyCopySamusSpecialNDestroyChargeShot(fp);
+ 
+-#ifdef PORT
++#if defined(PORT) && defined(REGION_REMIX)
++        /* DestroyChargeShot restores the fighter in a2 on both branches.
++         * Keep the resulting escape throw window open without exposing
++         * an address in the PC state. See 0057 for the same countdown. */
++        ftCommonEscapeSetStatus(fighter_gobj, status_id, -1);
++#elif defined(PORT)
+         /* WARNING: Undefined behavior in the original game — this call omits
+          * the third argument (itemthrow_buffer_tics). PORT: pass 0 so the
+          * behavior is deterministic rather than reading an uninitialized register.
+diff --git a/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c b/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
+--- a/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
++++ b/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
+@@ -645,7 +645,10 @@
+     if (status_id != -1)
+     {
+         ftSamusSpecialNDestroyChargeShot(fp);
+-        ftCommonEscapeSetStatus(fighter_gobj, status_id, 0);
++        /* DestroyChargeShot restores the fighter in a2 on both branches.
++         * Keep the resulting escape throw window open without exposing
++         * an address in the PC state. See 0057 for the same countdown. */
++        ftCommonEscapeSetStatus(fighter_gobj, status_id, -1);
+     }
+     else if (fp->input.pl.button_tap & fp->input.button_mask_z)
+     {

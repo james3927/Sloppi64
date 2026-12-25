@@ -1,0 +1,22 @@
+diff --git a/src/sys/taskman.c b/src/sys/taskman.c
+index 9e9f942..0a37df4 100644
+--- a/src/sys/taskman.c
++++ b/src/sys/taskman.c
+@@ -1326,7 +1326,16 @@ static sb32 syTaskmanMenuSyncRead(void)
+ 	}
+ 	syNetInputFuncRead();
+ 
+-	return (syNetGekkoIsStalled() != FALSE) ? FALSE : TRUE;
++	if (syNetGekkoIsStalled() != FALSE)
++	{
++#ifdef REGION_REMIX
++		extern void remix_hud_text_hold(void);
++
++		remix_hud_text_hold(); /* menu work 22 Dec: menu HUD labels (the online CSS banner) stay up through a held tick */
++#endif
++		return FALSE;
++	}
++	return TRUE;
+ }
+ #endif
+ 

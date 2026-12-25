@@ -1,0 +1,34 @@
+--- a/src/if/ifremixplayertag.c
++++ b/src/if/ifremixplayertag.c
+@@ -34,6 +34,7 @@
+  * Returns the arrow only sprite offset when the port has a custom tag, otherwise the vanilla tag sprite offset. The
+  * custom tag names are typed in Remix and are not drawn by the port.
+  */
++#ifndef SRD_OVERRIDE_ifRemixPlayerTagSpriteOffset /* Sloppi64 twin replaces this (pc/bind/overrides-player-tag.csv) */
+ intptr_t ifRemixPlayerTagSpriteOffset(s32 player, intptr_t vanilla_offset)
+ {
+     if (gmRemixPanel(PLAYER_TAG, player) == 0)
+@@ -42,6 +43,9 @@
+     }
+     return IFREMIX_PLAYERTAG_ARROW_OFFSET;
+ }
++#else
++intptr_t ifRemixPlayerTagSpriteOffset(s32 player, intptr_t vanilla_offset);
++#endif
+
+ /**
+  * Draws the custom tag name of a port over its battle indicator (src/PlayerTag.asm create_custom_tag_): the name typed for
+@@ -108,9 +112,13 @@
+  * TRUE when the port has a custom tag, which keeps the tag shown whatever its wait countdown is
+  * (src/PlayerTag.asm always_display_custom_tag_).
+  */
++#ifndef SRD_OVERRIDE_ifRemixPlayerTagAlwaysShown /* Sloppi64 twin replaces this (pc/bind/overrides-player-tag.csv) */
+ sb32 ifRemixPlayerTagAlwaysShown(s32 player)
+ {
+     return gmRemixPanel(PLAYER_TAG, player) != 0;
+ }
++#else
++sb32 ifRemixPlayerTagAlwaysShown(s32 player);
++#endif
+
+ #endif

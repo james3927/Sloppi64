@@ -1,0 +1,35 @@
+diff --git a/src/wp/wpmanager.c b/src/wp/wpmanager.c
+--- a/src/wp/wpmanager.c
++++ b/src/wp/wpmanager.c
+@@ -95,6 +95,19 @@
+ }
+ 
+ // 0x801655C8
++#ifdef REGION_REMIX
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0015): SonicUSP.change_spring_room_ picks the display room of a new weapon: 0xB for Sonic's spring
++ * (kind 0x20), else the vanilla 14. BSR moves the spring to its link later (ftremixsonicusp.c gcMoveGObjDL), so the
++ * default keeps 14 for every weapon. */
++s32 rmxSonicSpringRoom(GObj *weapon_gobj);
++#ifndef SRD_OVERRIDE_rmxSonicSpringRoom /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++s32 rmxSonicSpringRoom(GObj *weapon_gobj)
++{
++    return 14;
++}
++#endif /* SRD_OVERRIDE_rmxSonicSpringRoom */
++#endif
++
+ GObj* wpManagerMakeWeapon(GObj *parent_gobj, WPDesc *wp_desc, Vec3f *spawn_pos, u32 flags)
+ {
+     GObj *weapon_gobj;
+@@ -303,7 +316,11 @@
+ 
+         proc_display = (wp_desc->flags & WEAPON_FLAG_DOBJLINKS) ? wpDisplayDObjDLLinks : wpDisplayDLHead1;
+     }
++#ifdef REGION_REMIX
++    gcAddGObjDisplay(weapon_gobj, proc_display, rmxSonicSpringRoom(weapon_gobj), GOBJ_PRIORITY_DEFAULT, ~0); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0015) */
++#else
+     gcAddGObjDisplay(weapon_gobj, proc_display, 14, GOBJ_PRIORITY_DEFAULT, ~0);
++#endif
+ 
+     if (PORT_RESOLVE(attr->p_mobjsubs) != NULL)
+     {

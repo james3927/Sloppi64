@@ -1,0 +1,17 @@
+The 11 shaders in f3d.o2r (a zip file), where they come from and their terms
+
+shaders/directx/default.shader.hlsl
+shaders/metal/default.shader.metal
+shaders/opengl/default.shader.glsl
+    libultraship's Fast3D shaders. libultraship is under the MIT licence (libultraship.txt) and its Fast3D renderer too
+    (libultraship-fast3d.txt). The texture filter in the DirectX one names its authors: "Original author: ArthurCarvalho. Based on GLSL
+    implementation by twinaphex, mupen64plus-libretro project". libultraship gives no separate licence for that part.
+
+shaders/postprocess/crt-lottes.glsl, crt-lottes.hlsl, crt-lottes.msl
+shaders/postprocess/scanlines.glsl, scanlines.hlsl, scanlines.msl
+    BattleShip. Released by their author under CC0 1.0 (SPDX-License-Identifier: CC0-1.0 in each file; CC0-1.0.txt). Their comments
+    say they are original and acknowledge the technique of Timothy Lottes's CRT shader.
+
+shaders/postprocess/slang-persistence.slang, slang-scanlines.slang
+    BattleShip. No licence line of their own, so BattleShip's MIT licence applies (BattleShip-Remix.txt). Their comments say they were
+    written from the public libretro shader format, with no code from RetroArch.

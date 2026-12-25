@@ -1,0 +1,15 @@
+diff --git a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+--- a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
++++ b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+@@ -198,2 +198,7 @@
+ {
++#ifdef SRD_OVERRIDE_rmxDragonKingBallSpawn
++    extern void rmxDragonKingBallSpawn(FTStruct *, EFDesc *, GObj **, void (*)(GObj *));
++    rmxDragonKingBallSpawn(fp, &sFTRemixDragonKingNSPBallGfxDesc,
++        &ftRemixDragonKingNSPVars(fp)->ball_gobj, ftRemixDragonKingNSPDestroyBallOnHit);
++#else
+     GObj *ball_gobj;
+@@ -225,2 +230,3 @@
+     ftRemixDragonKingNSPSetBallPosition(fp, ball_gobj);
++#endif
+ }

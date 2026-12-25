@@ -1,0 +1,12 @@
+--- a/src/wp/wpsamus/wpsamuschargeshot.c
++++ b/src/wp/wpsamus/wpsamuschargeshot.c
+@@ -297,7 +297,8 @@
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ #ifdef REGION_REMIX
+-    if (ifRemixAnnouncerIsActive())
++    /* PokemonAnnouncer.asm:698 charging_announcement_ (0x80168E08) runs on the is_release == FALSE arm only */
++    if ((is_release == FALSE) && ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallCharge);
+     }

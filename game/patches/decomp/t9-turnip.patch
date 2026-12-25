@@ -1,0 +1,65 @@
+diff --git a/src/it/itremix/itremixturnip.c b/src/it/itremix/itremixturnip.c
+--- a/src/it/itremix/itremixturnip.c
++++ b/src/it/itremix/itremixturnip.c
+@@ -66,6 +66,7 @@
+ }
+ 
+ /* Remix throw_initial_: enables the hurtbox and enters the thrown state. */
++#ifndef SRD_OVERRIDE_itRemixTurnipThrownProc
+ static void itRemixTurnipThrownProc(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -73,6 +74,9 @@
+     ip->damage_coll.hitstatus = nGMHitStatusNormal;
+     itMainSetStatus(item_gobj, sITRemixTurnipStatusDescs, nITRemixTurnipStatusThrown);
+ }
++#else
++extern void itRemixTurnipThrownProc(GObj *item_gobj);
++#endif
+ 
+ /* Remix reflected_initial_: a reflected Turnip gets a fresh throw timer, then enters the thrown state. */
+ static void itRemixTurnipReflectedSetStatus(GObj *item_gobj)
+@@ -102,6 +106,7 @@
+ }
+ 
+ /* Remix thrown_main_: spins, counts down the throw timer and applies gravity. */
++#ifndef SRD_OVERRIDE_itRemixTurnipThrownProcUpdate
+ static sb32 itRemixTurnipThrownProcUpdate(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -114,12 +119,19 @@
+ 
+     return FALSE;
+ }
++#else
++extern sb32 itRemixTurnipThrownProcUpdate(GObj *item_gobj);
++#endif
+ 
+ /* Remix throw_collision_: destroys the Turnip when it hits a map collision with the flags below. */
++#ifndef SRD_OVERRIDE_itRemixTurnipThrownProcMap
+ static sb32 itRemixTurnipThrownProcMap(GObj *item_gobj)
+ {
+     return itMapTestAllCollisionFlag(item_gobj, TURNIP_COLLIDE_FLAGS) != FALSE;
+ }
++#else
++extern sb32 itRemixTurnipThrownProcMap(GObj *item_gobj);
++#endif
+ 
+ /* Remix throw_collide_ helper: damps the x velocity and sets the bounce y velocity. */
+ static void itRemixTurnipApplyHitVelocity(ITStruct *ip)
+@@ -163,11 +175,15 @@
+ }
+ 
+ /* Remix prepickup_: the pre-pickup routine disables the hurtbox and enters the pickup state. */
++#ifndef SRD_OVERRIDE_itRemixTurnipHoldProc
+ static void itRemixTurnipHoldProc(GObj *item_gobj)
+ {
+     itBombHeiCommonSetHitStatusNone(item_gobj);
+     itMainSetStatus(item_gobj, sITRemixTurnipStatusDescs, nITRemixTurnipStatusPickup);
+ }
++#else
++extern void itRemixTurnipHoldProc(GObj *item_gobj);
++#endif
+ 
+ /* Turnip.asm stage_setting_ face roll: 0-51 normal, 52 stitch, 53 dot, 54-57 wink. */
+ static ITRemixTurnipFace itRemixTurnipRollFace(void)

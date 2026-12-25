@@ -1,0 +1,40 @@
+diff --git a/src/ft/ftremix/ftremixcommand.c b/src/ft/ftremix/ftremixcommand.c
+--- a/src/ft/ftremix/ftremixcommand.c
++++ b/src/ft/ftremix/ftremixcommand.c
+@@ -161,8 +161,20 @@
+     else func_800269C0_275C0(fgm_id);
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0010): Command.L_voice_sfx, the body of the command split out so that a
++ * twin can replace exactly it. The twin is the N64-verified C with its shim contract: the
++ * register image scratch rmxShimRegs_rmxShim_LVoiceSfx ($t0 $t1 $t7 out: nothing on PC reads them) and the call thunk to
++ * func_800E80F0 (ftParamPlayVoice), whose arguments are the real fighter and the voice id. */
++u32 rmxShimRegs_rmxShim_LVoiceSfx[32];
++
++void rmxLVoiceSfxCall(void *fp, s32 id)
++{
++    ftParamPlayVoice((FTStruct *)fp, id);
++}
++
++#ifndef SRD_OVERRIDE_rmxLVoiceSfx /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
+ /* L_voice_sfx (0xDC): CC00AAAA 0000BBBB, BBBB when the taunt button is held. */
+-static void ftRemixCommandPlayTauntVoice(FTStruct *fp, const u32 *script)
++void rmxLVoiceSfx(FTStruct *fp, u32 *script)
+ {
+     u16 fgm_id = script[0] & 0xFFFF;
+ 
+@@ -172,6 +184,14 @@
+     }
+     ftParamPlayVoice(fp, fgm_id);
+ }
++#else
++void rmxLVoiceSfx(FTStruct *fp, u32 *script);
++#endif /* SRD_OVERRIDE_rmxLVoiceSfx */
++
++static void ftRemixCommandPlayTauntVoice(FTStruct *fp, const u32 *script)
++{
++    rmxLVoiceSfx(fp, (u32 *)script); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0010) */
++}
+ 
+ /* set_kinetic_ (0xD7) */
+ static void ftRemixCommandSetKinetics(FTStruct *fp, u32 word)

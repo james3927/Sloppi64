@@ -1,0 +1,25 @@
+--- a/src/ft/ftremix/ftremixoverlay.c
++++ b/src/ft/ftremix/ftremixoverlay.c
+@@ -197,6 +197,10 @@
+     return ftRemixOverlayActionColour(fp, rgba);
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxPracticeOverlayEnabled /* Sloppi64 twin replaces this toggle guard */
++extern s32 rmxPracticeOverlayEnabled(void);
++#endif
++
+ /**
+  * Applies the Color Overlays colour to a fighter each frame (overlay_colour_). Does nothing when the toggle is off, as the
+  * asm guard returns before any state change.
+@@ -206,7 +210,11 @@
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     u32 rgba;
+ 
++#ifndef SRD_OVERRIDE_rmxPracticeOverlayEnabled
+     if (gmRemixToggle(practice_overlay) == FALSE)
++#else
++    if (rmxPracticeOverlayEnabled() == 0)
++#endif
+     {
+         return;
+     }

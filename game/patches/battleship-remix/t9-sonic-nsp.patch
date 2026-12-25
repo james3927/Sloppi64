@@ -1,0 +1,23 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1231,6 +1231,19 @@
+ # -fwrapv (IDO-era code puns types and relies on wrapping) and UBSan. pc/bind/overrides.h maps our labels to BSR names.
+ if(SRD_TWINS)
+     target_sources(ssb64_game PRIVATE ${SRD_TWINS})
++    # M6 air collision twins carry private copies of their landing callbacks.
++    # Keep their call sites (including mutants) and route just those calls
++    # through the selected T9 landing transitions.
++    foreach(_srd_src IN LISTS SRD_TWINS)
++        get_filename_component(_srd_name "${_srd_src}" NAME_WE)
++        foreach(_phase End Recoil)
++            if(_srd_name STREQUAL "rmxSonicNSPAir${_phase}Collision" AND
++               "ftRemixSonicNSPGround${_phase}Transition" IN_LIST SRD_OVERRIDES)
++                set_property(SOURCE "${_srd_src}" APPEND PROPERTY COMPILE_DEFINITIONS
++                    "mpCommonProcFighterLanding=srdSonic${_phase}Landing")
++            endif()
++        endforeach()
++    endforeach()
+     foreach(_srd_fn ${SRD_OVERRIDES})
+         target_compile_definitions(ssb64_game PRIVATE SRD_OVERRIDE_${_srd_fn}=1)
+     endforeach()

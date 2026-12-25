@@ -1,0 +1,56 @@
+diff --git a/src/mn/mncommon/mnremixtitleversion.c b/src/mn/mncommon/mnremixtitleversion.c
+index 9f79961..11b1eb4 100644
+--- a/src/mn/mncommon/mnremixtitleversion.c
++++ b/src/mn/mncommon/mnremixtitleversion.c
+@@ -3,6 +3,15 @@
+ #if defined(PORT) && defined(REGION_REMIX)
+ #include "if/ifremixtextlayer.h"
+ #include "remix/remix_hud_text.h"
++#include <stdio.h>
++#include <mn/menu.h>
++#include "netplay/sloppi_brand.h"
++
++/* Sloppi64 badge (menu work, 22 Dec; the maintainer chose "add a Sloppi64 badge"): the small wordmark and the build id in the top
++ * right corner, so testers and the trailer see whose build this is while the Remix title stays as it was. The build id
++ * is the one matchmaking and the server compare (port_netplay_build_id), so a bug report can quote it. */
++extern unsigned int port_netplay_build_id(void);
++#define MN_SLOPPI_TITLE_BADGE_SLOT (MN_REMIX_TITLE_VERSION_SLOT + 1)
+ 
+ /**
+  * Makes the layer that draws the version text in room 1 of the title (Boot.asm:160), over the logo sprites of the same
+@@ -12,7 +21,23 @@ void mnRemixTitleVersionMakeLayer(void)
+ {
+     GObj *layer_gobj = ifRemixTextLayerMake(MN_REMIX_TITLE_VERSION_GOBJ_LINK, MN_REMIX_TITLE_VERSION_DL_LINK, GOBJ_PRIORITY_DEFAULT);
+ 
+-    ifRemixTextLayerBindLabels(layer_gobj, MN_REMIX_TITLE_VERSION_SLOT, 1);
++    ifRemixTextLayerBindLabels(layer_gobj, MN_REMIX_TITLE_VERSION_SLOT, 2);
++    {
++        Sprite *sprite = (Sprite *)sloppi_brand_sprite(SLOPPI_BRAND_WORDMARK);
++        if (sprite != NULL)
++        {
++            GObj *badge = gcMakeGObjSPAfter(0, NULL, MN_REMIX_TITLE_VERSION_GOBJ_LINK, GOBJ_PRIORITY_DEFAULT);
++            SObj *sobj;
++            gcAddGObjDisplay(badge, lbCommonDrawSObjAttr, MN_REMIX_TITLE_VERSION_DL_LINK, 0, ~0);
++            sobj = lbCommonMakeSObjForGObj(badge, sprite);
++            sobj->sprite.attr &= ~SP_FASTCOPY;
++            sobj->sprite.attr |= SP_TRANSPARENT;
++            sobj->sprite.scalex = 0.75F;
++            sobj->sprite.scaley = 0.75F;
++            sobj->pos.x = 262.0F;
++            sobj->pos.y = 10.0F;
++        }
++    }
+ }
+ 
+ /**
+@@ -30,5 +55,10 @@ void mnRemixTitleVersionPut(void)
+         MN_REMIX_TITLE_VERSION_SCALE,
+         REMIX_HUD_ALIGN_CENTER
+     );
++    {
++        char line[40];
++        snprintf(line, sizeof(line), "BETA  BUILD %u", port_netplay_build_id());
++        remix_hud_text_put(MN_SLOPPI_TITLE_BADGE_SLOT, line, 310.0F, 35.0F, 0x4A2410FFU, 0.50F, REMIX_HUD_ALIGN_RIGHT);
++    }
+ }
+ #endif

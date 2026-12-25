@@ -1,0 +1,13 @@
+diff --git a/src/sys/objman.c b/src/sys/objman.c
+--- a/src/sys/objman.c
++++ b/src/sys/objman.c
+@@ -1805,4 +1805,9 @@
+ 	new_gobj->dl_link_id = ARRAY_COUNT(gGCCommonDLLinks);
++#ifdef PORT
++	/* Unlinked effects such as camera shake never get a display stamp.
++	 * A recycled slot can retain a draw that rollback did not replay. */
++	new_gobj->frame_draw_last = 0;
++#endif
+ 	new_gobj->anim_frame = 0.0F;
+ 	new_gobj->func_anim = NULL;
+ 	new_gobj->user_data.p = NULL;

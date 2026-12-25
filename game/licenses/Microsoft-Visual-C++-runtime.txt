@@ -1,0 +1,24 @@
+msvcp140.dll, msvcp140_atomic_wait.dll, vcruntime140.dll and vcruntime140_1.dll
+
+This is a notice about four files of the Microsoft Visual C++ runtime. It is written by the Sloppi64 maintainers. It is not
+Microsoft's licence and does not replace it.
+
+The files belong to Microsoft Corporation and keep Microsoft's own terms. They are not open source. The GPL of Sloppi64's code, and the
+other licences in this folder, do not apply to them. They are unmodified and carry Microsoft's signature.
+
+Why they are here: Sloppi64.exe and torch.exe need them to run. They were copied from the VC\Redist folder of the Visual Studio 2022
+installation that built this program and put in the program's own folder ("app-local"). Microsoft allows that, and recommends its
+installer instead, because Windows Update does not update files in a program's folder.
+
+Who may pass them on: Microsoft lets people who hold a valid licence for Visual Studio 2022 distribute the files on its list with a
+program that they develop. It asks them to add significant functionality of their own, and to have those who receive or pass on the
+program agree to terms that protect the files at least as much as Microsoft's do. So:
+- Use these files only with this program. Don't change them, don't remove Microsoft's notices, don't pass them on by themselves, and
+  don't take them apart further than the law or the licences of open-source parts in them allow.
+- If you build and share your own copy, you need a Visual Studio licence of your own.
+- If you don't accept this, delete the four files and install the runtime from Microsoft: https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+Microsoft's own documents:
+- The files that may be distributed: https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+- Ways to distribute them: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+- The licence terms: https://visualstudio.microsoft.com/license-terms/

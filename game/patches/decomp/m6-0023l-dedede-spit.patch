@@ -1,0 +1,44 @@
+diff --git a/src/ft/ftremix/dedede/ftremixdededensp.c b/src/ft/ftremix/dedede/ftremixdededensp.c
+--- a/src/ft/ftremix/dedede/ftremixdededensp.c
++++ b/src/ft/ftremix/dedede/ftremixdededensp.c
+@@ -376,7 +376,8 @@
+ }
+ 
+ /* DededeNSP.spit_shoot_check_: when temp variable 3 is set, spits the captured player or else a star. */
+-static void ftRemixDededeNSPSpitShootCheck(GObj *fighter_gobj)
++/* The two independently selectable spit callbacks also call the native shoot check when its twin is off. */
++void ftRemixDededeNSPSpitShootCheck(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     Vec3f spit_pos = { 0.0F, 0.0F, 0.0F };
+@@ -449,17 +450,28 @@
+     ftRemixDededeNSPCheckForSpit(fighter_gobj, ftRemixDededeNSPAirSpitTransition);
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxDededeNSPAirSpitMain
++extern void rmxDededeNSPAirSpitMain(GObj *fighter_gobj);
++#else
++#define rmxDededeNSPAirSpitMain ftRemixDededeNSPSpitProcUpdate
++#endif
++#ifdef SRD_OVERRIDE_rmxDededeNSPGroundSpitMain
++extern void rmxDededeNSPGroundSpitMain(GObj *fighter_gobj);
++#else
++#define rmxDededeNSPGroundSpitMain ftRemixDededeNSPSpitProcUpdate
++#endif
++
+ /* Remix address -> port routine for every DededeNSP routine the action array or special tables reference. */
+ const FTRemixProc dFTRemixDededeNSPProcs[] =
+ {
+     { REMIX_SYM_DededeNSP__air_begin_initial_, ftRemixDededeNSPAirBeginInitial },
+     { REMIX_SYM_DededeNSP__air_begin_main_, ftRemixDededeNSPAirBeginProcUpdate },
+     { REMIX_SYM_DededeNSP__air_fall_interrupt_, ftRemixDededeNSPAirFallProcInterrupt },
+-    { REMIX_SYM_DededeNSP__air_spit_main_, ftRemixDededeNSPSpitProcUpdate },
++    { REMIX_SYM_DededeNSP__air_spit_main_, rmxDededeNSPAirSpitMain },
+     { REMIX_SYM_DededeNSP__ground_begin_initial_, ftRemixDededeNSPGroundBeginInitial },
+     { REMIX_SYM_DededeNSP__ground_begin_main_, ftRemixDededeNSPGroundBeginProcUpdate },
+     { REMIX_SYM_DededeNSP__ground_idle_interrupt_, ftRemixDededeNSPGroundIdleProcInterrupt },
+-    { REMIX_SYM_DededeNSP__ground_spit_main_, ftRemixDededeNSPSpitProcUpdate },
++    { REMIX_SYM_DededeNSP__ground_spit_main_, rmxDededeNSPGroundSpitMain },
+     { REMIX_SYM_DededeNSP__ground_walk_collision_, ftRemixDededeNSPGroundWalkProcMap },
+     { REMIX_SYM_DededeNSP__ground_walk_interrupt_, ftRemixDededeNSPGroundWalkProcInterrupt },
+     { REMIX_SYM_DededeNSP__inhale_loop_air_to_ground_check_, ftRemixDededeNSPInhaleLoopAirProcMap },

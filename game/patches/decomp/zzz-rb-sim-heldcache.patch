@@ -1,0 +1,64 @@
+--- a/src/lb/lbcommon.c
++++ b/src/lb/lbcommon.c
+@@ -1995,6 +1995,47 @@
+     srdDrawAttachmentChain(mtx, joint, joint);
+ }
+ 
++#ifdef PORT
++#include <it/item.h>
++/* Netplay rollback: srdDrawAttachmentMatrix leaves the holder's chain as it found it in a rollback session, because a
++ * resimulated tick never draws. Run at the end of every battle tick, first pass and resimulation alike, this primes the
++ * chain the way the N64's draw of each held item would (func_ovl0_800C9A38 on the holder joint), so gameplay that reads
++ * the cache before the holder's next ftMainProcPhysicsMap sees what it sees outside rollback (fuzz 2856). The conditions
++ * are the draw's: the item gobj and its attach DObj not hidden, itDisplayCheckItemVisible, and the 0x51 / 0x52 matrix
++ * kind (func_ovl0_800C9F30 / 800C9F70) that points it at a fighter joint. */
++void srdPrimeHeldItemChainsSim(void)
++{
++    GObj *item_gobj;
++    Mtx44f f;
++    s32 i;
++
++    if (g_rb_active == FALSE)
++    {
++        return;
++    }
++    for (item_gobj = gGCCommonLinks[nGCCommonLinkIDItem]; item_gobj != NULL; item_gobj = item_gobj->link_next)
++    {
++        DObj *attach = DObjGetStruct(item_gobj);
++        ITStruct *ip = itGetStruct(item_gobj);
++
++        if ((attach == NULL) || (ip == NULL) || (item_gobj->proc_display == NULL) ||
++            (item_gobj->flags & GOBJ_FLAG_HIDDEN) || (attach->flags & DOBJ_FLAG_HIDDEN) ||
++            (attach->user_data.p == NULL) || (itDisplayCheckItemVisible(ip) == FALSE))
++        {
++            continue;
++        }
++        for (i = 0; i < attach->xobjs_num; i++)
++        {
++            if ((attach->xobjs[i] != NULL) && ((attach->xobjs[i]->kind == 0x51) || (attach->xobjs[i]->kind == 0x52)))
++            {
++                func_ovl0_800C9A38(f, attach->user_data.p);
++                break;
++            }
++        }
++    }
++}
++#endif
++
+ // 0x800C9F30
+ sb32 func_ovl0_800C9F30(Mtx *mtx, DObj *dobj, Gfx **dls)
+ {
+--- a/src/sc/sccommon/scvsbattle.c
++++ b/src/sc/sccommon/scvsbattle.c
+@@ -181,6 +181,11 @@
+ 
+ 		lbParticleFreezeReadyTransformsSim(); /* netplay: the first draw's freeze of new particle transforms */
+ 	}
++	{
++		extern void srdPrimeHeldItemChainsSim(void);
++
++		srdPrimeHeldItemChainsSim(); /* netplay: the draw's priming of each holder's joint chain */
++	}
+ #endif
+ 	syNetSyncRecordTick();
+ 	syNetReplayUpdate();

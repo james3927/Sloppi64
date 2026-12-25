@@ -1,0 +1,13 @@
+diff --git a/src/it/itremix/itremixgordo.c b/src/it/itremix/itremixgordo.c
+--- a/src/it/itremix/itremixgordo.c
++++ b/src/it/itremix/itremixgordo.c
+@@ -524,7 +524,8 @@
+     }
+     vars->hitbox_refresh_timer = ITREMIX_GORDO_REFRESH_TIME;
+ 
+-    speed_int = (s32)speed;
++    /* cvt.w.s in the asm: round to nearest (ties to even) in the default FCSR mode, not truncation. */
++    speed_int = (s32)lrintf(speed);
+     duration_loss = speed_int + (speed_int >> 1);
+     ip->lifetime -= duration_loss;
+     if (ip->lifetime < ITREMIX_GORDO_HURT_MIN_DURATION)

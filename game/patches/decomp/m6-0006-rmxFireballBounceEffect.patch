@@ -1,0 +1,92 @@
+diff --git a/src/ft/ftremix/ftremixhooks.h b/src/ft/ftremix/ftremixhooks.h
+--- a/src/ft/ftremix/ftremixhooks.h
++++ b/src/ft/ftremix/ftremixhooks.h
+@@ -147,6 +147,7 @@
+ f32 wpRemixMarioFireballMinVel(WPStruct *wp, f32 vanilla_min_vel);
+ sb32 wpRemixMarioFireballHitEffect(GObj *weapon_gobj);
+ sb32 wpRemixMarioFireballBounceEffect(GObj *weapon_gobj);
++void srdRmxFireballBounceEffect(GObj *weapon_gobj); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0006) */
+ GObj* wpRemixPianoBookMake(GObj *fighter_gobj, Vec3f *pos);
+ 
+ /* Entry script of every synth fighter, ftremixentry.c: installed as the descriptor's entry_make_effect */
+diff --git a/src/wp/wpmario/wpmariofireball.c b/src/wp/wpmario/wpmariofireball.c
+--- a/src/wp/wpmario/wpmariofireball.c
++++ b/src/wp/wpmario/wpmariofireball.c
+@@ -179,10 +179,7 @@
+         wpMainVelSetModelPitch(weapon_gobj);
+ 
+ #ifdef REGION_REMIX
+-        if (wpRemixMarioFireballBounceEffect(weapon_gobj) == FALSE)
+-        {
+-            efManagerFireGrindMakeEffect(&DObjGetStruct(weapon_gobj)->translate.vec.f);
+-        }
++        srdRmxFireballBounceEffect(weapon_gobj); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0006): Fireball.asm bounce_effect_ */
+ #else
+         efManagerFireGrindMakeEffect(&DObjGetStruct(weapon_gobj)->translate.vec.f);
+ #endif
+diff --git a/src/wp/wpmario/wpmarioremixfireball.c b/src/wp/wpmario/wpmarioremixfireball.c
+--- a/src/wp/wpmario/wpmarioremixfireball.c
++++ b/src/wp/wpmario/wpmarioremixfireball.c
+@@ -164,6 +164,62 @@
+     return FALSE;
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0006): Fireball.asm bounce_effect_, the effect of a bouncing
++ * fireball-class weapon, split out of wpMarioFireballProcMap so that a twin can replace exactly it. The twin is the
++ * N64-verified C with its shim contract: raw register arguments a0-a3 (0 here: on the N64
++ * they are pointers), the saved-register outputs rmxShimRegs_rmxShim_FireballBounceEffect (t0/t1/ra, continuation
++ * state of the asm: nothing on PC reads them) and four vanilla-call thunks, which are context thunks: they act on
++ * the weapon of this call (sRmxFireballGObj) with BSR's own arguments. */
++static GObj *sRmxFireballGObj;
++u32 rmxShimRegs_rmxShim_FireballBounceEffect[32];
++
++void rmxFireballBounceEffect(u32 a0, u32 a1, u32 a2, u32 a3, WPStruct *wp);
++
++static Vec3f *srdRmxFireballPos(void)
++{
++    return &DObjGetStruct(sRmxFireballGObj)->translate.vec.f;
++}
++
++/* func_800FF048 (efManagerDustLightMakeEffect) from the capsule (A) and book (B) paths: BSR's arguments (lr, 1.0). */
++void rmxFireballEffectA(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    efManagerDustLightMakeEffect(srdRmxFireballPos(), wpGetStruct(sRmxFireballGObj)->lr, 1.0F);
++}
++
++void rmxFireballEffectB(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    efManagerDustLightMakeEffect(srdRmxFireballPos(), wpGetStruct(sRmxFireballGObj)->lr, 1.0F);
++}
++
++/* func_800269C0: the FGM id is a scalar argument, passed through. */
++void rmxFireballSfx(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    func_800269C0_275C0(a0);
++}
++
++/* func_80102DEC (efManagerFireGrindMakeEffect): the vanilla fire grind. */
++void rmxFireballEffectD(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    efManagerFireGrindMakeEffect(srdRmxFireballPos());
++}
++
++#ifndef SRD_OVERRIDE_rmxFireballBounceEffect /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxFireballBounceEffect(u32 a0, u32 a1, u32 a2, u32 a3, WPStruct *wp)
++{
++    if (wpRemixMarioFireballBounceEffect(sRmxFireballGObj) == FALSE)
++    {
++        rmxFireballEffectD(a0, a1, a2, a3);
++    }
++}
++#endif /* SRD_OVERRIDE_rmxFireballBounceEffect */
++
++void srdRmxFireballBounceEffect(GObj *weapon_gobj)
++{
++    sRmxFireballGObj = weapon_gobj;
++    rmxFireballBounceEffect(0, 0, 0, 0, wpGetStruct(weapon_gobj));
++    sRmxFireballGObj = NULL;
++}
++
+ /* Piano's bonus_ammo is truncated to an int and spent whole: the normal book plus one extra book per ammo. */
+ static s32 wpRemixPianoBookCount(FTStruct *fp)
+ {

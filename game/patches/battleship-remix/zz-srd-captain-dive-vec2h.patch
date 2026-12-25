@@ -1,0 +1,23 @@
+diff --git a/port/bridge/lbreloc_byteswap.cpp b/port/bridge/lbreloc_byteswap.cpp
+index bc56447..f6f146a 100644
+--- a/port/bridge/lbreloc_byteswap.cpp
++++ b/port/bridge/lbreloc_byteswap.cpp
+@@ -1049,6 +1049,18 @@ extern "C" void portRelocByteSwapBlob(void *data, size_t size, unsigned int file
+ 	{
+ 		apply_fixups(data, size, regions, file_id);
+ 	}
++
++	// CaptainMainMotion (file 235) begins with the 27-entry Vec2h (s16 x, y)
++	// Falcon Dive grab offset table (llCaptainMainMotionSpecialHiVec2h at 0x0000).
++	// Pass 1's blanket u32 swap swapped the s16 x and y halves.
++	if (file_id == 235 && size >= 27 * sizeof(uint32_t))
++	{
++		uint32_t *vec2h_words = static_cast<uint32_t *>(data);
++		for (size_t i = 0; i < 27; i++)
++		{
++			vec2h_words[i] = rotate16(vec2h_words[i]);
++		}
++	}
+ }
+ 
+ // ============================================================

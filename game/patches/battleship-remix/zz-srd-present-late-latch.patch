@@ -1,0 +1,188 @@
+diff --git a/port/gameloop.cpp b/port/gameloop.cpp
+index 6e3a711..da69559 100644
+--- a/port/gameloop.cpp
++++ b/port/gameloop.cpp
+@@ -37,6 +37,7 @@
+ #include <cstdio>
+ #include <chrono>
+ #include <thread>
++#include <algorithm>
+ #include <unordered_map>
+ #include <unordered_set>
+ #include <filesystem>
+@@ -491,6 +492,143 @@ extern "C" int port_is_headless(void)
+ extern "C" double port_rmgk_core_timesync_scale(void); /* port/netplay/rmgk_core_shim.cpp */
+ #endif
+ 
++/* netplay work, SSB64_LATE_LATCH=1 on the DXGI backend: the frame waits
++ * before the pad read, not between the sim and Present. The DXGI backend then presents at once with one frame in
++ * flight (libultraship 0002-late-latch.patch). The wait targets a present deadline that advances by one period from
++ * its own value (a phase lock, as RMG-K's present pacer), starting the frame early by the 95th percentile of the last
++ * 120 frames' own work plus a reserve. A reserve that misses 4 deadlines in 32 frames grows by 1 ms (to 6 ms) and
++ * shrinks by 0.25 ms after 600 clean frames. RMG-K's time-sync scale stretches the period (it used to be a wait after
++ * Present). Wall clock only: the sim and its inputs are unchanged. */
++#ifdef _WIN32
++extern "C" int lus_dxgi_late_latch(void);
++extern "C" void lus_dxgi_wait_frame_latency(void);
++#endif
++
++namespace {
++struct LateLatch {
++	using Clock = std::chrono::steady_clock;
++	Clock::time_point deadline{};
++	Clock::time_point frame_begin{};
++	long long work[120] = {};
++	int work_count = 0, work_next = 0;
++	long long reserve_us = 1500;
++	unsigned misses = 0;      /* bit i: frame i of the last 32 missed its deadline */
++	int clean_frames = 0;
++	bool started = false;
++};
++LateLatch sLateLatch;
++
++bool port_late_latch_on(void)
++{
++#ifdef _WIN32
++	static int sOn = -1;
++	if (sOn < 0) {
++		sOn = (lus_dxgi_late_latch() != 0 && !port_headless_mode()) ? 1 : 0;
++		if (sOn) {
++			port_log("SSB64: late latch on (netplay work): pace before the pad read, present at once, one frame in flight\n");
++		}
++	}
++	return sOn != 0;
++#else
++	return false;
++#endif
++}
++
++long long port_late_latch_period_us(void)
++{
++	double period = 16666.667;
++#ifdef SRD_RMGK_CORE
++	const double scale = port_rmgk_core_timesync_scale();
++	if (scale > 0.0 && scale < 0.9999) {
++		period /= scale; /* the peer ahead slows down; one behind is not sped up */
++	}
++#endif
++	return (long long)period;
++}
++
++long long port_late_latch_work_p95(void)
++{
++	auto &ll = sLateLatch;
++	if (ll.work_count == 0) {
++		return 4000;
++	}
++	long long sorted[120];
++	for (int i = 0; i < ll.work_count; i++) {
++		sorted[i] = ll.work[i];
++	}
++	std::sort(sorted, sorted + ll.work_count);
++	return sorted[(ll.work_count * 95) / 100 < ll.work_count ? (ll.work_count * 95) / 100 : ll.work_count - 1];
++}
++
++void port_late_latch_wait_until(std::chrono::steady_clock::time_point until)
++{
++	const auto now = std::chrono::steady_clock::now();
++	if (until <= now) {
++		return;
++	}
++	const auto coarse = until - std::chrono::microseconds(1500);
++	if (coarse > now) {
++		std::this_thread::sleep_until(coarse);
++	}
++	while (std::chrono::steady_clock::now() < until) {
++		std::this_thread::yield();
++	}
++}
++
++/* Top of the frame, before the pad read. */
++void port_late_latch_begin(void)
++{
++	auto &ll = sLateLatch;
++	const auto period = std::chrono::microseconds(port_late_latch_period_us());
++	const auto now = LateLatch::Clock::now();
++	if (!ll.started || now > ll.deadline + period) {
++		ll.deadline = now + period; /* first frame, or a whole period behind (a load): rebase */
++		ll.started = true;
++	} else {
++		ll.deadline += period;
++	}
++	const auto lead = std::chrono::microseconds(port_late_latch_work_p95() + ll.reserve_us);
++	port_late_latch_wait_until(ll.deadline - lead);
++#ifdef _WIN32
++	lus_dxgi_wait_frame_latency(); /* a free buffer: this frame never queues behind the previous one */
++#endif
++	ll.frame_begin = LateLatch::Clock::now();
++}
++
++/* End of the frame, after Present. */
++void port_late_latch_end(void)
++{
++	auto &ll = sLateLatch;
++	const auto now = LateLatch::Clock::now();
++	const long long work = std::chrono::duration_cast<std::chrono::microseconds>(now - ll.frame_begin).count();
++	ll.work[ll.work_next] = work;
++	ll.work_next = (ll.work_next + 1) % 120;
++	if (ll.work_count < 120) {
++		ll.work_count++;
++	}
++	const bool missed = now > ll.deadline;
++	ll.misses = (ll.misses << 1) | (missed ? 1u : 0u);
++	int recent = 0;
++	for (unsigned m = ll.misses; m != 0; m &= m - 1) {
++		recent++;
++	}
++	if (recent >= 4 && ll.reserve_us < 6000) {
++		ll.reserve_us += 1000;
++		ll.misses = 0;
++		ll.clean_frames = 0;
++		if (std::getenv("SSB64_LATENCY_LOG") != nullptr) {
++			port_log("SSB64: late latch reserve %lld us (missed deadlines)\n", ll.reserve_us);
++		}
++	} else if (!missed && ++ll.clean_frames >= 600 && ll.reserve_us > 500) {
++		ll.reserve_us -= 250;
++		ll.clean_frames = 0;
++		if (std::getenv("SSB64_LATENCY_LOG") != nullptr) {
++			port_log("SSB64: late latch reserve %lld us (600 clean frames)\n", ll.reserve_us);
++		}
++	}
++}
++} // namespace
++
+ /* Drain any deferred DL on the SDL_main thread. Called from PortPushFrame
+  * after port_resume_service_threads — by that point the scheduler coroutine
+  * has yielded and we own the OS thread context-switch state, so JNI calls
+@@ -738,6 +876,12 @@ void PortPushFrame(void)
+ 	remix_display_settings_sync();
+ #endif
+ 
++	/* netplay work: with late latch on, wait here, before this frame reads the pads. */
++	const bool lateLatch = port_late_latch_on();
++	if (lateLatch) {
++		port_late_latch_begin();
++	}
++
+ 	/* Capture the wall-clock start of this PortPushFrame for the
+ 	 * frame-pacing fallback below. */
+ 	auto frameStart = std::chrono::steady_clock::now();
+@@ -984,7 +1128,7 @@ void PortPushFrame(void)
+ 	 * the peers level. The present already paced the frame to the display; a peer that is ahead (scale < 1) waits
+ 	 * the difference here. One that is behind is not sped up: the peer ahead slows down for it. 1.0 outside such a
+ 	 * match. */
+-	{
++	if (!lateLatch) { /* late latch stretches its period by the scale instead */
+ 		const double scale = port_rmgk_core_timesync_scale();
+ 		if (scale > 0.0 && scale < 0.9999) {
+ 			const long long extra_us = (long long)(16667.0 / scale) - 16667;
+@@ -1000,6 +1144,9 @@ void PortPushFrame(void)
+ 		}
+ 	}
+ #endif
++	if (lateLatch) {
++		port_late_latch_end();
++	}
+ 	/* Tell the hang watchdog a frame completed. */
+ 	port_watchdog_note_frame_end();
+ 

@@ -1,0 +1,20 @@
+--- a/src/ft/ftremix/sonic/ftremixsonicdsp.c
++++ b/src/ft/ftremix/sonic/ftremixsonicdsp.c
+@@ -360,11 +360,15 @@
+ static void ftRemixSonicDSPAirMoveProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+-    f32 speed_x = fp->physics.vel_air.x;
+-    f32 speed_y = fp->physics.vel_air.y;
++    f32 speed_x;
++    f32 speed_y;
+     f32 absolute_speed;
+ 
+     ftAnimEndSetFall(fighter_gobj);
++    /* Sloppi64: the asm reads the velocity after 0x800D94E8, so after the fall transition it may make (the
++     * rmxSonicDSPAirMoveMain twin does the same; set1#442 joint frame speed 0.8725, not 1.1232, at tick 5210). */
++    speed_x = fp->physics.vel_air.x;
++    speed_y = fp->physics.vel_air.y;
+     absolute_speed = sqrtf((speed_x * speed_x) + (speed_y * speed_y));
+     ftRemixSonicDSPSetFrameSpeed(fighter_gobj, ftRemixSonicDSPFrameSpeedFromSpeed(absolute_speed));
+ }

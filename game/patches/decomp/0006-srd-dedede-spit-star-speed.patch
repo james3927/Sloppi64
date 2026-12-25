@@ -1,0 +1,17 @@
+diff --git a/src/ft/ftremix/dedede/ftremixdededensp.c b/src/ft/ftremix/dedede/ftremixdededensp.c
+index 26ff52b..cd9fa66 100644
+--- a/src/ft/ftremix/dedede/ftremixdededensp.c
++++ b/src/ft/ftremix/dedede/ftremixdededensp.c
+@@ -388,8 +388,10 @@ static void ftRemixDededeNSPSpitShootCheck(GObj *fighter_gobj)
+     /* The asm also unsuspends a projectile stored in last_reflected_object_table here, but Reflect.asm keeps the suspend call
+      * commented out ("not suspending projectiles"), so the table stays empty and a star is always spat. */
+     gmCollisionGetFighterPartsWorldPosition(fp->joints[DEDEDE_NSP_SPIT_JOINT], &spit_pos);
+-    /* The asm leaves the is_smash argument (a2) unset, so FALSE is an uncertain choice. */
+-    itStarRodWeaponStarMakeWeapon(fighter_gobj, &spit_pos, FALSE);
++    /* Sloppi64: the asm leaves is_smash (a2) as 0x800EDF24 left it, a pointer. 0x80178474 reads its low byte
++     * (`lbu 0x2B(sp)`): nonzero, so the smash speed (120, all 17 N64 spits in the M3 set), and not 1 (4-aligned), so the
++     * tilt attributes. Any value other than 0 and TRUE gives exactly that. */
++    itStarRodWeaponStarMakeWeapon(fighter_gobj, &spit_pos, 2);
+ }
+ 
+ /* DededeNSP.ground_spit_main_ and air_spit_main_ */

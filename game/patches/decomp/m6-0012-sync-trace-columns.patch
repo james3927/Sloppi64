@@ -1,0 +1,480 @@
+diff --git a/src/sys/netsync.h b/src/sys/netsync.h
+--- a/src/sys/netsync.h
++++ b/src/sys/netsync.h
+@@ -20,6 +20,13 @@ enum SYNetSyncColumn
+ 	nSYNetSyncColumnJoints,
+ 	nSYNetSyncColumnCamera,
+ 	nSYNetSyncColumnVars,
++	/* Sloppi64 item 22 (pc/patches/decomp/m6-0012): kind-aware unions, effects, sfx and bgm requests. Not folded into
++	 * full and not gated by default; SSB64_SYNC_GATE_EXTRA=name,... gates them for twin checks. */
++	nSYNetSyncColumnUnions,
++	nSYNetSyncColumnEffects,
++	nSYNetSyncColumnFgm,
++	nSYNetSyncColumnBgm,
++	nSYNetSyncColumnDL,
+ 	SYNETSYNC_COLUMN_NUM
+ };
+ 
+@@ -53,6 +60,11 @@ extern u32 syNetSyncHashRNG(void);
+ extern u32 syNetSyncHashObjectManager(void);
+ extern u32 syNetSyncHashCamera(void);
+ extern u32 syNetSyncHashVars(void);
++extern u32 syNetSyncHashUnions(void);
++extern u32 syNetSyncHashEffects(void);
++extern void syNetSyncNoteFgm(u32 kind, u32 fgm_id);
++extern void syNetSyncNoteBgm(u32 kind, void *player, s32 value);
++extern void syNetSyncNoteDisplayLists(void);
+ extern void syNetSyncHashTick(SYNetSyncTickHash *out);
+ extern const char *syNetSyncGetColumnName(s32 column);
+ 
+diff --git a/src/sys/netsync.c b/src/sys/netsync.c
+--- a/src/sys/netsync.c
++++ b/src/sys/netsync.c
+@@ -20,6 +20,11 @@ typedef __WINT_TYPE__ wint_t;
+ #include <sys/objman.h>
+ #include <sys/utils.h>
+ #include <sys/netinput.h>
++#include <ef/effect.h>
++#include <n_audio/n_libaudio.h>
++#include <stdint.h>
++#include <sys/taskman.h>
++#define sSYNetSyncDLStart(bufs, task, i) ((bufs)[(task) & 1][(i)].start)
+ 
+ #ifdef REGION_REMIX
+ #include "it/itremix/itremixspawn.h"
+@@ -104,8 +109,24 @@ u32 syNetSyncNextSpawnSerial(void)
+ 
+ static const char *sSYNetSyncColumnNames[SYNETSYNC_COLUMN_NUM] = {
+ 	"full", "rng", "battle", "fighters", "items", "weapons", "stage", "objman", "input", "joints", "camera", "vars",
++	"unions", "effects", "fgm", "bgm", "dl",
+ };
+ 
++/* Sloppi64 item 22 (pc/patches/decomp/m6-0012): per-tick request logs (fgm, bgm) and the extra gate.
++ * Requests are noted only on the game thread (the one that starts the VS session and records ticks), so the audio
++ * thread's own volume ramps and stops never enter a column; they are hashed in call order and reset each tick. */
++#if defined(_MSC_VER)
++#define SYNETSYNC_TLS __declspec(thread)
++#else
++#define SYNETSYNC_TLS _Thread_local
++#endif
++static SYNETSYNC_TLS sb32 sSYNetSyncIsGameThread;
++static u32 sSYNetSyncFgmHash = 2166136261U;
++static u32 sSYNetSyncBgmHash = 2166136261U;
++static u32 sSYNetSyncDLHash = 2166136261U;
++static u32 sSYNetSyncGateExtraMask;
++static u32 sSYNetSyncVerifyColumnsPresent = SYNETSYNC_COLUMN_NUM;
++
+ static u32 hu(u32 hash, u32 value)
+ {
+ 	hash ^= value;
+@@ -114,6 +135,40 @@ static u32 hu(u32 hash, u32 value)
+ 	return hash;
+ }
+ 
++void syNetSyncNoteFgm(u32 kind, u32 fgm_id)
++{
++	if ((sSYNetSyncIsSessionActive == FALSE) || (sSYNetSyncIsGameThread == FALSE))
++	{
++		return;
++	}
++	sSYNetSyncFgmHash = hu(hu(sSYNetSyncFgmHash, kind), fgm_id);
++}
++
++void syNetSyncNoteBgm(u32 kind, void *player, s32 value)
++{
++	extern N_ALCSPlayer *gSYAudioCSPlayers[];
++	s32 i;
++	s32 index = -1;
++
++	if ((sSYNetSyncIsSessionActive == FALSE) || (sSYNetSyncIsGameThread == FALSE))
++	{
++		return;
++	}
++	if (kind == 1)
++	{
++		index = (s32)(intptr_t)player;  /* syAudioPlayBGM passes the player number */
++	}
++	else for (i = 0; i < 4; i++)
++	{
++		if ((void *)gSYAudioCSPlayers[i] == player)
++		{
++			index = i;
++			break;
++		}
++	}
++	sSYNetSyncBgmHash = hu(hu(hu(sSYNetSyncBgmHash, kind), (u32)index), (u32)value);
++}
++
+ static u32 syNetSyncHashF32(f32 value)
+ {
+ 	union SYNetSyncF32Reinterpret
+@@ -1451,6 +1506,151 @@ static u32 syNetSyncHashMaskedWords(u32 h, const void *base, size_t len, const S
+ #include "netsyncvars.inc"
+ #endif /* PORT: pointer-slot machinery + generated table */
+ 
++#ifdef PORT
++/* Sloppi64 item 22 (pc/patches/decomp/m6-0012): `unions`, FTStruct's per-kind unions with only the pointer slots of the union member this fighter
++ * uses masked. `vars` masks the slots of every member at once, so a field that shares bytes with another kind's
++ * pointer is never seen (Kirby's passive_vars.kirby.copysamus_charge_level sits inside boss.p on a 64-bit host).
++ * passive_vars: the member of the fighter kind (boss, kirby, link have pointers; other vanilla kinds none); a
++ * kind outside the vanilla enum (Remix fighters, which also keep raw pointers there) keeps `vars`' full mask.
++ * status_vars: a common status masks only status_vars.common's pointers; a special keeps the full mask. */
++#define SYNETSYNC_SLOT(T, path) { (u16)(offsetof(T, path) - offsetof(T, SYNETSYNC_SLOT_BASE)), (u16)sizeof(((T *)0)->path), 0, 1 }
++#define SYNETSYNC_SLOT_BASE passive_vars
++static const SYNetSyncPtrSlot sSYNetSyncPassiveBossSlots[] = {
++	SYNETSYNC_SLOT(FTStruct, passive_vars.boss.p), SYNETSYNC_SLOT(FTStruct, passive_vars.boss.s.target_gobj),
++};
++static const SYNetSyncPtrSlot sSYNetSyncPassiveKirbySlots[] = { SYNETSYNC_SLOT(FTStruct, passive_vars.kirby.copylink_boomerang_gobj) };
++static const SYNetSyncPtrSlot sSYNetSyncPassiveLinkSlots[] = { SYNETSYNC_SLOT(FTStruct, passive_vars.link.boomerang_gobj) };
++#undef SYNETSYNC_SLOT_BASE
++#undef SYNETSYNC_SLOT
++
++u32 syNetSyncHashUnions(void)
++{
++	GObj *gobj;
++	u32 slot_hash[GMCOMMON_PLAYERS_MAX];
++	s32 si;
++
++	for (si = 0; si < GMCOMMON_PLAYERS_MAX; si++)
++	{
++		slot_hash[si] = SYNETSYNC_FNV_BASIS;
++	}
++	for (gobj = gGCCommonLinks[nGCCommonLinkIDFighter]; gobj != NULL; gobj = gobj->link_next)
++	{
++		FTStruct *fp = ftGetStruct(gobj);
++		u32 h = SYNETSYNC_FNV_BASIS;
++
++		if (fp == NULL)
++		{
++			continue;
++		}
++		/* status_vars keeps the bytes of the previous status: after a special (Ness PK Thunder's pkthunder_gobj) a common
++		 * status still holds that special's heap pointers, which differ run to run. Mask every member's pointer slots
++		 * (pc-state-gap, 12 Dec: ht2-pkth-0/1 and ms1-jness-v0 trace-identical run to run with this). */
++		h = syNetSyncHashFTStatusVars(h, fp);
++
++		switch (fp->fkind)
++		{
++		case nFTKindBoss:
++			h = syNetSyncHashMaskedWords(h, &fp->passive_vars, sizeof(fp->passive_vars), sSYNetSyncPassiveBossSlots, ARRAY_COUNT(sSYNetSyncPassiveBossSlots));
++			break;
++		case nFTKindKirby:
++		case nFTKindNKirby:
++			h = syNetSyncHashMaskedWords(h, &fp->passive_vars, sizeof(fp->passive_vars), sSYNetSyncPassiveKirbySlots, ARRAY_COUNT(sSYNetSyncPassiveKirbySlots));
++			break;
++		case nFTKindLink:
++		case nFTKindNLink:
++			h = syNetSyncHashMaskedWords(h, &fp->passive_vars, sizeof(fp->passive_vars), sSYNetSyncPassiveLinkSlots, ARRAY_COUNT(sSYNetSyncPassiveLinkSlots));
++			break;
++		default:
++			if ((fp->fkind >= 0) && (fp->fkind < nFTKindEnumCount))
++			{
++				h = syNetSyncHashMaskedWords(h, &fp->passive_vars, sizeof(fp->passive_vars), NULL, 0);
++			}
++			else h = syNetSyncHashFTPassiveVars(h, fp);
++			break;
++		}
++		syNetSyncAccumulateSlot(slot_hash, fp->player, hu(h, (u32)fp->fkind));
++	}
++	return syNetSyncMergeSlots(slot_hash);
++}
++#endif
++
++/* Sloppi64 item 22 (pc/patches/decomp/m6-0012): `effects`, an order-free hash of the live effect objects (links Effect and SpecialEffect: count and
++ * object kinds, never addresses) and the number of effect structs in use. */
++/* Sloppi64 item 22 (pc/patches/decomp/m6-0012): `dl`, the display lists of the last frame drawn before the tick was recorded: every command's first
++ * word, and the second word only of value-carrying RDP commands (colours, rectangles, scissor, combine, other modes),
++ * so no pointer enters. Catches draw-only changes (text, HUD, colours) that leave game state alone. */
++void syNetSyncNoteDisplayLists(void)
++{
++	extern SYTaskmanDLBuffer sSYTaskmanDLBuffers[2][4];
++	extern Gfx *gSYTaskmanDLHeads[4];
++	extern s32 gSYTaskmanTaskID;
++	u32 h = SYNETSYNC_FNV_BASIS;
++	s32 i;
++
++	if ((sSYNetSyncIsSessionActive == FALSE) || (sSYNetSyncIsGameThread == FALSE))
++	{
++		return;
++	}
++	for (i = 0; i < 4; i++)
++	{
++		Gfx *g = sSYNetSyncDLStart(sSYTaskmanDLBuffers, gSYTaskmanTaskID, i);
++		Gfx *end = gSYTaskmanDLHeads[i];
++		u32 count = 0;
++
++		for (; (g != NULL) && (g < end); g++, count++)
++		{
++			u32 w0 = (u32)g->words.w0;
++			u32 op = w0 >> 24;
++
++			h = hu(h, w0);
++			switch (op)
++			{
++			case 0xFC: case 0xFB: case 0xFA: case 0xF9: case 0xF8: case 0xF7: case 0xF6: case 0xED:
++			case 0xE4: case 0xE5: case 0xE3: case 0xE2: case 0xEF:
++				h = hu(h, (u32)g->words.w1);
++				break;
++			default:
++				break;
++			}
++		}
++		h = hu(h, count);
++	}
++	sSYNetSyncDLHash = h;
++}
++
++u32 syNetSyncHashEffects(void)
++{
++	u32 h = SYNETSYNC_FNV_BASIS;
++	s32 links[2] = { nGCCommonLinkIDEffect, nGCCommonLinkIDSpecialEffect };
++	s32 li;
++
++	for (li = 0; li < 2; li++)
++	{
++		GObj *gobj;
++		u32 count = 0;
++		u32 ids = 0;
++
++		for (gobj = gGCCommonLinks[links[li]]; gobj != NULL; gobj = gobj->link_next)
++		{
++			count++;
++			ids += hu(SYNETSYNC_FNV_BASIS, (u32)gobj->id);
++		}
++		h = hu(hu(hu(h, (u32)links[li]), count), ids);
++	}
++	{
++		extern EFStruct *sEFManagerStructsAllocFree;
++		EFStruct *ep;
++		u32 free_count = 0;
++
++		for (ep = sEFManagerStructsAllocFree; (ep != NULL) && (free_count < 0x10000); ep = ep->next)
++		{
++			free_count++;
++		}
++		h = hu(h, free_count);
++	}
++	return h;
++}
++
+ u32 syNetSyncHashVars(void)
+ {
+ #ifdef PORT
+@@ -1521,6 +1721,15 @@ void syNetSyncHashTick(SYNetSyncTickHash *out)
+ 	out->column[nSYNetSyncColumnJoints] = syNetSyncHashJoints();
+ 	out->column[nSYNetSyncColumnCamera] = syNetSyncHashCamera();
+ 	out->column[nSYNetSyncColumnVars] = syNetSyncHashVars();
++#ifdef PORT
++	out->column[nSYNetSyncColumnUnions] = syNetSyncHashUnions();
++#else
++	out->column[nSYNetSyncColumnUnions] = 0;
++#endif
++	out->column[nSYNetSyncColumnEffects] = syNetSyncHashEffects();
++	out->column[nSYNetSyncColumnFgm] = sSYNetSyncFgmHash;
++	out->column[nSYNetSyncColumnBgm] = sSYNetSyncBgmHash;
++	out->column[nSYNetSyncColumnDL] = sSYNetSyncDLHash;
+ 
+ 	for (i = nSYNetSyncColumnRNG; i <= nSYNetSyncColumnObjMan; i++)
+ 	{
+@@ -1553,6 +1762,46 @@ void syNetSyncInitDebugEnv(void)
+ 
+ 		sSYNetSyncDumpTick = (dump_env != NULL) ? (u32)strtoul(dump_env, NULL, 10) : 0xFFFFFFFFU;
+ 	}
++	{
++		/* Sloppi64 item 22 (pc/patches/decomp/m6-0012): SSB64_SYNC_GATE_EXTRA=vars,unions,effects,fgm,bgm adds columns to the verify gate */
++		const char *gate_env = getenv("SSB64_SYNC_GATE_EXTRA");
++		s32 i;
++
++		sSYNetSyncGateExtraMask = 0;
++		for (i = 0; (gate_env != NULL) && (i < SYNETSYNC_COLUMN_NUM); i++)
++		{
++			const char *tok = gate_env;
++
++			while (*tok != 0)
++			{
++				const char *a = tok;
++				const char *b = sSYNetSyncColumnNames[i];
++
++				while ((*a != 0) && (*a != ',') && (*a == *b))
++				{
++					a++;
++					b++;
++				}
++				if ((*b == 0) && ((*a == 0) || (*a == ',')))
++				{
++					sSYNetSyncGateExtraMask |= (1U << i);
++					break;
++				}
++				while ((*tok != 0) && (*tok != ','))
++				{
++					tok++;
++				}
++				if (*tok == ',')
++				{
++					tok++;
++				}
++			}
++		}
++		if (sSYNetSyncGateExtraMask != 0)
++		{
++			port_log("SSB64 SyncTrace: extra gated columns mask=0x%03X (%s)\n", sSYNetSyncGateExtraMask, gate_env);
++		}
++	}
+ 	if ((sSYNetSyncIsTraceEnabled != FALSE) || (sSYNetSyncIsVerifyEnabled != FALSE))
+ 	{
+ 		/* Layout probe: these must agree between the two builds being compared. */
+@@ -1586,6 +1835,7 @@ static sb32 syNetSyncLoadVerifyFile(const char *path)
+ 		u32 tick;
+ 		s32 n;
+ 
++		memset(&rec, 0, sizeof(rec));
+ 		if ((line[0] == '#') || (line[0] == '\n') || (line[0] == '\r'))
+ 		{
+ 			continue;
+@@ -1612,6 +1862,16 @@ static sb32 syNetSyncLoadVerifyFile(const char *path)
+ 				n++;
+ 			}
+ 		}
++		/* Sloppi64 item 22 (pc/patches/decomp/m6-0012): a trace from a build without the item 22 columns (12) still loads; the columns it lacks are
++		 * not compared (sSYNetSyncVerifyColumnsPresent) */
++		if ((n >= 1 + nSYNetSyncColumnVars + 1) && (n < 1 + SYNETSYNC_COLUMN_NUM))
++		{
++			if ((u32)(n - 1) < sSYNetSyncVerifyColumnsPresent)
++			{
++				sSYNetSyncVerifyColumnsPresent = (u32)(n - 1);
++			}
++			n = 1 + SYNETSYNC_COLUMN_NUM;
++		}
+ 		if (n != 1 + SYNETSYNC_COLUMN_NUM)
+ 		{
+ 			port_log("SSB64 SyncTrace: bad line %u in verify file (%d fields)\n", count, n);
+@@ -1681,6 +1941,10 @@ void syNetSyncStartVSSession(void)
+ 	sSYNetSyncIsSlotFallbackReported = FALSE;
+ 	sSYNetSyncIsSessionActive = FALSE;
+ 	sSYNetSyncSpawnSerial = 0;
++	sSYNetSyncIsGameThread = TRUE;               /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): this thread notes requests */
++	sSYNetSyncFgmHash = SYNETSYNC_FNV_BASIS;
++	sSYNetSyncBgmHash = SYNETSYNC_FNV_BASIS;
++	sSYNetSyncDLHash = SYNETSYNC_FNV_BASIS;
+ 
+ #ifdef PORT
+ 	/* a session that never finished (rematch, forced scene reset) must not leak */
+@@ -1826,8 +2090,11 @@ void syNetSyncRecordTick(void)
+ 	{
+ 		return;
+ 	}
++	sSYNetSyncIsGameThread = TRUE;
+ 	tick = sSYNetSyncTickCount;
+ 	syNetSyncHashTick(&rec);
++	sSYNetSyncFgmHash = SYNETSYNC_FNV_BASIS;   /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): request logs are per tick */
++	sSYNetSyncBgmHash = SYNETSYNC_FNV_BASIS;
+ 
+ 	if ((tick >= sSYNetSyncDumpTick) && (tick <= sSYNetSyncDumpTick + 2))
+ 	{
+@@ -1860,7 +2127,7 @@ void syNetSyncRecordTick(void)
+ 		SYNetSyncTickHash *expected = &sSYNetSyncVerifyRecords[tick];
+ 		u32 mask = 0;
+ 
+-		for (i = 0; i < SYNETSYNC_COLUMN_NUM; i++)
++		for (i = 0; i < (s32)sSYNetSyncVerifyColumnsPresent; i++)
+ 		{
+ 			if (expected->column[i] != rec.column[i])
+ 			{
+@@ -1870,7 +2137,7 @@ void syNetSyncRecordTick(void)
+ 		sSYNetSyncVerifyComparedTicks++;
+ 
+ 		/* gated columns only: full..objman. input/joints/camera are reported, not counted */
+-		if ((mask & SYNETSYNC_GATED_COLUMN_MASK) != 0)
++		if ((mask & (SYNETSYNC_GATED_COLUMN_MASK | sSYNetSyncGateExtraMask)) != 0)
+ 		{
+ 			if (sSYNetSyncVerifyDivergences == 0)
+ 			{
+@@ -1886,7 +2153,7 @@ void syNetSyncRecordTick(void)
+ 				sSYNetSyncVerifyColumnReported |= (1U << i);
+ 				port_log("SSB64 SyncTrace: FIRST DIVERGENCE tick=%u column=%s expected=0x%08X actual=0x%08X%s\n", tick,
+ 				         sSYNetSyncColumnNames[i], expected->column[i], rec.column[i],
+-				         ((SYNETSYNC_GATED_COLUMN_MASK & (1U << i)) != 0) ? "" : " (not gated)");
++				         (((SYNETSYNC_GATED_COLUMN_MASK | sSYNetSyncGateExtraMask) & (1U << i)) != 0) ? "" : " (not gated)");
+ 			}
+ 		}
+ 	}
+diff --git a/src/sys/audio.c b/src/sys/audio.c
+--- a/src/sys/audio.c
++++ b/src/sys/audio.c
+@@ -1,3 +1,5 @@
++#include <sys/netsync.h> /* Sloppi64 item 22 (m6-0012) */
++#include <stdint.h>
+ #include <string.h>
+ #include <sys/audio.h>
+ #include <sys/scheduler.h>
+@@ -1665,6 +1667,7 @@ extern u32 port_enhancement_shuffle_music(u32 requested_bgm);
+ // 0x80020AB4
+ s32 syAudioPlayBGM(s32 sngplayer, u32 bgm)
+ {
++    syNetSyncNoteBgm(1, (void *)(intptr_t)sngplayer, (s32)bgm); /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): per-tick bgm column */
+ #if defined(PORT) && defined(REGION_REMIX)
+     if (gmRemixToggle(play_music) == 0)
+     {
+@@ -1819,6 +1822,7 @@ s32 syAudioPlayFGM(u32 fgm)
+ {
+     s32 i;
+ 
++
+ #ifdef PORT
+     if (syAudioHasSoundPlayers() == FALSE)
+     {
+diff --git a/src/libultra/n_audio/n_env.c b/src/libultra/n_audio/n_env.c
+--- a/src/libultra/n_audio/n_env.c
++++ b/src/libultra/n_audio/n_env.c
+@@ -5347,6 +5347,8 @@ ALWhatever8009EDD0_siz34* func_80026A10_27610(u16 id)
+ 
+ ALWhatever8009EDD0_siz34* func_800269C0_275C0(u16 id)
+ {
++  extern void syNetSyncNoteFgm(unsigned int kind, unsigned int fgm_id);
++  syNetSyncNoteFgm(2, id); /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): per-tick fgm column */
+   g_port_current_is_voice = (id >= 0x135) ? 1 : 0; // LUS: Tag the thread!
+ 
+   {
+diff --git a/src/libultra/n_audio/n_cspsetvol.c b/src/libultra/n_audio/n_cspsetvol.c
+--- a/src/libultra/n_audio/n_cspsetvol.c
++++ b/src/libultra/n_audio/n_cspsetvol.c
+@@ -22,6 +22,8 @@
+ 
+ void n_alCSPSetVol(N_ALCSPlayer *seqp, s16 vol)
+ {
++    extern void syNetSyncNoteBgm(unsigned int kind, void *player, int value);
++    syNetSyncNoteBgm(2, seqp, vol); /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): per-tick bgm column (game thread only) */
+     N_ALEvent       evt;
+ 
+     evt.type            = AL_SEQP_VOL_EVT;
+diff --git a/src/libultra/n_audio/n_cspstop.c b/src/libultra/n_audio/n_cspstop.c
+--- a/src/libultra/n_audio/n_cspstop.c
++++ b/src/libultra/n_audio/n_cspstop.c
+@@ -22,6 +22,8 @@
+ 
+ void n_alCSPStop(N_ALCSPlayer *seqp)
+ {
++    extern void syNetSyncNoteBgm(unsigned int kind, void *player, int value);
++    syNetSyncNoteBgm(3, seqp, 0); /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): per-tick bgm column (game thread only) */
+     N_ALEvent     evt;
+ 
+     evt.type = AL_SEQP_STOPPING_EVT;                    
+diff --git a/src/sys/taskman.c b/src/sys/taskman.c
+--- a/src/sys/taskman.c
++++ b/src/sys/taskman.c
+@@ -1,5 +1,6 @@
+ #include "common.h"
+ #include <sys/taskman.h>
++#include <sys/netsync.h>
+ 
+ #include <sys/debug.h>
+ #include <sys/main.h>
+@@ -709,6 +710,8 @@ void func_800053CC()
+ {
+ 	s32 a0;
+ 	s32 diffs;
++
++	syNetSyncNoteDisplayLists(); /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): per-tick dl column */
+ 	s32 i;
+ 	s32 dl_id;
+ 	Gfx *cmdPtr;

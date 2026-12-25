@@ -1,0 +1,28 @@
+--- a/src/ft/ftdisplaymain.c
++++ b/src/ft/ftdisplaymain.c
+@@ -1333,6 +1333,8 @@
+ }
+ #endif
+
++extern void rmxSizeDisplayCamera(FTStruct *fp, Vec3f *position);
++
+ // 0x800F293C - WARNING: Fake match. dist snaps to sp114, cannot make room on stack to align it.
+ void ftDisplayMainProcDisplay(GObj *fighter_gobj)
+ {
+@@ -1412,6 +1414,7 @@
+                 break;
+
+             default:
++#ifndef SRD_OVERRIDE_rmxSizeDisplayCamera /* Sloppi64 twin replaces this site */
+                 ft_pos = fp->joints[nFTPartsJointTopN]->translate.vec.f;
+ #ifdef REGION_REMIX
+                 /* Size.asm adjust_camera_center_point_._2 (RAM 0x800F2A5C) */
+@@ -1457,5 +1460,8 @@
+                     syVectorAdd3D(&ft_pos, &ft_pos - 2);
+                 }
+             #endif
++#else
++                rmxSizeDisplayCamera(fp, &ft_pos);
++#endif
+
+                 func_ovl2_800EB924(CObjGetStruct(gGMCameraGObj), gGMCameraMatrix, &ft_pos, &cam_pos_x, &cam_pos_y);

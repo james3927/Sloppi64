@@ -1,0 +1,15 @@
+diff --git a/src/it/itremix/itremixbasketball.c b/src/it/itremix/itremixbasketball.c
+--- a/src/it/itremix/itremixbasketball.c
++++ b/src/it/itremix/itremixbasketball.c
+@@ -527,5 +527,4 @@
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+-    ITRemixBasketballVars *vars = itRemixBasketballGetVars(item_gobj);
+     DObj *joint = DObjGetStruct(item_gobj);
+     f32 speed = itRemixBasketballGetSpeed(ip);
+@@ -533,4 +532,5 @@
+     if (ip->kind == ITREMIX_BASKETBALL_KIND)
+     {
++        ITRemixBasketballVars *vars = itRemixBasketballGetVars(item_gobj);
+         if (speed >= ITREMIX_BASKETBALL_BOUNCE_SCALE_SPEED)
+         {

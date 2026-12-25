@@ -1,0 +1,83 @@
+diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -6,6 +6,7 @@
+ #ifdef REGION_REMIX
+ #include "remix/remix_roster_data.h"
+ #include "ft/ftremix/ftremixhooks.h"
++#include "sc/sc1pmode/sc1premixmodename.h"
+ #include "ft/ftremix/ftremixinitialarmor.h"
+ #include "ft/ftremix/ftremixkirbyhooks.h"
+ #include "ft/ftremix/ftremixpartimage.h"
+@@ -622,6 +623,22 @@
+ void ftManagerDestroyFighterWeapons(GObj *fighter_gobj);
+ #endif /* SRD_OVERRIDE_ftManagerDestroyFighterWeapons */
+ 
++#ifdef REGION_REMIX
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0014): SinglePlayerModes.player_percent stores the facing (the displaced vanilla line) and gives the
++ * starting percent: the desc's, or All-Star's carried percent for the maintainer player who is not the enemy port. BSR
++ * puts the All-Star percent into desc->damage at the call (sc1pgame.c, sc1PRemixAllstarPlayerDamage), so the default
++ * keeps the vanilla lines; the twin (the N64-verified C) reads the mode, the enemy port, the carried percent and the
++ * scene player through accessors (sc1premixallstar.c, pc/bind/homes.csv). The entry $t7 is the hook's ALLSTAR_ID. */
++s32 rmxSPPlayerPercent(FTStruct *fp, FTDesc *spawn, s32 t6, s32 t7);
++#ifndef SRD_OVERRIDE_rmxSPPlayerPercent /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++s32 rmxSPPlayerPercent(FTStruct *fp, FTDesc *spawn, s32 t6, s32 t7)
++{
++    fp->lr = t6;
++    return spawn->damage;
++}
++#endif /* SRD_OVERRIDE_rmxSPPlayerPercent */
++#endif
++
+ // 0x800D79F0
+ void ftManagerInitFighter(GObj *fighter_gobj, FTDesc *desc)
+ {
+@@ -629,8 +646,12 @@
+     FTAttributes *attr = fp->attr;
+     f32 scale;
+ 
++#ifdef REGION_REMIX
++    fp->percent_damage = rmxSPPlayerPercent(fp, desc, desc->lr, SC1PREMIX_MODE_ALLSTAR); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0014) */
++#else
+     fp->lr = desc->lr;
+     fp->percent_damage = desc->damage;
++#endif
+ 
+     if (fp->pkind != nFTPlayerKindDemo)
+     {
+diff --git a/src/sc/sc1pmode/sc1premixallstar.c b/src/sc/sc1pmode/sc1premixallstar.c
+--- a/src/sc/sc1pmode/sc1premixallstar.c
++++ b/src/sc/sc1pmode/sc1premixallstar.c
+@@ -390,3 +390,32 @@
+ }
+ 
+ #endif
++
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0014): accessors for the SinglePlayerModes.player_percent twin (pc/bind/homes.csv). The mode and the
++ * enemy port are read fresh at each access (copies, like srdBsrVsRemixModeFlag); the carried percent is BSR's own
++ * storage; the scene byte 0x13 is gSCManagerSceneData.player. */
++void *srdBsrSPModeFlag(void)
++{
++    static s32 mode;
++
++    mode = sc1PRemixModeGet();
++    return &mode;
++}
++
++void *srdBsrSPEnemyPort(void)
++{
++    static s32 port;
++
++    port = sc1PRemixEnemyPortGet();
++    return &port;
++}
++
++void *srdBsrSPAllstarPercent(void)
++{
++    return &sSC1PRemixAllstarPercent;
++}
++
++void *srdBsrSceneByte13(void)
++{
++    return &gSCManagerSceneData.player;
++}

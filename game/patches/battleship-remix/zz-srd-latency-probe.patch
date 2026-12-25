@@ -1,0 +1,122 @@
+diff --git a/port/gameloop.cpp b/port/gameloop.cpp
+index 481f504..32b80b2 100644
+--- a/port/gameloop.cpp
++++ b/port/gameloop.cpp
+@@ -57,6 +57,9 @@ extern "C" bool port_drain_pending_menu_toggle(void);
+ #include "renderdoc_trigger.h"
+ #include "port_frame_profile.h"
+ 
++/* Input-latency probe (port/latency_probe.cpp): no-ops unless SSB64_LATENCY_LOG is set. */
++extern "C" void port_latency_mark(const char *stage, int frame, int btn);
++
+ /* Backbuffer screenshot capture — implemented in libultraship's DX11 backend.
+  * Returns 1 on success, 0 on failure (silent). Never throws. */
+ extern "C" int portFastCaptureBackbufferPNG(const char *path);
+@@ -734,6 +737,7 @@ void PortPushFrame(void)
+ 	/* Capture the wall-clock start of this PortPushFrame for the
+ 	 * frame-pacing fallback below. */
+ 	auto frameStart = std::chrono::steady_clock::now();
++	port_latency_mark("frame", sFrameCount, -1);
+ 
+ 	/* Pump SDL events so the window stays responsive and WindowIsRunning
+ 	 * detects the close button. HandleEvents also updates controller state. */
+@@ -775,6 +779,7 @@ void PortPushFrame(void)
+ 	 * Each thread runs until it yields at osRecvMesg(BLOCK) on empty queue. */
+ 	const auto logicStart = std::chrono::steady_clock::now();
+ 	port_resume_service_threads();
++	port_latency_mark("simend", sFrameCount, -1); /* sim tick and display-list build done */
+ 	const long long logic_us = std::chrono::duration_cast<std::chrono::microseconds>(
+ 		std::chrono::steady_clock::now() - logicStart).count();
+ 
+@@ -868,7 +873,9 @@ void PortPushFrame(void)
+ 			}
+ 		}
+ 	} else {
+-		port_drain_pending_display_list();
++		port_latency_mark("submit", sFrameCount, -1);
++		port_drain_pending_display_list(); /* DL walk, EndFrame, frame-limiter sleep, Present, latency wait */
++		port_latency_mark("present", sFrameCount, -1);
+ 	}
+ 	const long long render_us = std::chrono::duration_cast<std::chrono::microseconds>(
+ 		std::chrono::steady_clock::now() - renderStart).count();
+diff --git a/port/latency_probe.cpp b/port/latency_probe.cpp
+new file mode 100644
+index 0000000..b3b6227
+--- /dev/null
++++ b/port/latency_probe.cpp
+@@ -0,0 +1,75 @@
++/* Input-latency probe.
++ *
++ * SSB64_LATENCY_LOG=<path>: append one line per pipeline event, `LAT <stage> <host frame> <usec> [btn=<hex>]`,
++ * on a monotonic microsecond clock (QueryPerformanceCounter on Windows). Unset: every call returns at once.
++ * SSB64_LATENCY_PULSE=<n>: the local pad holds L for n/2 frames, then releases for n/2, during battle only, so runs
++ * are repeatable without a hand on the pad. It changes local input only, before netplay sees it, so peers stay in
++ * sync. Off by default.
++ *
++ * Measurement only: it changes nothing when the env vars are unset. */
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++
++static FILE *sLatFile = nullptr;
++static int sLatState = -1; /* -1 unknown, 0 off, 1 on */
++static int sLatPulse = 0;
++
++static int port_latency_on(void)
++{
++	if (sLatState < 0) {
++		const char *path = std::getenv("SSB64_LATENCY_LOG");
++		sLatState = 0;
++		if (path != nullptr && *path != '\0') {
++			sLatFile = std::fopen(path, "a");
++			if (sLatFile != nullptr) {
++				std::setvbuf(sLatFile, nullptr, _IOFBF, 1 << 16);
++				sLatState = 1;
++			}
++		}
++		const char *pulse = std::getenv("SSB64_LATENCY_PULSE");
++		sLatPulse = (pulse != nullptr) ? std::atoi(pulse) : 0;
++		if (sLatPulse < 2) {
++			sLatPulse = 0;
++		}
++	}
++	return sLatState;
++}
++
++static long long port_latency_now_us(void)
++{
++	return std::chrono::duration_cast<std::chrono::microseconds>(
++		std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++extern "C" int port_latency_enabled(void)
++{
++	return port_latency_on();
++}
++
++/* btn < 0: no button field. */
++extern "C" void port_latency_mark(const char *stage, int frame, int btn)
++{
++	if (port_latency_on() == 0) {
++		return;
++	}
++	const long long us = port_latency_now_us();
++	if (btn >= 0) {
++		std::fprintf(sLatFile, "LAT %s %d %lld btn=%04x\n", stage, frame, us, btn & 0xffff);
++	} else {
++		std::fprintf(sLatFile, "LAT %s %d %lld\n", stage, frame, us);
++	}
++	if ((frame % 600) == 0 && stage[0] == 'p' && stage[1] == 'r') {
++		std::fflush(sLatFile); /* "present": flush every ten seconds so a killed run keeps its log */
++	}
++}
++
++/* The pulse pattern for the local pad on a battle tick: buttons to OR in (L held), or 0. */
++extern "C" int port_latency_pulse_buttons(unsigned int tick)
++{
++	(void)port_latency_on(); /* reads SSB64_LATENCY_PULSE on first use */
++	if (sLatPulse == 0) {
++		return 0;
++	}
++	return ((tick / (unsigned int)(sLatPulse / 2)) % 2) ? 0x0020 /* L_TRIG */ : 0;
++}

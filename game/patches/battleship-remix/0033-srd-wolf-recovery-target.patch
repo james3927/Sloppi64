@@ -1,0 +1,50 @@
+diff --git a/tests/remix/test_ai_combat_rules.c b/tests/remix/test_ai_combat_rules.c
+--- a/tests/remix/test_ai_combat_rules.c
++++ b/tests/remix/test_ai_combat_rules.c
+@@ -116,12 +116,30 @@
+
+ static void testWolfUspActionAimsRecoveryUp(void)
+ {
+-    CHECK_TRUE(ftRemixAiRecoveryIsWolfUspAction(0xE4));
+-}
+-
+-static void testWolfIdleActionKeepsRecoveryTarget(void)
+-{
+-    CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(0xE5));
++    CHECK_TRUE(ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE3));
++    CHECK_TRUE(ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE4));
++    CHECK_TRUE(ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE6));
++    CHECK_TRUE(ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE8));
++}
++
++static void testOtherWolfActionsKeepRecoveryTarget(void)
++{
++    CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE2));
++    CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE5));
++    CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE7));
++    CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(REMIX_ID_WOLF, 0xE9));
++}
++
++static void testSharedActionNumbersKeepOtherFightersRecoveryTargets(void)
++{
++    const int kinds[] = { REMIX_ID_FOX, REMIX_ID_JFOX, REMIX_ID_FALCO, REMIX_ID_SLIPPY };
++    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
++    {
++        CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(kinds[i], 0xE3));
++        CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(kinds[i], 0xE4));
++        CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(kinds[i], 0xE6));
++        CHECK_EQ(0, ftRemixAiRecoveryIsWolfUspAction(kinds[i], 0xE8));
++    }
+ }
+
+ static void testNspChargeActionMatchesItsCharge(void)
+@@ -187,7 +205,8 @@
+     RUN_TEST(testTargetNearLeftEdgeIsClampedToPaddedLeft);
+     RUN_TEST(testTargetNearRightEdgeIsClampedToPaddedRight);
+     RUN_TEST(testWolfUspActionAimsRecoveryUp);
+-    RUN_TEST(testWolfIdleActionKeepsRecoveryTarget);
++    RUN_TEST(testOtherWolfActionsKeepRecoveryTarget);
++    RUN_TEST(testSharedActionNumbersKeepOtherFightersRecoveryTargets);
+     RUN_TEST(testNspChargeActionMatchesItsCharge);
+     RUN_TEST(testNegativeChargeActionNeverMatches);
+     RUN_TEST(testPikachuVanillaInClassicMode);

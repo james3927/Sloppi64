@@ -1,0 +1,192 @@
+diff --git a/src/ft/ftremix/banjo/ftremixbanjonsp.c b/src/ft/ftremix/banjo/ftremixbanjonsp.c
+--- a/src/ft/ftremix/banjo/ftremixbanjonsp.c
++++ b/src/ft/ftremix/banjo/ftremixbanjonsp.c
+@@ -169,6 +169,7 @@ static void ftRemixBanjoNSPAirBeginInitial(GObj *fighter_gobj)
+ }
+ 
+ /* BanjoNSP.air_begin_transition_: moves a grounded begin to the aerial begin. */
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPAirBeginTransition
+ static void ftRemixBanjoNSPAirBeginTransition(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -177,8 +178,12 @@ static void ftRemixBanjoNSPAirBeginTransition(GObj *fighter_gobj)
+     ftPhysicsClampAirVelXMax(fp);
+     ftRemixBanjoNSPSetStatusColAnim(fighter_gobj, nFTRemixBanjoStatusNSPAirBegin, nFTRemixBanjoKirbyStatusNSPAirBegin, fighter_gobj->anim_frame);
+ }
++#else
++extern void ftRemixBanjoNSPAirBeginTransition(GObj *fighter_gobj);
++#endif
+ 
+ /* BanjoNSP.ground_begin_transition_: moves an aerial begin to the grounded begin. */
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPGroundBeginTransition
+ static void ftRemixBanjoNSPGroundBeginTransition(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -186,6 +191,9 @@ static void ftRemixBanjoNSPGroundBeginTransition(GObj *fighter_gobj)
+     mpCommonSetFighterGround(fp);
+     ftRemixBanjoNSPSetStatusColAnim(fighter_gobj, nFTRemixBanjoStatusNSPGroundBegin, nFTRemixBanjoKirbyStatusNSPGroundBegin, fighter_gobj->anim_frame);
+ }
++#else
++extern void ftRemixBanjoNSPGroundBeginTransition(GObj *fighter_gobj);
++#endif
+ 
+ /* BanjoNSP.air_shoot_forward_transition_ */
+ static void ftRemixBanjoNSPAirShootForwardTransition(GObj *fighter_gobj)
+@@ -202,18 +210,26 @@ static void ftRemixBanjoNSPAirShootBackwardTransition(GObj *fighter_gobj)
+ }
+ 
+ /* BanjoNSP.ground_shoot_forward_transition_ */
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPGroundShootForwardTransition
+ static void ftRemixBanjoNSPGroundShootForwardTransition(GObj *fighter_gobj)
+ {
+     mpCommonSetFighterGround(ftGetStruct(fighter_gobj));
+     ftRemixBanjoNSPSetStatusColAnim(fighter_gobj, nFTRemixBanjoStatusNSPGroundForward, nFTRemixBanjoKirbyStatusNSPGroundForward, fighter_gobj->anim_frame);
+ }
++#else
++extern void ftRemixBanjoNSPGroundShootForwardTransition(GObj *fighter_gobj);
++#endif
+ 
+ /* BanjoNSP.ground_shoot_backward_transition_ */
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPGroundShootBackwardTransition
+ static void ftRemixBanjoNSPGroundShootBackwardTransition(GObj *fighter_gobj)
+ {
+     mpCommonSetFighterGround(ftGetStruct(fighter_gobj));
+     ftRemixBanjoNSPSetStatusColAnim(fighter_gobj, nFTRemixBanjoStatusNSPGroundBackward, nFTRemixBanjoKirbyStatusNSPGroundBackward, fighter_gobj->anim_frame);
+ }
++#else
++extern void ftRemixBanjoNSPGroundShootBackwardTransition(GObj *fighter_gobj);
++#endif
+ 
+ /* Ground shoot initial (asm copy of 0x8015DA60): no state change, the status starts at the current frame. */
+ static void ftRemixBanjoNSPGroundShootInitial(GObj *fighter_gobj, s32 banjo_status, s32 kirby_status)
+@@ -345,18 +361,27 @@ static sb32 ftRemixBanjoNSPEggUpdate(GObj *egg_gobj, const FTRemixBanjoEggProps
+ }
+ 
+ /* BanjoNSP.forward_egg_main_ */
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPForwardEggProcUpdate
+ static sb32 ftRemixBanjoNSPForwardEggProcUpdate(GObj *egg_gobj)
+ {
+     return ftRemixBanjoNSPEggUpdate(egg_gobj, &sFTRemixBanjoForwardEggProps);
+ }
++#else
++extern sb32 ftRemixBanjoNSPForwardEggProcUpdate(GObj *egg_gobj);
++#endif
+ 
+ /* BanjoNSP.backward_egg_main_ */
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPBackwardEggProcUpdate
+ static sb32 ftRemixBanjoNSPBackwardEggProcUpdate(GObj *egg_gobj)
+ {
+     return ftRemixBanjoNSPEggUpdate(egg_gobj, &sFTRemixBanjoBackwardEggProps);
+ }
++#else
++extern sb32 ftRemixBanjoNSPBackwardEggProcUpdate(GObj *egg_gobj);
++#endif
+ 
+ /* BanjoNSP.egg_destruction_: removes the egg with a smoke effect (hurtbox, shield, set-off and absorb procs). */
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPEggDestruction
+ static sb32 ftRemixBanjoNSPEggDestruction(GObj *egg_gobj)
+ {
+     DObj *egg_dobj = DObjGetStruct(egg_gobj);
+@@ -364,6 +389,9 @@ static sb32 ftRemixBanjoNSPEggDestruction(GObj *egg_gobj)
+     efManagerDustExpandSmallMakeEffect(&egg_dobj->translate.vec.f, 1.0F);
+     return TRUE;
+ }
++#else
++extern sb32 ftRemixBanjoNSPEggDestruction(GObj *egg_gobj);
++#endif
+ 
+ /* Fills an egg weapon descriptor from the fighter's special file (asm forward/backward_egg_projectile_struct). */
+ static void ftRemixBanjoNSPFillEggDesc(WPDesc *egg_desc, FTStruct *fp, sb32 (*proc_update)(GObj *), sb32 (*proc_map)(GObj *))
+@@ -417,33 +445,61 @@ static void ftRemixBanjoNSPCreateEgg(GObj *fighter_gobj, FTStruct *fp, Vec3f *sp
+     ftRemixBanjoNSPInitEgg(egg_gobj, fp, props);
+ }
+ 
++#ifdef SRD_OVERRIDE_ftRemixBanjoNSPEggStageSetting
++extern s32 ftRemixBanjoNSPEggStageSetting(GObj *fighter_gobj, Vec3f *origin);
++
++void srdBsrBanjoForwardEggDesc(WPDesc *desc, FTStruct *fp)
++{
++    ftRemixBanjoNSPFillEggDesc(desc, fp, ftRemixBanjoNSPForwardEggProcUpdate, itLGunWeaponAmmoProcMap);
++}
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixBanjoNSPEggPoopStageSetting
++extern GObj *ftRemixBanjoNSPEggPoopStageSetting(GObj *fighter_gobj, Vec3f *origin);
++
++void srdBsrBanjoBackwardEggDesc(WPDesc *desc, FTStruct *fp)
++{
++    ftRemixBanjoNSPFillEggDesc(desc, fp, ftRemixBanjoNSPBackwardEggProcUpdate, wpMarioFireballProcMap);
++}
++#endif
++
+ /* The verified shoot callbacks already applied the head offset and cleared Z. */
+ #ifdef SRD_OVERRIDE_ftRemixBanjoNSPShootForwardProcUpdate
+ void srdBsrBanjoNSPForwardEgg(GObj *fighter_gobj, Vec3f *origin)
+ {
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPEggStageSetting
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     WPDesc egg_desc;
+ 
+     ftRemixBanjoNSPFillEggDesc(&egg_desc, fp, ftRemixBanjoNSPForwardEggProcUpdate, itLGunWeaponAmmoProcMap);
+     ftRemixBanjoNSPCreateEgg(fighter_gobj, fp, origin, &egg_desc, &sFTRemixBanjoForwardEggProps);
++#else
++    (void)ftRemixBanjoNSPEggStageSetting(fighter_gobj, origin);
++#endif
+ }
+ #endif
+ 
+ #ifdef SRD_OVERRIDE_ftRemixBanjoNSPShootBackwardProcUpdate
+ void srdBsrBanjoNSPBackwardEgg(GObj *fighter_gobj, Vec3f *origin)
+ {
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPEggPoopStageSetting
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     WPDesc egg_desc;
+ 
+     ftRemixBanjoNSPFillEggDesc(&egg_desc, fp, ftRemixBanjoNSPBackwardEggProcUpdate, wpMarioFireballProcMap);
+     ftRemixBanjoNSPCreateEgg(fighter_gobj, fp, origin, &egg_desc, &sFTRemixBanjoBackwardEggProps);
++#else
++    (void)ftRemixBanjoNSPEggPoopStageSetting(fighter_gobj, origin);
++#endif
+ }
+ #endif
+ 
+ /* Forward egg spawn: starts at Kazooie's head, offset left by 40 units, and lower by 160 units for non-Banjo fighters. */
+ static void ftRemixBanjoNSPSpawnForwardEgg(GObj *fighter_gobj, FTStruct *fp)
+ {
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPEggStageSetting
+     WPDesc egg_desc;
++#endif
+     Vec3f spawn_pos = { BANJO_NSP_FORWARD_EGG_OFFSET_X, 0.0F, 0.0F };
+ 
+     if (fp->fkind != REMIX_ID_BANJO)
+@@ -452,20 +508,30 @@ static void ftRemixBanjoNSPSpawnForwardEgg(GObj *fighter_gobj, FTStruct *fp)
+     }
+     gmCollisionGetFighterPartsWorldPosition(fp->joints[BANJO_NSP_HEAD_JOINT], &spawn_pos);
+     spawn_pos.z = 0.0F;
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPEggStageSetting
+     ftRemixBanjoNSPFillEggDesc(&egg_desc, fp, ftRemixBanjoNSPForwardEggProcUpdate, itLGunWeaponAmmoProcMap);
+     ftRemixBanjoNSPCreateEgg(fighter_gobj, fp, &spawn_pos, &egg_desc, &sFTRemixBanjoForwardEggProps);
++#else
++    (void)ftRemixBanjoNSPEggStageSetting(fighter_gobj, &spawn_pos);
++#endif
+ }
+ 
+ /* Backward egg spawn: starts at Kazooie's head with no offset. */
+ static void ftRemixBanjoNSPSpawnBackwardEgg(GObj *fighter_gobj, FTStruct *fp)
+ {
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPEggPoopStageSetting
+     WPDesc egg_desc;
++#endif
+     Vec3f spawn_pos = { 0.0F, 0.0F, 0.0F };
+ 
+     gmCollisionGetFighterPartsWorldPosition(fp->joints[BANJO_NSP_HEAD_JOINT], &spawn_pos);
+     spawn_pos.z = 0.0F;
++#ifndef SRD_OVERRIDE_ftRemixBanjoNSPEggPoopStageSetting
+     ftRemixBanjoNSPFillEggDesc(&egg_desc, fp, ftRemixBanjoNSPBackwardEggProcUpdate, wpMarioFireballProcMap);
+     ftRemixBanjoNSPCreateEgg(fighter_gobj, fp, &spawn_pos, &egg_desc, &sFTRemixBanjoBackwardEggProps);
++#else
++    (void)ftRemixBanjoNSPEggPoopStageSetting(fighter_gobj, &spawn_pos);
++#endif
+ }
+ 
+ /* BanjoNSP.shoot_forward_main_: spawns the egg when temp variable 1 is set, then ends the move at animation end. */

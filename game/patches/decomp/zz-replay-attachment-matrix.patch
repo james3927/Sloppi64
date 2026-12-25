@@ -1,0 +1,61 @@
+diff --git a/src/lb/lbcommon.c b/src/lb/lbcommon.c
+--- a/src/lb/lbcommon.c
++++ b/src/lb/lbcommon.c
+@@ -1903,12 +1903,36 @@
+     }
+ }
+ 
++/* Drawing an attached item can populate fighter collision matrices. A
++ * rollback skips the draw, so the next hitlag effect would take a different
++ * rounding path through gmCollisionGetFighterPartsWorldPosition. Preserve
++ * each ancestor's cache while still using the original matrix for display. */
++#include <string.h>
++static void srdDrawAttachmentChain(Mtx44f mtx, DObj *joint, DObj *node)
++{
++    if (node == DOBJ_PARENT_NULL)
++    {
++        func_ovl0_800C9A38(mtx, joint);
++        return;
++    }
++    FTParts *parts = ftGetParts(node);
++    FTParts saved;
++    memcpy(&saved, parts, sizeof(saved));
++    srdDrawAttachmentChain(mtx, joint, node->parent);
++    memcpy(parts, &saved, sizeof(saved));
++}
++
++void srdDrawAttachmentMatrix(Mtx44f mtx, DObj *joint)
++{
++    srdDrawAttachmentChain(mtx, joint, joint);
++}
++
+ // 0x800C9F30
+ sb32 func_ovl0_800C9F30(Mtx *mtx, DObj *dobj, Gfx **dls)
+ {
+     Mtx44f f;
+ 
+-    func_ovl0_800C9A38(f, dobj->user_data.p);
++    srdDrawAttachmentMatrix(f, dobj->user_data.p);
+     syMatrixF2LFixedW(&f, mtx);
+     
+     return 0;
+@@ -1929,7 +1953,7 @@
+     FTStruct *fp = ftGetStruct(attach_dobj->parent_gobj);
+     Mtx44f f;
+     
+-    func_ovl0_800C9A38(f, attach_dobj);
++    srdDrawAttachmentMatrix(f, attach_dobj);
+     
+     if (fp->shuffle_tics != 0)
+     {
+diff --git a/src/lb/lbcommon.h b/src/lb/lbcommon.h
+--- a/src/lb/lbcommon.h
++++ b/src/lb/lbcommon.h
+@@ -91,6 +91,7 @@
+ extern sb32 lbCommonFighterPartsFuncMatrix(Mtx *mtx, DObj *dobj, Gfx **dls);
+ extern sb32 func_ovl0_800C994C(Mtx *mtx, DObj *dobj, Gfx **dls);
+ extern sb32 func_ovl0_800C99CC(Mtx *mtx, DObj *dobj, Gfx **dls);
++extern void srdDrawAttachmentMatrix(Mtx44f mtx, DObj *joint);
+ extern void func_ovl0_800C9A38(Mtx44f mtx, DObj *dobj);
+ extern sb32 func_ovl0_800C9F30(Mtx *mtx, DObj *dobj, Gfx **dls);
+ extern sb32 func_ovl0_800C9F70(Mtx *mtx, DObj *dobj, Gfx **dls);

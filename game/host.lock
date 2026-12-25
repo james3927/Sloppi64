@@ -1,0 +1,6 @@
+# The upstream projects the game is built from, each at one exact commit: <folder> <repository> <commit>.
+# build.py checks out these commits and nothing else. Changing one changes the game: rebuild, and test it, for every player.
+. https://github.com/lucasliet/BattleShip-remix.git 273b312967943edc35181f72fcad18e563d9c382
+libultraship https://github.com/lucasliet/libultraship-remix.git fea74fc619d984bf9f2990ee14d585819464d86b
+torch https://github.com/lucasliet/Torch-remix.git 80535fb29c98353869e118b49ae7715cb5fa2fe2
+decomp https://github.com/lucasliet/ssb-decomp-re-remix.git 43891438b86aa24be2e8690577684026c363ea5b

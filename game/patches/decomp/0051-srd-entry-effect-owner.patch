@@ -1,0 +1,123 @@
+--- a/src/ft/ftremix/ftremixsizeentrygfx.c
++++ b/src/ft/ftremix/ftremixsizeentrygfx.c
+@@ -42,20 +42,13 @@
+ }
+
+-/** Multiplier of the fighter that owns a wrapped entry gfx, stored by the maker in EFStruct fighter_gobj. */
+-static f32 ftRemixSizeEntryOwnerMultiplier(GObj *effect_gobj)
+-{
+-    return ftRemixSizeGetMultiplier(ftGetStruct(efGetStruct(effect_gobj)->fighter_gobj)->player);
+-}
+-
+ /**
+  * Update of the wrapped entry gfx, Size.asm entry.gfx_._link_ground_gfx update_routine_: the vanilla update 0x800FD524
+  * (efManagerNoStructProcUpdate), then the three scale axes of the top joint times the multiplier, and for Banjo the z
+- * offset of the top joint as well. The EFStruct stands for the asm special struct stored in the gfx object.
++ * offset of the top joint as well. The owner is private to the effect's root DObj.
+  */
+ static void ftRemixSizeEntryGroundGfxProcUpdate(GObj *effect_gobj)
+ {
+-    EFStruct *ep = efGetStruct(effect_gobj);
+-    FTStruct *fp = ftGetStruct(ep->fighter_gobj);
+     DObj *top_joint = DObjGetStruct(effect_gobj);
++    FTStruct *fp = top_joint->user_data.p;
+     f32 multiplier = ftRemixSizeGetMultiplier(fp->player);
+
+@@ -64,5 +57,5 @@
+     if (effect_gobj->anim_frame <= 0.0F)
+     {
+-        efManagerSetPrevStructAlloc(ep);
++        top_joint->user_data.p = NULL;
+         gcEjectGObj(effect_gobj);
+
+@@ -83,7 +76,7 @@
+ static void ftRemixSizeEntryBeamProcUpdate(GObj *effect_gobj)
+ {
+-    EFStruct *ep = efGetStruct(effect_gobj);
+     DObj *top_joint = DObjGetStruct(effect_gobj);
+-    f32 multiplier = ftRemixSizeEntryOwnerMultiplier(effect_gobj);
++    FTStruct *fp = top_joint->user_data.p;
++    f32 multiplier = ftRemixSizeGetMultiplier(fp->player);
+
+     gcPlayAnimAll(effect_gobj);
+@@ -91,5 +84,5 @@
+     if (effect_gobj->anim_frame <= 0.0F)
+     {
+-        efManagerSetPrevStructAlloc(ep);
++        top_joint->user_data.p = NULL;
+         gcEjectGObj(effect_gobj);
+
+@@ -100,24 +93,29 @@
+ }
+
+-/**
+- * Makes an entry gfx whose effect desc has an EFStruct and a Remix update, and binds the entering fighter to it.
+- * make_effect reads desc, so the desc is changed only for the duration of the call. Returns NULL when no effect is made.
+- */
+-static GObj* ftRemixSizeEntryMakeWrapped(EFDesc *desc, GObj* (*make_effect)(Vec3f*), FTStruct *fp, void (*proc_update)(GObj*))
+-{
+-    EFDesc saved = *desc;
+-    GObj *effect_gobj;
+-
+-    desc->flags |= EFFECT_FLAG_USERDATA;
+-    desc->proc_update = proc_update;
+-    effect_gobj = make_effect(&fp->entry_pos);
+-    *desc = saved;
+-
+-    if (effect_gobj == NULL)
+-    {
+-        return NULL;
+-    }
+-    efGetStruct(effect_gobj)->fighter_gobj = fp->fighter_gobj;
+-
++/* Preserve the one-shot setup and process priority of efManagerFuncRun. */
++static void ftRemixSizeEntryGroundFuncRun(GObj *effect_gobj)
++{
++    gcAddGObjProcess(effect_gobj, ftRemixSizeEntryGroundGfxProcUpdate, nGCProcessKindFunc, 3);
++    effect_gobj->func_run = NULL;
++}
++
++static void ftRemixSizeEntryBeamFuncRun(GObj *effect_gobj)
++{
++    gcAddGObjProcess(effect_gobj, ftRemixSizeEntryBeamProcUpdate, nGCProcessKindFunc, 3);
++    effect_gobj->func_run = NULL;
++}
++
++/* Size.asm at 0x805066CC and 0x80506580 uses storage in the entry object.
++ * Leave GObj user_data empty so ftParamRunProcEffect cannot return this
++ * owner to the EFStruct pool. This effect owns the DObj for its lifetime. */
++static GObj* ftRemixSizeEntryMakeWrapped(GObj* (*make_effect)(Vec3f*), FTStruct *fp, void (*func_run)(GObj*))
++{
++    GObj *effect_gobj = make_effect(&fp->entry_pos);
++
++    if (effect_gobj != NULL)
++    {
++        DObjGetStruct(effect_gobj)->user_data.p = fp;
++        effect_gobj->func_run = func_run;
++    }
+     return effect_gobj;
+ }
+@@ -150,6 +148,6 @@
+ GObj* ftRemixSizeEntryMakeLinkWave(FTStruct *fp)
+ {
+-    GObj *effect_gobj = ftRemixSizeEntryMakeWrapped(&dEFManagerLinkEntryWaveEffectDesc, efManagerLinkEntryWaveMakeEffect, fp,
+-                                                    ftRemixSizeEntryGroundGfxProcUpdate);
++    GObj *effect_gobj = ftRemixSizeEntryMakeWrapped(efManagerLinkEntryWaveMakeEffect, fp,
++                                                    ftRemixSizeEntryGroundFuncRun);
+     const DObjDesc *top_desc;
+
+@@ -186,10 +184,10 @@
+     {
+     case REMIX_ID_MARINA:
+-        return ftRemixSizeEntryMakeWrapped(&dEFManagerLinkEntryBeamEffectDesc, efManagerLinkEntryBeamMakeEffect, fp,
+-                                           ftRemixSizeEntryGroundGfxProcUpdate);
++        return ftRemixSizeEntryMakeWrapped(efManagerLinkEntryBeamMakeEffect, fp,
++                                           ftRemixSizeEntryGroundFuncRun);
+     case REMIX_ID_GOEMON:
+     case REMIX_ID_EBI:
+-        return ftRemixSizeEntryMakeWrapped(&dEFManagerLinkEntryBeamEffectDesc, efManagerLinkEntryBeamMakeEffect, fp,
+-                                           ftRemixSizeEntryBeamProcUpdate);
++        return ftRemixSizeEntryMakeWrapped(efManagerLinkEntryBeamMakeEffect, fp,
++                                           ftRemixSizeEntryBeamFuncRun);
+     default:
+         break;

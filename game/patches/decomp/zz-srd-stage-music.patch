@@ -1,0 +1,90 @@
+--- a/src/mp/mpcollision.c
++++ b/src/mp/mpcollision.c
+@@ -4172,4 +4172,19 @@
+         }
+     }
++#else
++void mpCollisionInitGroundData(void);
++
++/* The stage descriptor and endian fixups are native. Expose the same
++ * fixup blocks at their original points in the selected parent. */
++GRFileInfo srdBsrStageFile(void)
++{
++    s32 kind = gSCManagerBattleState->gkind;
++
++    return grRemixIsCustomKind(kind) ? grRemixGetGroundFileInfo(kind) : dMPCollisionGroundFileInfos[kind];
++}
++
++void srdBsrStageFixObjects(MPGeometryData *gdata)
++{
++#endif
+ #ifdef PORT
+     // Fix u16 fields corrupted by blanket u32 byte-swap (u16 pairs within
+@@ -4178,4 +4193,5 @@
+     portFixupStructU16(gdata, 20, 1);  // mapobj_count   (word at offset 20)
+ #endif
++#ifndef SRD_OVERRIDE_mpCollisionInitGroundData
+     gMPCollisionVertexData  = (MPVertexPosContainer*)PORT_RESOLVE(gdata->vertex_data);
+     gMPCollisionVertexIDs   = (MPVertexArray*)PORT_RESOLVE(gdata->vertex_id);
+@@ -4183,4 +4199,5 @@
+     gMPCollisionMapObjs     = (MPMapObjContainer*)PORT_RESOLVE(gdata->mapobjs);
+
++#endif
+ #ifdef PORT
+     // Fix all-u16 map object data (MPMapObjData = u16 kind + Vec2h pos = 6 bytes each)
+@@ -4234,5 +4251,12 @@
+ #endif
+
++#ifdef SRD_OVERRIDE_mpCollisionInitGroundData
++}
++
++void srdBsrStageFixLines(void)
++{
++#else
+     gMPCollisionLinesNum = mpCollisionAllocLinesGetCountTotal();
++#endif
+
+ #ifdef PORT
+@@ -4286,4 +4310,7 @@
+ #endif
+
++#ifdef SRD_OVERRIDE_mpCollisionInitGroundData
++}
++#else
+     mpCollisionInitLineIDsAll();
+     mpCollisionAllocVertexInfo();
+@@ -4301,6 +4328,4 @@
+     mpCollisionFixGroundDataLayout(gMPCollisionGroundData);
+ }
+-#else
+-void mpCollisionInitGroundData(void);
+ #endif /* SRD_OVERRIDE_mpCollisionInitGroundData */
+
+--- a/src/gr/grremix/grremixstagebgm.c
++++ b/src/gr/grremix/grremixstagebgm.c
+@@ -213,4 +213,25 @@
+ }
+
++#ifdef SRD_OVERRIDE_mpCollisionInitGroundData
++#include <mp/map.h>
++/* Feed the same scene and controller state to the M6 picker in both
++ * builds. The parent owns the subsequent random selection and commit. */
++void srdBsrStageAlternate(s32 *salty, s32 *applies, u32 *default_track, s32 *disabled)
++{
++    GMRemixBgmStagePick pick;
++
++    *salty = gmRemixGameEndIsSaltyRunback();
++    *applies = grRemixStageBgmAppliesToScene();
++    if (*applies == FALSE)
++    {
++        *disabled = TRUE;
++        return;
++    }
++    srdBsrBgmAlternateMusic(gSCManagerBattleState->gkind, gMPCollisionGroundData->bgm_id, *salty, default_track, &pick);
++    gMPCollisionGroundData->bgm_id = pick.track;
++    *disabled = pick.random_disabled;
++}
++#endif
++
+ u32 grRemixGetStageBGM(s32 gkind, u32 file_bgm)
+ {

@@ -1,0 +1,14 @@
+diff --git a/src/ft/ftremix/banjo/ftremixbanjousp.c b/src/ft/ftremix/banjo/ftremixbanjousp.c
+--- a/src/ft/ftremix/banjo/ftremixbanjousp.c
++++ b/src/ft/ftremix/banjo/ftremixbanjousp.c
+@@ -138,3 +138,10 @@
++/* BanjoUSP.wall_splat_initial_ leaves the fighter data in s0 for Size's _wall_bounce.
++ * The callee twin passes the owning GObj explicitly to the same host effect and size hook. */
++void srdBsrBanjoUSPWallBounce(Vec3f *pos, s32 index, f32 angle, GObj *fighter_gobj)
++{
++    ftRemixSizeAttachGroundGfx(efManagerImpactWaveMakeEffect(pos, index, angle), fighter_gobj);
++}
++
+ /* BanjoUSP.wall_splat_initial_: starts the wall splat status and the quake. */
+ static void ftRemixBanjoUSPWallSplatSetStatus(GObj *fighter_gobj, Vec3f *wall_angle)
+ {

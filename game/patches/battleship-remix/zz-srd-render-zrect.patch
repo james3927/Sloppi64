@@ -1,0 +1,54 @@
+diff --git a/port/remix/remix_hud_layer_rules.c b/port/remix/remix_hud_layer_rules.c
+--- a/port/remix/remix_hud_layer_rules.c
++++ b/port/remix/remix_hud_layer_rules.c
+@@ -8,6 +8,7 @@
+ 
+ #include "remix_font_layout.h"
+ #ifdef PORT
++#include "remix_render_rect.h"
+ #include "remix_render_string.h"
+ #endif
+ 
+@@ -126,10 +127,18 @@
+     int ulx = (int)x;
+     int uly = (int)y;
+ 
++#ifdef PORT
++    srdRenderRectBounds(ulx, uly, (int)width, (int)height, pixels);
++    pixels->ulx = heldTo(pixels->ulx, 0, REMIX_HUD_LAYER_FRAME_WIDTH);
++    pixels->uly = heldTo(pixels->uly, 0, REMIX_HUD_LAYER_FRAME_HEIGHT);
++    pixels->lrx = heldTo(pixels->lrx, 0, REMIX_HUD_LAYER_FRAME_WIDTH);
++    pixels->lry = heldTo(pixels->lry, 0, REMIX_HUD_LAYER_FRAME_HEIGHT);
++#else
+     pixels->ulx = heldTo(ulx, 0, REMIX_HUD_LAYER_FRAME_WIDTH);
+     pixels->uly = heldTo(uly, 0, REMIX_HUD_LAYER_FRAME_HEIGHT);
+     pixels->lrx = heldTo(ulx + (int)width, 0, REMIX_HUD_LAYER_FRAME_WIDTH);
+     pixels->lry = heldTo(uly + (int)height, 0, REMIX_HUD_LAYER_FRAME_HEIGHT);
++#endif
+ 
+     return ((pixels->lrx > pixels->ulx) && (pixels->lry > pixels->uly)) ? 1 : 0;
+ }
+diff --git a/port/remix/remix_render_rect.h b/port/remix/remix_render_rect.h
+new file mode 100644
+--- /dev/null
++++ b/port/remix/remix_render_rect.h
+@@ -0,0 +1,8 @@
++#ifndef REMIX_RENDER_RECT_H
++#define REMIX_RENDER_RECT_H
++
++#include "remix_hud_layer_rules.h"
++
++void srdRenderRectBounds(int x, int y, int width, int height, RemixHudLayerPixelRect *pixels);
++
++#endif
+diff --git a/tests/remix/CMakeLists.txt b/tests/remix/CMakeLists.txt
+--- a/tests/remix/CMakeLists.txt
++++ b/tests/remix/CMakeLists.txt
+@@ -140,6 +140,7 @@
+     test_results_rules.c
+     test_vsresults_spot_rules.c
+     ${CMAKE_SOURCE_DIR}/port/bridge/sprite_bitmap_row.c
++    ${CMAKE_SOURCE_DIR}/decomp/src/if/ifremixrectlayout.c
+     ${CMAKE_SOURCE_DIR}/port/remix/remix_font_decode.c
+     ${CMAKE_SOURCE_DIR}/port/remix/remix_font_layout.c
+     ${CMAKE_SOURCE_DIR}/port/remix/remix_hud_layer_rules.c

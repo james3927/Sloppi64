@@ -1,0 +1,35 @@
+--- a/src/ft/ftremix/marth/ftremixmarth.c
++++ b/src/ft/ftremix/marth/ftremixmarth.c
+@@ -561,17 +561,28 @@
+     fp->physics.vel_air.x *= MARTH_DSP_AIR_X_DECAY;
+ }
+ 
+-/* MarthDSP.ground_attack_initial_ and air_attack_initial_: the counter announcement
+- * (PokemonAnnouncer.counter_announcement_) is not ported. */
+-static void ftRemixMarthDSPStartAttack(GObj *fighter_gobj, s32 status_id)
+-{
++/* PokemonAnnouncer.counter_announcement_ receives the fighter object. */
++void srdBsrMarthCounterAnnouncement(GObj *fighter_gobj)
++{
++    (void)fighter_gobj;
+ #ifdef REGION_REMIX
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallCounter);
+     }
+ #endif
++}
++
++/* MarthDSP.ground_attack_initial_ and air_attack_initial_ share this host path. */
++static void ftRemixMarthDSPStartAttack(GObj *fighter_gobj, s32 status_id)
++{
++    srdBsrMarthCounterAnnouncement(fighter_gobj);
+     ftRemixMarthSetStatusWithAnim(fighter_gobj, status_id);
++}
++
++void srdBsrMarthDSPAirAttackInitial(GObj *fighter_gobj)
++{
++    ftRemixMarthDSPStartAttack(fighter_gobj, nFTRemixMarthStatusDSPGA_Attack);
+ }
+ 
+ /* Remix counter patch for ftParamUpdateDamage (ftparam.c). While DSP is active with

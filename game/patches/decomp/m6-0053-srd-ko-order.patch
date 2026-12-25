@@ -1,0 +1,43 @@
+diff --git a/src/ft/ftcommon/ftcommondead.c b/src/ft/ftcommon/ftcommondead.c
+--- a/src/ft/ftcommon/ftcommondead.c
++++ b/src/ft/ftcommon/ftcommondead.c
+@@ -104,8 +104,5 @@
+         return;
+     }
+ #endif
+-#ifdef REGION_REMIX
+-    srdRmxPokeKoSounds(this_fp); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0008): PokemonAnnouncer.pokemon_ko_sounds_ */
+-#endif
+     ifCommonPlayerDamageStartBreakAnim(this_fp);
+     ifCommonPlayerStockMakeStockSnap(this_fp);
+@@ -130,4 +127,7 @@
+     else gSCManagerBattleState->players[this_fp->player].total_selfdestructs++;
+ #if defined(PORT) && defined(REGION_REMIX)
+     gmRemixTugOfWarCreditKO(this_fp);
++    /* Stamina.stamina_fix_2 at 0x8013BEB8 calls the announcer after the
++     * damage digits have drawn their random velocities. */
++    srdRmxPokeKoSounds(this_fp);
+ #endif
+diff --git a/src/if/ifremixannouncer.c b/src/if/ifremixannouncer.c
+--- a/src/if/ifremixannouncer.c
++++ b/src/if/ifremixannouncer.c
+@@ -128,8 +128,16 @@
+ /**
+- * Regular KO pick. The asm retries a cooling entry, but its retry branch falls through to the next draw, so the last
+- * of its four draws is always used. A single uniform draw keeps that behaviour.
++ * Both sides of the timer test at 0x80511244 reach the same retry branch.
++ * The counter starts at three and decrements in the delay slot, so the
++ * fourth draw selects the clip. All four draws advance the shared RNG.
+  */
+ static IFRemixAnnouncement *ifRemixAnnouncerPickRegularKO(void)
+ {
+-    return ifRemixAnnouncerPickRandom(ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallRegularKO));
++    IFRemixAnnouncerTable *table = ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallRegularKO);
++    s32 i;
++
++    for (i = 0; i < 3; i++)
++    {
++        ifRemixAnnouncerPickRandom(table);
++    }
++    return ifRemixAnnouncerPickRandom(table);
+ }

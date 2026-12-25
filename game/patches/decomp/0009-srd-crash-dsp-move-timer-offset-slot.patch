@@ -1,0 +1,19 @@
+diff --git a/src/ft/ftremix/crash/ftremixcrashdsp.c b/src/ft/ftremix/crash/ftremixcrashdsp.c
+index 72ca728..36a5eff 100644
+--- a/src/ft/ftremix/crash/ftremixcrashdsp.c
++++ b/src/ft/ftremix/crash/ftremixcrashdsp.c
+@@ -71,8 +71,13 @@ enum
+ typedef struct FTRemixCrashDSPStatusVars
+ {
+     s32 timer;             /* 0x0B18: DSP timer */
+-    GObj *dig_gfx;         /* 0x0B1C: attached Dig GFX object, NULL when none */
++    u32 dig_gfx_n64;       /* 0x0B1C: the N64 keeps the Dig GFX pointer here; unused on PC */
+     s32 move_timer_offset; /* 0x0B20: cadence offset of the dig dust and sfx */
++    s32 pad_0x0B24;
++    /* Sloppi64: the 8-byte pointer moved out of 0x0B1C so move_timer_offset stays at status_vars +8, the word
++     * other statuses leave behind on the N64 (KneeBend input_source = 2, Squat = 0). With the pointer at +4 the offset
++     * moved to +16 and kept a stale -1, so dust (2 RNG draws) came on the wrong frame (M3 Crash DSP recordings). */
++    GObj *dig_gfx;         /* attached Dig GFX object, NULL when none */
+ } FTRemixCrashDSPStatusVars;
+ 
+ /* Position of the player topjoint captured by DSPEnd (asm end_initial_ copies it to the Dig GFX GObj +0x4C..+0x54),

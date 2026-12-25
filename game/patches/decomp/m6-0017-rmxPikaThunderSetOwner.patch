@@ -1,0 +1,93 @@
+diff --git a/src/wp/wpmanager.c b/src/wp/wpmanager.c
+--- a/src/wp/wpmanager.c
++++ b/src/wp/wpmanager.c
+@@ -21,6 +21,9 @@
+ 
+ // 0x8018CFF0 - Points to next available weapon struct
+ WPStruct *sWPManagerStructsAllocFree;
++#ifdef REGION_REMIX
++WPStruct *gWPManagerRemixPoolBase; /* Sloppi64 M6 seam (pc/patches/decomp/m6-0017): the pool, for per-weapon side slots */
++#endif
+ 
+ // 0x8018CFF4
+ s32 sWPManagerDisplayMode;
+@@ -44,6 +47,9 @@
+     s32 i;
+ 
+     sWPManagerStructsAllocFree = wp = syTaskmanMalloc(sizeof(WPStruct) * WEAPON_ALLOC_MAX, 0x8);
++#ifdef REGION_REMIX
++    gWPManagerRemixPoolBase = wp; /* Sloppi64 M6 seam (pc/patches/decomp/m6-0017) */
++#endif
+ 
+     for (i = 0; i < (WEAPON_ALLOC_MAX - 1); i++)
+     {
+diff --git a/src/ft/ftremix/ftremixpikashared.c b/src/ft/ftremix/ftremixpikashared.c
+--- a/src/ft/ftremix/ftremixpikashared.c
++++ b/src/ft/ftremix/ftremixpikashared.c
+@@ -99,6 +99,35 @@
+     ((WPRemixThunderJoltVars*)&wp->weapon_vars)->power_kind = ftRemixNessSharedPowerKind(fp);
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0017): the pointer-slot binds of the twin (weapon +0x78 = the jolt power kind, +0x7C = the thunder
++ * owner, a pointer BSR has no field for: a side slot per pool weapon). */
++s32 *srdWpJoltPowerKind(void *wp)
++{
++    return &((WPRemixThunderJoltVars*)&((WPStruct*)wp)->weapon_vars)->power_kind;
++}
++
++void **srdWpOwnerSlot(void *wp)
++{
++    extern WPStruct *gWPManagerRemixPoolBase;
++    static void *slots[WEAPON_ALLOC_MAX];
++    static void *spare;
++    s64 i = (gWPManagerRemixPoolBase != NULL) ? (s64)((WPStruct*)wp - gWPManagerRemixPoolBase) : -1;
++
++    return ((i >= 0) && (i < WEAPON_ALLOC_MAX)) ? &slots[i] : &spare;
++}
++
++#ifndef SRD_OVERRIDE_rmxPikaThunderSetOwner /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxPikaThunderSetOwner(void *wp, void *thunder_owner, FTStruct *fp)
++{
++    ftRemixPikaSharedThunderJoltSetKind((WPStruct*)wp, fp);
++}
++#endif /* SRD_OVERRIDE_rmxPikaThunderSetOwner */
++
++void (srdRmxPikaThunderSetOwner)(WPStruct *wp, GObj *fighter_gobj, FTStruct *fp)
++{
++    rmxPikaThunderSetOwner(wp, fighter_gobj, fp);
++}
++
+ void ftRemixPikaSharedThunderJoltGroundDesc(WPStruct *prev_wp, WPDesc *desc)
+ {
+     ftRemixPikaSharedSetJoltFile(((WPRemixThunderJoltVars*)&prev_wp->weapon_vars)->power_kind, desc);
+diff --git a/src/ft/ftremix/ftremixpikashared.h b/src/ft/ftremix/ftremixpikashared.h
+--- a/src/ft/ftremix/ftremixpikashared.h
++++ b/src/ft/ftremix/ftremixpikashared.h
+@@ -21,6 +21,15 @@
+ /** get_thunder_playerstruct1_: remembers in the aerial Thunder Jolt the power kind of its owner (the asm projectile word 0x78). */
+ void ftRemixPikaSharedThunderJoltSetKind(WPStruct *wp, FTStruct *fp);
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0017): PikaShared.get_thunder_playerstruct1_ as one boundary for BSR's aerial Thunder Jolt and
++ * pc-m4's clone adapter (pc/patches/decomp/0004 takes this definition through the macro). Default: SetKind; the twin
++ * (pc/twins/rmxPikaThunderSetOwner.c) writes the kind and the owner through the pointer-slot binds below. */
++void srdRmxPikaThunderSetOwner(WPStruct *wp, GObj *fighter_gobj, FTStruct *fp);
++#define srdRmxPikaThunderSetOwner srdRmxPikaThunderSetOwner
++void rmxPikaThunderSetOwner(void *wp, void *thunder_owner, FTStruct *fp);
++s32 *srdWpJoltPowerKind(void *wp);
++void **srdWpOwnerSlot(void *wp);
++
+ /** get_thunder_jolt_special_struct_2: like ftRemixPikaSharedThunderJoltDesc for the ground Thunder Jolt that replaces `prev_wp`. */
+ void ftRemixPikaSharedThunderJoltGroundDesc(WPStruct *prev_wp, WPDesc *desc);
+ 
+diff --git a/src/wp/wppikachu/wppikachuthunderjolt.c b/src/wp/wppikachu/wppikachuthunderjolt.c
+--- a/src/wp/wppikachu/wppikachuthunderjolt.c
++++ b/src/wp/wppikachu/wppikachuthunderjolt.c
+@@ -190,7 +190,7 @@
+     wp = wpGetStruct(weapon_gobj);
+ 
+ #ifdef REGION_REMIX
+-    ftRemixPikaSharedThunderJoltSetKind(wp, ftGetStruct(fighter_gobj));
++    srdRmxPikaThunderSetOwner(wp, fighter_gobj, ftGetStruct(fighter_gobj)); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0017) */
+     wp->lifetime = ftRemixPikaSharedThunderJoltLifetime(ftGetStruct(fighter_gobj), WPPIKACHUJOLT_LIFETIME);
+ #else
+     wp->lifetime = WPPIKACHUJOLT_LIFETIME;

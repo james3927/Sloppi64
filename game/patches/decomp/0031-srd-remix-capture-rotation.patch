@@ -1,0 +1,22 @@
+--- a/src/gm/gmcollision.c
++++ b/src/gm/gmcollision.c
+@@ -302,7 +302,9 @@
+         dst[i][1] = mtx[i][1] * scale;
+         dst[i][2] = mtx[i][2] * scale;
+     }
+-#ifdef PORT
++    /* Remix uses this rotation in the thrown fighter's release position.
++     * Its two c.eq.s tests select the singular branch only at exactly +/-1. */
++#if defined(PORT) && !defined(REGION_REMIX)
+     /* Port: the original exact-equality gimbal-lock check (dst[0][2] == ±1.0F)
+      * is fragile under modern toolchain rounding. A matrix that is rotation-wise
+      * "axis-aligned" (typical end of a joint chain like the heavy-item hand for
+@@ -319,7 +321,7 @@
+     if ((dst[0][2] == -1.0F) || (dst[0][2] == 1.0F))
+ #endif
+     {
+-#ifdef PORT
++#if defined(PORT) && !defined(REGION_REMIX)
+         if (dst[0][2] <= -0.9999F)
+ #else
+         if (dst[0][2] == -1.0F)

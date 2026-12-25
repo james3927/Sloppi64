@@ -1,0 +1,13 @@
+# For gitleaks (https://github.com/gitleaks/gitleaks), which looks for passwords and keys. All of its rules stay on.
+[extend]
+useDefault = true
+
+# One false alarm. game/build.py names the public commit of the library hidapi, and gitleaks takes a long value after "api" for a key.
+# The exception is for this value in this file only.
+[[allowlists]]
+description = "The commit of hidapi, a public library"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^game/build\.py$''']
+regexTarget = "secret"
+regexes = ['''^d3013f0af3f4029d82872c1a9487ea461a56dee4$''']

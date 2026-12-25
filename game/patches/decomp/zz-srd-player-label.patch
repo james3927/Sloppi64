@@ -1,0 +1,24 @@
+--- a/src/if/ifcommon.c
++++ b/src/if/ifcommon.c
+@@ -2265,6 +2265,8 @@
+     }
+ }
+ 
++extern f32 rmxSizePlayerLabel(FTStruct *fp);
++
+ // 0x80111A3C
+ void ifCommonPlayerTagProcDisplay(GObj *interface_gobj)
+ {
+@@ -2291,8 +2293,12 @@
+             pos = fp->joints[nFTPartsJointTopN]->translate.vec.f;
+ 
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_rmxSizePlayerLabel /* Sloppi64 twin replaces this site */
+             pos.y += ftRemixSizeScaleValue(fp, fp->attr->camera_zoom_base);
+ #else
++            pos.y += rmxSizePlayerLabel(fp);
++#endif
++#else
+             pos.y += fp->attr->camera_zoom_base;
+ #endif
+ 

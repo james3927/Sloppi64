@@ -1,0 +1,28 @@
+diff --git a/src/it/itremix/itremixclanbomb.c b/src/it/itremix/itremixclanbomb.c
+--- a/src/it/itremix/itremixclanbomb.c
++++ b/src/it/itremix/itremixclanbomb.c
+@@ -12,6 +12,7 @@
+ #include "it/itcommon/itbombhei.h"
+ #include "it/itcommon/ittomato.h"
+ #include <ef/efmanager.h>
++#include <sys/taskman.h>
+ #include "ft/ftremix/ftremix.h"
+ 
+ #define ITREMIX_CLANBOMB_ID 0x45
+@@ -302,12 +303,14 @@
+     return 2.0F;
+ }
+ 
+-/* ClanBomb.animate_clanbomb_. Cycles the palette every 16 frames, using the GObj frame byte as the timer. */
++/* ClanBomb.animate_clanbomb_. Cycles the palette every 16 frames, using the last completed VS frame. */
+ static void itRemixClanBombAnimate(GObj *item_gobj)
+ {
+     DObj *dobj = DObjGetStruct(item_gobj);
+     MObj *mobj = itRemixClanBombGetMObj(dobj);
+-    u8 timer = item_gobj->frame_draw_last;
++    /* VS draws after updating. The previous draw stamped update - 1.
++     * Rollback can skip that draw while replaying the same item update. */
++    u8 timer = (u8)(dSYTaskmanUpdateCount - 1);
+ 
+     if (mobj == NULL)
+     {

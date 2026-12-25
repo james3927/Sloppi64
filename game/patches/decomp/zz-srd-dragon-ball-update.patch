@@ -1,0 +1,36 @@
+--- a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
++++ b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+@@ -157,6 +157,25 @@
+  * augment_ball_update_routine_ patch. The ball follows the hand every frame and freezes
+  * (no anim, no timer) during hitlag; when the timer set by dragon_ball_ runs out the effect
+  * is freed through ftRemixDragonKingNSPDestroyBall. */
++#ifdef SRD_OVERRIDE_func_ovl2_801017E8
++static void ftRemixDragonKingNSPBallProcUpdate(GObj *ball_gobj)
++{
++    func_ovl2_801017E8(ball_gobj);
++}
++
++/* efManager copies the descriptor callback into each live effect. The
++ * generic Pikachu effect does not initialize a fighter and can reuse a
++ * pool slot, so check the callback before reading that pointer. */
++FTStruct *srdBsrDragonBallOwner(EFStruct *ep)
++{
++    return (ep->proc_update == ftRemixDragonKingNSPBallProcUpdate) ? (FTStruct *)ep->fighter_gobj : NULL;
++}
++
++void srdBsrDragonBallScale(FTStruct *fp, GObj *ball_gobj)
++{
++    ftRemixDragonKingNSPApplyBallScale(fp, ball_gobj);
++}
++#else
+ static void ftRemixDragonKingNSPBallProcUpdate(GObj *ball_gobj)
+ {
+     EFStruct *ep = efGetStruct(ball_gobj);
+@@ -177,6 +196,7 @@
+     }
+     ep->effect_vars.unknown1.efvars_unk1_0x0--;
+ }
++#endif
+ 
+ #ifdef SRD_OVERRIDE_rmxSizeDragonKingNSPRenderRoutine
+ extern void rmxSizeDragonKingNSPRenderRoutine(GObj *);

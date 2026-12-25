@@ -1,0 +1,53 @@
+diff --git a/src/ft/ftremix/ftremixairdodge.c b/src/ft/ftremix/ftremixairdodge.c
+--- a/src/ft/ftremix/ftremixairdodge.c
++++ b/src/ft/ftremix/ftremixairdodge.c
+@@ -33,7 +33,10 @@
+ #define FTREMIX_AIRDODGE_DRAG 0.875F
+ #define FTREMIX_AIRDODGE_STICK_DEADZONE 10
+ 
+-static sb32 sFTRemixAirDodgeAirDashUsed[GMCOMMON_PLAYERS_MAX];
++/* Sloppi64 M6 (pc/patches/decomp/m6-0001): one byte per port, as AirDodge.air_dash_player_port_array, so the
++ * seam twin rmxAirDodgeResetAirDash (verified on N64 with byte stores) indexes it exactly; every use below is a
++ * TRUE/FALSE store or a != FALSE test, so the narrower type changes nothing for BSR. */
++static u8 sFTRemixAirDodgeAirDashUsed[GMCOMMON_PLAYERS_MAX];
+ static sb32 sFTRemixAirDodgeSpecialFlag;
+ 
+ static void ftRemixAirDodgeMovement(GObj *fighter_gobj);
+@@ -94,6 +97,18 @@
+     sFTRemixAirDodgeAirDashUsed[fp->player] = FALSE;
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0001): reset_air_dash_initial_ alone (the call from
++ * ftManagerInitFighter), split from ftRemixAirDodgeResetAirDash so that a twin can replace exactly it. */
++#ifndef SRD_OVERRIDE_rmxAirDodgeResetAirDash /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxAirDodgeResetAirDash(s32 index)
++{
++    sFTRemixAirDodgeAirDashUsed[index] = FALSE;
++}
++#endif /* SRD_OVERRIDE_rmxAirDodgeResetAirDash */
++
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): the air dash bytes the twin writes. */
++void *srdBsrAirDodgeAirDashPortArray(void) { return sFTRemixAirDodgeAirDashUsed; }
++
+ /* Clears the absorb and fast-fall bits of byte 0x18D, as the 0x07 mask of AirDodge.asm does */
+ static void ftRemixAirDodgeClearBitfieldsFromMask(FTStruct *fp)
+ {
+diff --git a/src/ft/ftremix/ftremixhooks.h b/src/ft/ftremix/ftremixhooks.h
+--- a/src/ft/ftremix/ftremixhooks.h
++++ b/src/ft/ftremix/ftremixhooks.h
+@@ -428,6 +428,7 @@
+  * grounded script (mpCommonSetFighterLandingParams) and of the initial script (ftManagerInitFighter) */
+ sb32 ftRemixAirDodgeCheckInterrupt(GObj *fighter_gobj);
+ void ftRemixAirDodgeResetAirDash(FTStruct *fp);
++void rmxAirDodgeResetAirDash(s32 index); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0001) */
+ 
+ /* Footstool Jumping setting (Toggles.asm entry_footstool), ftremix/ftremixfootstool.c (FootStool.asm): the aerial jump
+  * sites of ftCommonJumpAerialCheckInterruptCommon (TRUE when a footstool jump started, the caller then skips its jump)
+diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -792,3 +792,3 @@
+     /* AirDodge.asm reset_air_dash_initial_ (0x800D7DB4), at the initial script dispatch that the switch below replaces */
+-    ftRemixAirDodgeResetAirDash(fp);
++    rmxAirDodgeResetAirDash(fp->player); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0001) */
+     ftRemixInitialScriptArmor(fp); /* MLuigi.asm and gbowser.asm initial_script_ */

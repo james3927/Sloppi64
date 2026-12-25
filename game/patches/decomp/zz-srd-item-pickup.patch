@@ -1,0 +1,65 @@
+--- a/src/it/itmain.c
++++ b/src/it/itmain.c
+@@ -519,2 +519,44 @@
+
++#ifdef REGION_REMIX
++/* Item.asm pickup branches and their respective fallthrough calls. */
++GObj *itRemixPickupGfxTail(Vec3f *pos);
++#ifndef SRD_OVERRIDE_itRemixPickupGfxTail /* Sloppi64 twin replaces this pickup Gfx fallthrough */
++GObj *itRemixPickupGfxTail(Vec3f *pos)
++{
++    return efManagerItemGetSwirlProcUpdate(pos);
++}
++#endif
++
++GObj *itRemixPickupGfx(Vec3f *pos);
++#ifndef SRD_OVERRIDE_itRemixPickupGfx /* Sloppi64 twin replaces this pickup Gfx skip test */
++GObj *itRemixPickupGfx(Vec3f *pos)
++{
++    if (itRemixPickupSkipGfxIsActive() == FALSE)
++    {
++        return itRemixPickupGfxTail(pos);
++    }
++    return NULL;
++}
++#endif
++
++void itRemixPickupSoundTail(u32 sfx_id);
++#ifndef SRD_OVERRIDE_itRemixPickupSoundTail /* Sloppi64 twin replaces this pickup Sound fallthrough */
++void itRemixPickupSoundTail(u32 sfx_id)
++{
++    func_800269C0_275C0((u16)sfx_id);
++}
++#endif
++
++void itRemixPickupSound(u32 sfx_id);
++#ifndef SRD_OVERRIDE_itRemixPickupSound /* Sloppi64 twin replaces this pickup Sound skip test */
++void itRemixPickupSound(u32 sfx_id)
++{
++    if (itRemixPickupSkipSoundIsActive() == FALSE)
++    {
++        itRemixPickupSoundTail(sfx_id);
++    }
++}
++#endif
++#endif
++
+ // 0x80172CA4
+@@ -575,5 +617,6 @@
+     /* Item.asm skip_item_spawn_gfx_._pickup (0x80172DB8) */
+-    if (itRemixPickupSkipGfxIsActive() == FALSE)
+-#endif
++    itRemixPickupGfx(&pos);
++#else
+     efManagerItemGetSwirlProcUpdate(&pos);
++#endif
+     gcSetDObjTransformsForGObj(item_gobj, PORT_RESOLVE(ip->attr->data));
+@@ -604,5 +647,6 @@
+         /* Item.asm skip_item_pickup_sound_ (0x80172E10) */
+-        if (itRemixPickupSkipSoundIsActive() == FALSE)
+-#endif
++        itRemixPickupSound(nSYAudioFGMItemGet);
++#else
+         func_800269C0_275C0(nSYAudioFGMItemGet);
++#endif
+     }

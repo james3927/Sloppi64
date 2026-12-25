@@ -1,0 +1,39 @@
+diff --git a/src/ft/ftremix/ftremixaireflectrules.c b/src/ft/ftremix/ftremixaireflectrules.c
+--- a/src/ft/ftremix/ftremixaireflectrules.c
++++ b/src/ft/ftremix/ftremixaireflectrules.c
+@@ -116,7 +116,8 @@
+
+ int ftRemixAiReflectRulesSkipsNspCandidate(int is_target_reflector, int is_own_chase)
+ {
+-    return (is_target_reflector != 0) && (is_own_chase != 0);
++    /* 2.0.1 at 0x8050F044 branches past the chase table when the target's reflector byte is nonzero. */
++    return (is_target_reflector == 0) && (is_own_chase != 0);
+ }
+
+ #endif
+diff --git a/src/ft/ftremix/ftremixaireflectrules.h b/src/ft/ftremix/ftremixaireflectrules.h
+--- a/src/ft/ftremix/ftremixaireflectrules.h
++++ b/src/ft/ftremix/ftremixaireflectrules.h
+@@ -57,8 +57,8 @@
+ int ftRemixAiReflectRulesIsAbsorbAction(int kind, int action);
+
+ /**
+- * extend_reflect_absorb_character_check_ (see docs/remix/ai.md): TRUE when the picker skips the NSP candidate of a CPU whose
+- * ai_aerial_chase entry is CHASE because the target is a reflector or absorber.
++ * extend_reflect_absorb_character_check_ skips the NSP candidate for CHASE only when the target's
++ * fighter_reflect entry is zero.
+  */
+ int ftRemixAiReflectRulesSkipsNspCandidate(int is_target_reflector, int is_own_chase);
+
+diff --git a/src/ft/ftremix/ftremixaireflect.c b/src/ft/ftremix/ftremixaireflect.c
+--- a/src/ft/ftremix/ftremixaireflect.c
++++ b/src/ft/ftremix/ftremixaireflect.c
+@@ -34,7 +34,7 @@
+ }
+
+ /**
+- * Character.ai_aerial_chase entry of fp (the copied power for Kirby): CHASE makes the NSP candidate yield to a reflector.
++ * Character.ai_aerial_chase entry of fp (the copied power for Kirby). A reflector bypasses this CHASE veto.
+  * Polygon fighters are always NORMAL (AERIAL_CHASE.extend_polygon_check_).
+  */
+ static sb32 ftRemixAiReflectIsOwnChase(FTStruct *fp)

@@ -1,0 +1,23 @@
+diff --git a/src/ft/ftremix/ftremixhitrecoil.c b/src/ft/ftremix/ftremixhitrecoil.c
+index 8cee19b..5a55351 100644
+--- a/src/ft/ftremix/ftremixhitrecoil.c
++++ b/src/ft/ftremix/ftremixhitrecoil.c
+@@ -10,6 +10,7 @@
+ #include "it/itdef.h"
+ #include "it/itmanager.h"
+ #include "mp/mpcommon.h"
++#include "mn/mnplayers/mnremixvariants.h"
+ #include "remix/remix_roster_data.h"
+ #include <sys/audio.h>
+ #include <sys/utils.h>
+@@ -44,7 +45,9 @@ sb32 ftRemixHitRecoilIsBodySlamInvincible(FTStruct *fp)
+ /* _create_food: Dango 99 times in 100, Tomato otherwise. */
+ static s32 ftRemixHitRecoilGetFoodKind(void)
+ {
+-    return (syUtilsRandIntRange(FTREMIXHITRECOIL_TOMATO_ODDS) == 0) ? nITKindTomato : FTREMIXHITRECOIL_DANGO_KIND;
++    /* Sloppi64: _create_food calls get_random_int_safe_, which advances the RNG (frame_counter % 64) + 1 times
++     * before the roll (Global.asm:248). One draw here left BSR 12-34 draws short on every food hit (M3 rng-other). */
++    return (mnRemixRandomIntSafe(FTREMIXHITRECOIL_TOMATO_ODDS) == 0) ? nITKindTomato : FTREMIXHITRECOIL_DANGO_KIND;
+ }
+ 
+ /* _create_food: the food pops up from the joint, is pushed out of the walls and the audience laughs. */

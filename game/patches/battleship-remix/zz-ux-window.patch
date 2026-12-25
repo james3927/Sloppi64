@@ -1,0 +1,19 @@
+diff --git a/port/port.cpp b/port/port.cpp
+--- a/port/port.cpp
++++ b/port/port.cpp
+@@ -988,6 +988,15 @@ static int PortInitImpl(int argc, char* argv[]) {
+ 			port_log("SSB64: attaching Port menu ...\n");
+ 			auto portMenu = std::make_shared<ssb64::PortMenu>();
+ 			gui->SetMenu(portMenu);
++			/* Sloppi64 (menu work, 20 Dec): no ESC menu for players (libultraship Gui.cpp checks the same switch). A menu
++			 * left open in the saved config would come back with no key to close it, so start it closed. */
++			{
++				const char *dev = std::getenv("SSB64_DEV_MENU");
++				const bool devMenu = (dev != nullptr && dev[0] == '1') || Ship::Context::GetInstance()->GetConsoleVariables()->GetInteger("gDeveloper.PortMenu", 0) != 0;
++				if (!devMenu && portMenu->IsVisible()) {
++					portMenu->ToggleVisibility();
++				}
++			}
+ #if !defined(__ANDROID__) && !defined(__PS5__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH2__)
+ 			gui->AddGuiWindow(ssb64::MakeUpdatePopupWindow());
+ #endif

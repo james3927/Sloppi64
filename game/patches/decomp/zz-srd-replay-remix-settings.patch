@@ -1,0 +1,99 @@
+diff --git a/src/sys/netreplay.c b/src/sys/netreplay.c
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -487,6 +487,16 @@
+ #define SYNETREPLAY_EXT_MAGIC 0x58445253U
+ #define SYNETREPLAY_EXT_VERSION 1U
+ #define SYNETREPLAY_EXT_TAG_N64_AUDIO_TIC 1U
++/* Tag 2 = the Remix settings-menu toggle values the battle was played with (read from N64 RAM at the battle start):
++ * u32 version 1, u32 count, then count x (u32 REMIX_SYM_Toggles__entry_* address, s32 value). Applied for this run as
++ * run-only values (remix_toggle_set_runtime, the store SSB64_REMIX_TOGGLES writes), so the battle reads the recorded
++ * settings; a toggle SSB64_REMIX_PROFILE / SSB64_REMIX_TOGGLES already set keeps the environment's value. */
++#define SYNETREPLAY_EXT_TAG_REMIX_SETTINGS 2U
++#define SYNETREPLAY_REMIX_SETTINGS_VERSION 1U
++#define SYNETREPLAY_REMIX_SETTINGS_MAX 4096U
++
++extern void remix_toggle_set_runtime(u32 entry_addr, s32 value);
++extern s32 remix_toggle_get_runtime(u32 entry_addr, s32 *value);
+ 
+ static u32 *sSYNetReplayLoadedN64AudioTic;
+ static u32 sSYNetReplayLoadedN64AudioTicCount;
+@@ -498,6 +508,61 @@
+ 	sSYNetReplayLoadedN64AudioTicCount = 0;
+ }
+ 
++/* Reads one tag 2 chunk of `length` bytes and applies it; FALSE when the file cannot be read on. */
++static sb32 syNetReplayLoadRemixSettings(FILE *fp, u32 length)
++{
++	u32 head[2];
++	u32 i;
++	u32 applied = 0;
++	u32 env_kept = 0;
++	u32 unknown = 0;
++
++	if ((length < sizeof(head)) || (fread(head, sizeof(u32), 2, fp) != 2))
++	{
++		return FALSE;
++	}
++	if ((head[0] != SYNETREPLAY_REMIX_SETTINGS_VERSION) || (head[1] == 0) || (head[1] > SYNETREPLAY_REMIX_SETTINGS_MAX) ||
++	    (length != sizeof(head) + head[1] * 2 * sizeof(u32)))
++	{
++		port_log("SSB64 Replay: Remix settings chunk version=%u count=%u length=%u not understood, ignored\n", head[0],
++		         head[1], length);
++		return (fseek(fp, (long)(length - sizeof(head)), SEEK_CUR) == 0) ? TRUE : FALSE;
++	}
++	for (i = 0; i < head[1]; i++)
++	{
++		u32 pair[2];
++		s32 held;
++
++		if (fread(pair, sizeof(u32), 2, fp) != 2)
++		{
++			return FALSE;
++		}
++		if (remix_toggle_get_runtime(pair[0], &held) != 0)
++		{
++			env_kept++;
++			continue;
++		}
++		remix_toggle_set_runtime(pair[0], (s32)pair[1]);
++
++		if (remix_toggle_get_runtime(pair[0], &held) != 0)
++		{
++			applied++;
++		}
++		else
++		{
++			unknown++;
++		}
++	}
++	port_log("SSB64 Replay: Remix settings chunk values=%u applied=%u unknown=%u\n", head[1], applied, unknown);
++
++	if (env_kept != 0)
++	{
++		port_log("SSB64 Replay: WARNING %u Remix settings of the replay not applied: SSB64_REMIX_PROFILE / "
++		         "SSB64_REMIX_TOGGLES set them, explicit environment wins\n", env_kept);
++	}
++	return TRUE;
++}
++
+ static void syNetReplayLoadExtTrailer(FILE *fp, u32 frame_count)
+ {
+ 	u32 ext[3];
+@@ -527,7 +592,15 @@
+ 			sSYNetReplayLoadedN64AudioTic = tic;
+ 			sSYNetReplayLoadedN64AudioTicCount = frame_count;
+ 			port_log("SSB64 Replay: N64 audio tic trailer ticks=%u first=%u rig=%d\n", frame_count, tic[0], (s32)sSYNetReplayRigExit);
+-			return;
++			continue;
++		}
++		if (chunk[0] == SYNETREPLAY_EXT_TAG_REMIX_SETTINGS)
++		{
++			if (syNetReplayLoadRemixSettings(fp, chunk[1]) == FALSE)
++			{
++				return;
++			}
++			continue;
+ 		}
+ 		if (fseek(fp, (long)chunk[1], SEEK_CUR) != 0)
+ 		{

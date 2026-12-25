@@ -1,0 +1,13 @@
+diff --git a/src/ft/ftremix/mewtwo/ftremixmewtwousp.c b/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
+--- a/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
++++ b/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
+@@ -47,5 +47,8 @@
+ static s32 sFTRemixMewtwoUSPMoveTics[MAXCONTROLLERS];
+ static f32 sFTRemixMewtwoUSPMoveAngle[MAXCONTROLLERS];
+-
++
++/* Mewtwo teleport keeps its N64 0x0B18 countdown per player in the port. */
++void *srdBsrMewtwoUSPMoveTics(void) { return sFTRemixMewtwoUSPMoveTics; }
++
+ /* Stick vector length rounded to nearest, matching Remix's cvt.w.s. */
+ static s32 ftRemixMewtwoUSPStickMagnitude(FTStruct *fp)

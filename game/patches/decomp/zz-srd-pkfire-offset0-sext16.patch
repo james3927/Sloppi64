@@ -1,0 +1,14 @@
+--- a/src/it/itfighter/itnesspkfire.c
++++ b/src/it/itfighter/itnesspkfire.c
+@@ -108,7 +108,11 @@
+ 
+     attr = ip->attr;
+ 
++#ifdef PORT
++    ip->attack_coll.offsets[0].x = BITFIELD_SEXT16(attr->attack_offset0_x) * lifetime_scale;
++#else
+     ip->attack_coll.offsets[0].x = attr->attack_offset0_x * lifetime_scale;
++#endif
+     ip->attack_coll.offsets[0].y = attr->attack_offset0_y * lifetime_scale;
+     ip->attack_coll.offsets[0].z = attr->attack_offset0_z * lifetime_scale;
+     ip->attack_coll.offsets[1].x = attr->attack_offset1_x * lifetime_scale;

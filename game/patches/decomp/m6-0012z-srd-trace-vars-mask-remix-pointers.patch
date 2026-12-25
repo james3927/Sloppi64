@@ -1,0 +1,99 @@
+diff --git a/src/sys/netsync.c b/src/sys/netsync.c
+--- a/src/sys/netsync.c
++++ b/src/sys/netsync.c
+@@ -1651,6 +1651,67 @@
+ 	return h;
+ }
+ 
++#if defined(PORT) && defined(REGION_REMIX)
++/* Sloppi64 (pc-state-gap): Remix items and weapons cast their own structs over item_vars / weapon_vars and keep
++ * host pointers there that the generated vanilla slot tables do not know (Goemon's Cloud: player_gobj and
++ * blast_zone_proc). Heap addresses differ run to run, so `vars` differed with identical game state
++ * (s3-zcan-flash-goemon from tick 391). Each Remix vars struct exports its pointer offsets; the hash works on a copy
++ * with those slots replaced by their non-null bit, as for the vanilla pointer slots. */
++extern const u16 gSYNetSyncRemixBasketballPtrOffsets[];
++extern const u16 gSYNetSyncRemixCloudPtrOffsets[];
++extern const u16 gSYNetSyncRemixConkerGrenadePtrOffsets[];
++extern const u16 gSYNetSyncRemixFlashbangPtrOffsets[];
++extern const u16 gSYNetSyncRemixGordoPtrOffsets[];
++extern const u16 gSYNetSyncRemixWaddleDooPtrOffsets[];
++extern const u16 gSYNetSyncRemixWaddleDooBeamPtrOffsets[];
++extern const u16 gSYNetSyncRemixWaddleDeePtrOffsets[];
++extern const u16 gSYNetSyncRemixCacodemonPtrOffsets[];
++extern const u16 gSYNetSyncRemixYoungLinkBombchuPtrOffsets[];
++extern const u16 gSYNetSyncRemixNessPKFirePtrOffsets[];
++extern const u16 gSYNetSyncRemixGoemonRyoPtrOffsets[];
++extern const u16 gSYNetSyncRemixMewtwoShadowBallPtrOffsets[];
++
++/* Every item (weapon) masks the slots of every Remix item (weapon) struct, whatever its kind: a reused ITStruct keeps
++ * the previous item's bytes (a Dango in the struct the Cloud left still holds the Cloud's pointers). */
++static const u16 *const sSYNetSyncRemixItemPtrOffsets[] = {
++	gSYNetSyncRemixBasketballPtrOffsets,
++	gSYNetSyncRemixCloudPtrOffsets,
++	gSYNetSyncRemixConkerGrenadePtrOffsets,
++	gSYNetSyncRemixFlashbangPtrOffsets,
++	gSYNetSyncRemixGordoPtrOffsets,
++	gSYNetSyncRemixWaddleDooPtrOffsets,
++	gSYNetSyncRemixWaddleDeePtrOffsets,
++	gSYNetSyncRemixCacodemonPtrOffsets,
++	gSYNetSyncRemixYoungLinkBombchuPtrOffsets,
++	gSYNetSyncRemixNessPKFirePtrOffsets,
++};
++static const u16 *const sSYNetSyncRemixWeaponPtrOffsets[] = {
++	gSYNetSyncRemixWaddleDooBeamPtrOffsets,
++	gSYNetSyncRemixGoemonRyoPtrOffsets,
++	gSYNetSyncRemixMewtwoShadowBallPtrOffsets,
++};
++
++static void syNetSyncMaskRemixPtrs(void *vars, const u16 *const *tables, s32 count)
++{
++	s32 t;
++
++	for (t = 0; t < count; t++)
++	{
++		const u16 *offsets;
++
++		for (offsets = tables[t]; *offsets != 0xFFFF; offsets++)
++		{
++			void *ptr;
++			uintptr_t bit;
++
++			memcpy(&ptr, (u8 *)vars + *offsets, sizeof(ptr));
++			bit = (ptr != NULL) ? 1 : 0;
++			memcpy((u8 *)vars + *offsets, &bit, sizeof(bit));
++		}
++	}
++}
++#endif
++
+ u32 syNetSyncHashVars(void)
+ {
+ #ifdef PORT
+@@ -1684,6 +1745,13 @@
+ 
+ 		if (ip != NULL)
+ 		{
++#ifdef REGION_REMIX
++			static ITStruct copy;
++
++			copy = *ip;
++			syNetSyncMaskRemixPtrs(&copy.item_vars, sSYNetSyncRemixItemPtrOffsets, ARRAY_COUNT(sSYNetSyncRemixItemPtrOffsets));
++			ip = &copy;
++#endif
+ 			acc ^= hu(syNetSyncHashITStatusVars(SYNETSYNC_FNV_BASIS, ip), syNetSyncObjectKey(gobj));
+ 		}
+ 	}
+@@ -1693,6 +1761,13 @@
+ 
+ 		if (wp != NULL)
+ 		{
++#ifdef REGION_REMIX
++			static WPStruct copy;
++
++			copy = *wp;
++			syNetSyncMaskRemixPtrs(&copy.weapon_vars, sSYNetSyncRemixWeaponPtrOffsets, ARRAY_COUNT(sSYNetSyncRemixWeaponPtrOffsets));
++			wp = &copy;
++#endif
+ 			acc ^= hu(syNetSyncHashWPStatusVars(SYNETSYNC_FNV_BASIS, wp), syNetSyncObjectKey(gobj));
+ 		}
+ 	}

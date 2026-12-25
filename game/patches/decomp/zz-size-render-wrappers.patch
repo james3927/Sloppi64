@@ -1,0 +1,165 @@
+diff --git a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+--- a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
++++ b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+@@ -174,6 +174,10 @@
+     ep->effect_vars.unknown1.efvars_unk1_0x0--;
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxSizeDragonKingNSPRenderRoutine
++extern void rmxSizeDragonKingNSPRenderRoutine(GObj *);
++#endif
++
+ /* Descriptor body, written after the update proc it names. */
+ static EFDesc sFTRemixDragonKingNSPBallGfxDesc =
+ {
+@@ -183,7 +187,12 @@
+     .transform_types1 = { 0x28, 0x1A, 0x00 },
+     .transform_types2 = { 0x1C, 0x00, 0x00 },
+     .proc_update = ftRemixDragonKingNSPBallProcUpdate,
++#ifdef SRD_OVERRIDE_rmxSizeDragonKingNSPRenderRoutine
++    /* The ball owns an FTStruct pointer. The draw assigns absolute scales, even during hitlag. */
++    .proc_display = rmxSizeDragonKingNSPRenderRoutine,
++#else
+     .proc_display = gcDrawDObjTreeForGObj,
++#endif
+     .o_dobjsetup = 0x800,
+     .o_mobjsub = 0x640,
+     .o_anim_joint = 0x890,
+diff --git a/src/ft/ftchar/ftlink/ftlinkspecialhi.c b/src/ft/ftchar/ftlink/ftlinkspecialhi.c
+--- a/src/ft/ftchar/ftlink/ftlinkspecialhi.c
++++ b/src/ft/ftchar/ftlink/ftlinkspecialhi.c
+@@ -150,6 +150,75 @@
+     }
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxSizeLinkUSPGfxRenderRoutine
++#include <ef/effect.h>
++#include <sys/objdisplay.h>
++extern void rmxSizeLinkUSPGfxRenderRoutine(GObj *);
++
++static void srdLinkSpinEffectDisplay(GObj *gobj)
++{
++    EFStruct *ep = efGetStruct(gobj);
++    DObj *joint = DObjGetStruct(gobj)->child;
++
++    /* The spawn hook owns persistent scale. Preserve its values when an owner detached or resized. */
++    if ((ep != NULL) && (ep->fighter_gobj != NULL) && (joint != NULL))
++    {
++        FTStruct *fp = ftGetStruct(ep->fighter_gobj);
++        if ((fp != NULL) && (fp->player < GMCOMMON_PLAYERS_MAX) &&
++            (ftRemixSizeGetMultiplier(fp->player) == joint->scale.vec.f.x))
++        {
++            rmxSizeLinkUSPGfxRenderRoutine(gobj);
++            return;
++        }
++    }
++    gcDrawDObjTreeDLLinksForGObj(gobj);
++}
++#endif
++
++#ifdef SRD_OVERRIDE_rmxSizeLinkUSPProjRenderRoutine
++extern void rmxSizeLinkUSPProjRenderRoutine(GObj *);
++
++static void srdLinkSpinWeaponDisplay(GObj *gobj)
++{
++    WPStruct *wp = wpGetStruct(gobj);
++    if ((wp != NULL) && (wp->owner_gobj != NULL))
++    {
++        FTStruct *fp = ftGetStruct(wp->owner_gobj);
++        if ((fp != NULL) && (fp->player < GMCOMMON_PLAYERS_MAX) &&
++            (ftRemixSizeGetMultiplier(fp->player) == DObjGetStruct(gobj)->scale.vec.f.x))
++        {
++            rmxSizeLinkUSPProjRenderRoutine(gobj);
++            return;
++        }
++    }
++    wpDisplayDObjTreeDLLinks(gobj);
++}
++#endif
++
++#ifdef REGION_REMIX
++void srdLinkInstallSpinEffect(FTStruct *fp, GObj *effect_gobj)
++{
++    ftRemixSizeScaleLinkEffect(fp, effect_gobj);
++#ifdef SRD_OVERRIDE_rmxSizeLinkUSPGfxRenderRoutine
++    if (effect_gobj->proc_display == gcDrawDObjTreeDLLinksForGObj)
++    {
++        effect_gobj->proc_display = srdLinkSpinEffectDisplay;
++    }
++#endif
++}
++
++void srdLinkInstallSpinWeapon(FTStruct *fp, GObj *weapon_gobj)
++{
++    ftRemixSizeScaleLinkWeapon(fp, weapon_gobj);
++#ifdef SRD_OVERRIDE_rmxSizeLinkUSPProjRenderRoutine
++    if (weapon_gobj->proc_display == wpDisplayDObjTreeDLLinks)
++    {
++        weapon_gobj->proc_display = srdLinkSpinWeaponDisplay;
++    }
++#endif
++}
++#endif
++
+ // 0x80163D94
+ #ifndef SRD_OVERRIDE_ftLinkSpecialHiMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftLinkSpecialHiMakeWeapon(GObj *fighter_gobj, sb32 is_skip_gobj)
+@@ -168,7 +237,7 @@
+         {
+             fp->is_effect_attach = TRUE;
+ #ifdef REGION_REMIX
+-            ftRemixSizeScaleLinkEffect(fp, effect_gobj);
++            srdLinkInstallSpinEffect(fp, effect_gobj);
+ #endif
+         }
+         if (is_skip_gobj == FALSE)
+@@ -186,7 +255,7 @@
+ 
+                 wp->attack_coll.attack_state = nGMAttackStateOff;
+ #ifdef REGION_REMIX
+-                ftRemixSizeScaleLinkWeapon(fp, fp->status_vars.link.specialhi.spin_attack_gobj);
++                srdLinkInstallSpinWeapon(fp, fp->status_vars.link.specialhi.spin_attack_gobj);
+ #endif
+ 
+                 for (i = 0; i < WPSPINATTACK_EXTEND_POS_COUNT; i++)
+diff --git a/src/ft/ftremix/ftremixsizeentrygfx.c b/src/ft/ftremix/ftremixsizeentrygfx.c
+--- a/src/ft/ftremix/ftremixsizeentrygfx.c
++++ b/src/ft/ftremix/ftremixsizeentrygfx.c
+@@ -120,6 +120,24 @@
+     effect_gobj->func_run = NULL;
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxSizeEntryGfxScaledRenderRoutine
++#include <sys/objdisplay.h>
++extern void rmxSizeEntryGfxScaledRenderRoutine(GObj *);
++
++static void srdLinkEntryBeamDisplay(GObj *effect_gobj)
++{
++    FTStruct *fp = DObjGetStruct(effect_gobj)->user_data.p;
++
++    /* BeamProcUpdate already applied the owner's X/Z multiplier. Never compound it on redraw. */
++    if ((fp != NULL) && (fp->player < GMCOMMON_PLAYERS_MAX) && (ftRemixSizeGetMultiplier(fp->player) == 1.0F))
++    {
++        rmxSizeEntryGfxScaledRenderRoutine(effect_gobj);
++        return;
++    }
++    gcDrawDObjTreeDLLinksForGObj(effect_gobj);
++}
++#endif
++
+ static void ftRemixSizeEntryBeamFuncRun(GObj *effect_gobj)
+ {
+     gcAddGObjProcess(effect_gobj, ftRemixSizeEntryBeamProcUpdate, nGCProcessKindFunc, 3);
+@@ -137,6 +155,12 @@
+     {
+         DObjGetStruct(effect_gobj)->user_data.p = fp;
+         effect_gobj->func_run = func_run;
++#ifdef SRD_OVERRIDE_rmxSizeEntryGfxScaledRenderRoutine
++        if ((func_run == ftRemixSizeEntryBeamFuncRun) && (effect_gobj->proc_display == gcDrawDObjTreeDLLinksForGObj))
++        {
++            effect_gobj->proc_display = srdLinkEntryBeamDisplay;
++        }
++#endif
+     }
+     return effect_gobj;
+ }

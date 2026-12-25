@@ -1,0 +1,118 @@
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -184,6 +184,28 @@ void syNetReplayApplyBattleMetadata(const SYNetInputReplayMetadata *metadata)
+ 	gSCManagerSceneData.gkind = metadata->stage_kind;
+ }
+ 
++#ifdef PORT
++/* Sloppi64: a file that holds an online match's start (EXT tag 6 below) plays from exactly that. */
++extern s32 port_netplay_replay_rules(const u8 *bytes, u32 size);
++extern s32 port_netplay_replay_state(void);
++extern void port_netplay_replay_end(void);
++extern void syNetGekkoReplayBattleStart(void);
++extern void syNetGekkoReplayBattleEnd(void);
++
++static sb32 syNetReplayApplyLoadedStart(void)
++{
++	syNetReplayApplyBattleMetadata(&sSYNetReplayLoadedMetadata);
++
++	if (port_netplay_replay_state() == 0)
++	{
++		port_netplay_replay_end();
++		sSYNetReplayIsPlaybackLoaded = FALSE;
++		return FALSE;
++	}
++	return TRUE;
++}
++#endif
++
+ void syNetReplayInitDebugEnv(void)
+ {
+ #ifdef PORT
+@@ -209,9 +231,8 @@ void syNetReplayInitDebugEnv(void)
+ 	}
+ 	if (sSYNetReplayPlayPath != NULL)
+ 	{
+-		if (syNetReplayLoadDebugFile(sSYNetReplayPlayPath) != FALSE)
++		if ((syNetReplayLoadDebugFile(sSYNetReplayPlayPath) != FALSE) && (syNetReplayApplyLoadedStart() != FALSE))
+ 		{
+-			syNetReplayApplyBattleMetadata(&sSYNetReplayLoadedMetadata);
+ 			syUtilsSetRandomSeed(sSYNetReplayLoadedMetadata.rng_seed);
+ 			gSCManagerSceneData.scene_prev = nSCKindVSMode;
+ 			gSCManagerSceneData.scene_curr = nSCKindVSBattle;
+@@ -253,6 +274,9 @@ void syNetReplayStartVSSession(SCBattleState *battle_state)
+ 	{
+ 		syNetInputClearReplayFrames();
+ 		syNetInputSetReplayMetadata(&sSYNetReplayLoadedMetadata);
++#ifdef PORT
++		syNetGekkoReplayBattleStart();
++#endif
+ 		syUtilsSetRandomSeed(sSYNetReplayLoadedMetadata.rng_seed);
+ 
+ 		for (tick = 0; tick < sSYNetReplayLoadedFrameCount; tick++)
+@@ -402,6 +426,10 @@ void syNetReplayFinishVSSession(void)
+ 		}
+ #endif
+ 	}
++#ifdef PORT
++	port_netplay_replay_end();
++	syNetGekkoReplayBattleEnd();
++#endif
+ 	if ((sSYNetReplayIsRecording != FALSE) && (sSYNetReplayIsRecordWritten == FALSE))
+ 	{
+ 		syNetReplayWriteDebugFile(sSYNetReplayRecordPath);
+@@ -518,6 +546,12 @@ static u32 sSYNetReplayLoadedN64FighterPool;
+ static u32 sSYNetReplayLoadedN64ItemHitLR[SYNETREPLAY_N64_ITEM_SLOTS];
+ static sb32 sSYNetReplayLoadedN64ItemHitLRValid;
+ static u32 sSYNetReplayLoadedN64AudioTicCount;
++/* Sloppi64: EXT tag 6: how an online match started, the "SLSP" record of the live stream and .slrp version 2
++ * (port/netplay/match_start.h). A file with a record this build cannot take does not load: it would play a different
++ * match. */
++#define SYNETREPLAY_EXT_TAG_MATCH_START 6U
++#define SYNETREPLAY_MATCH_START_MAX 0x10000U
++static sb32 sSYNetReplayMatchStartRefused;
+ 
+ static void syNetReplayClearExtTrailer(void)
+ {
+@@ -526,6 +560,7 @@ static void syNetReplayClearExtTrailer(void)
+ 	sSYNetReplayLoadedN64AudioTicCount = 0;
+ 	sSYNetReplayLoadedN64FighterPool = 0;
+ 	sSYNetReplayLoadedN64ItemHitLRValid = FALSE;
++	sSYNetReplayMatchStartRefused = FALSE;
+ }
+ 
+ /* Reads one tag 2 chunk of `length` bytes and applies it; FALSE when the file cannot be read on. */
+@@ -705,6 +740,20 @@ static void syNetReplayLoadExtTrailer(FILE *fp, u32 frame_count)
+ 			port_log("SSB64 Replay: N64 fighter pool chunk version=%u address=0x%08X\n", pool[0], pool[1]);
+ 			continue;
+ 		}
++		if (chunk[0] == SYNETREPLAY_EXT_TAG_MATCH_START)
++		{
++			u8 *record = (chunk[1] <= SYNETREPLAY_MATCH_START_MAX) ? malloc(chunk[1]) : NULL;
++
++			sSYNetReplayMatchStartRefused = ((record == NULL) || (fread(record, 1, chunk[1], fp) != chunk[1]) ||
++			                                 (port_netplay_replay_rules(record, chunk[1]) == 0)) ? TRUE : FALSE;
++			free(record);
++
++			if (sSYNetReplayMatchStartRefused != FALSE)
++			{
++				return;
++			}
++			continue;
++		}
+ 		if (chunk[0] == SYNETREPLAY_EXT_TAG_REMIX_PANEL)
+ 		{
+ 			if (syNetReplayLoadRemixPanel(fp, chunk[1]) == FALSE)
+@@ -836,6 +885,12 @@ sb32 syNetReplayLoadDebugFile(const char *path)
+ 	}
+ #ifdef PORT
+ 	syNetReplayLoadExtTrailer(fp, header.frame_count);
++
++	if (sSYNetReplayMatchStartRefused != FALSE)
++	{
++		fclose(fp);
++		return FALSE;
++	}
+ #endif
+ 	fclose(fp);
+ 	sSYNetReplayIsPlaybackLoaded = TRUE;

@@ -1,0 +1,23 @@
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -646,6 +646,20 @@
+  * BSR applies those in the desc and after the make (sc1ptrainingremixspawn.c, ftRemixPanelGetInitialDamage), so the
+  * default keeps the store; the twin reads the training entries through word images (sc1ptrainingremixspawn.c). */
+ static sb32 sFTManagerRemixIsMakeCall;
++
++#ifdef SRD_OVERRIDE_ftManagerMakeFighter
++/* Keep the M6 caller marker and panel damage on the same side of
++ * ftManagerInitFighter as the native factory. A respawn bypasses this. */
++void srdBsrInitMadeFighter(GObj *fighter_gobj, FTDesc *desc)
++{
++    FTDesc local = *desc;
++
++    local.damage = ftRemixPanelGetInitialDamage(ftGetStruct(fighter_gobj), desc->damage);
++    sFTManagerRemixIsMakeCall = TRUE;
++    ftManagerInitFighter(fighter_gobj, &local);
++    sFTManagerRemixIsMakeCall = FALSE;
++}
++#endif
+ void rmxTrainingInitChar(FTStruct *fp, u32 t7, u32 caller_ra);
+ #ifndef SRD_OVERRIDE_rmxTrainingInitChar /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
+ void rmxTrainingInitChar(FTStruct *fp, u32 t7, u32 caller_ra)

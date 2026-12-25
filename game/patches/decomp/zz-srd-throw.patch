@@ -1,0 +1,16 @@
+--- a/src/if/ifremixannouncer.c
++++ b/src/if/ifremixannouncer.c
+@@ -238,7 +238,12 @@
+ 
+ void *srdBsrTauntTable(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallTaunt); }
+ 
+-#if defined(SRD_OVERRIDE_efManagerPurinSingMakeEffect) || defined(SRD_OVERRIDE_ftCommonAppealSetStatus)
++void *srdBsrThrowLittleDamage(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallLittleDamage); }
++void *srdBsrThrowDamage(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallDamage); }
++void *srdBsrThrowKnockbackMid(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallKnockbackMid); }
++void *srdBsrThrowKnockbackHigh(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallKnockbackHigh); }
++
++#if defined(SRD_OVERRIDE_efManagerPurinSingMakeEffect) || defined(SRD_OVERRIDE_ftCommonAppealSetStatus) || defined(SRD_OVERRIDE_ftCommonThrownReleaseThrownUpdateStats)
+ #define SRD_ANNOUNCER_MOVES
+ #endif
+ #if defined(SRD_OVERRIDE_srdAnnounceBodySlam) || \

@@ -1,0 +1,76 @@
+diff --git a/src/ft/ftremix/goemon/ftremixryoprops.h b/src/ft/ftremix/goemon/ftremixryoprops.h
+new file mode 100644
+--- /dev/null
++++ b/src/ft/ftremix/goemon/ftremixryoprops.h
+@@ -0,0 +1,13 @@
++#pragma once
++
++typedef struct FTRemixGoemonRyoProperties
++{
++    s32 duration;
++    f32 max_speed;
++    f32 gravity;
++    f32 rotation_speed;
++    f32 initial_angle_ground;
++    f32 initial_angle_air;
++    f32 initial_speed;
++    intptr_t hitbox_offset;
++} FTRemixGoemonRyoProperties;
+diff --git a/src/ft/ftremix/goemon/ftremixgoemonnsp.c b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+--- a/src/ft/ftremix/goemon/ftremixgoemonnsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+@@ -98,15 +98,5 @@
+ const u16 gSYNetSyncRemixGoemonRyoPtrOffsets[] = { (u16)offsetof(FTRemixGoemonRyoVars, linked_gobj), 0xFFFF };
+ 
+-typedef struct FTRemixGoemonRyoProperties
+-{
+-    s32 duration;
+-    f32 max_speed;
+-    f32 gravity;
+-    f32 rotation_speed;
+-    f32 initial_angle_ground;
+-    f32 initial_angle_air;
+-    f32 initial_speed;
+-    intptr_t hitbox_offset;
+-} FTRemixGoemonRyoProperties;
++#include "ftremixryoprops.h"
+ 
+ typedef union FTRemixGoemonFloatBits
+@@ -497,6 +487,31 @@
+ 
+ /* ryo_stage_setting_: creates the Ryo and its effect object at spawn_pos, using the charge flag to pick the fire set. */
++sb32 srdRyoBlastZone(GObj *gobj)
++{
++    ftRemixGoemonRyoEndEffect(ftRemixGoemonRyoVars(gobj));
++    return TRUE;
++}
++
++#ifdef SRD_OVERRIDE_rmxGoemonNSPRyoStageSetting
++const FTRemixGoemonRyoProperties *srdRyoPrepare(FTStruct *fp, WPDesc *ryo, WPDesc *effect, sb32 charged)
++{
++    const FTRemixGoemonRyoProperties *props = charged ? &sFTRemixGoemonFireRyoProperties : &sFTRemixGoemonRyoProperties;
++    ftRemixGoemonFillRyoDesc(ryo, fp, props->hitbox_offset);
++    ftRemixGoemonFillEffectDesc(effect, fp, charged ? GOEMON_RYO_EFFECT_FIRE_OFFSET : GOEMON_RYO_EFFECT_SPARKLE_OFFSET);
++    return props;
++}
++
++void srdRyoRotate(GObj *gobj)
++{
++    ftRemixGoemonRyoRotate(gobj);
++}
++#endif
++
+ static GObj *ftRemixGoemonRyoStageSetting(GObj *fighter_gobj, Vec3f *spawn_pos)
+ {
++#ifdef SRD_OVERRIDE_rmxGoemonNSPRyoStageSetting
++    extern GObj *rmxGoemonNSPRyoStageSetting(GObj *, Vec3f *);
++    return rmxGoemonNSPRyoStageSetting(fighter_gobj, spawn_pos);
++#else
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     FTRemixGoemonChargeVars *charge = ftRemixGoemonChargeVars(fp);
+@@ -549,4 +564,5 @@
+     ftRemixGoemonRyoRotate(ryo_gobj);
+     return ryo_gobj;
++#endif
+ }
+ 

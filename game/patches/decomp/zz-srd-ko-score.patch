@@ -1,0 +1,61 @@
+--- a/src/gm/gmremixtwelvecb.c
++++ b/src/gm/gmremixtwelvecb.c
+@@ -67,6 +67,13 @@
+     }
+     sGMRemixTwelveCBIsInit = FALSE;
+ }
++
++#ifdef SRD_OVERRIDE_ftCommonDeadUpdateScore
++GMRemixTwelveCBState *srdBsrScoreState(void)
++{
++    return sGMRemixTwelveCBIsInit ? &sGMRemixTwelveCB : NULL;
++}
++#endif
+ 
+ const GMRemixTwelveCBState* gmRemixTwelveCBGetState(void)
+ {
+--- a/src/gm/gmremixtugofwar.c
++++ b/src/gm/gmremixtugofwar.c
+@@ -215,6 +215,10 @@
+ void *srdBsrTugTeam(void) { return sGMRemixTugOfWarTeam; }
+ void *srdBsrTug1v1(void) { return &sGMRemixTugOfWarIs1v1; }
+ 
++#ifdef SRD_OVERRIDE_ftCommonDeadUpdateScore
++void srdBsrTugFixPlace(FTStruct *fp) { gmRemixTugOfWarFixPlace(fp); }
++#endif
++
+ void gmRemixTugOfWarCreditKO(FTStruct *victim)
+ {
+     s32 koer_port = GMREMIX_TUGOFWAR_NO_PORT;
+--- a/src/ft/ftcommon/ftcommondead.c
++++ b/src/ft/ftcommon/ftcommondead.c
+@@ -17,6 +17,29 @@
+ #endif
+ #endif
+ 
++#ifdef SRD_OVERRIDE_ftCommonDeadUpdateScore
++void srdScoreBonusEnd(FTStruct *this_fp)
++{
++    /* Classic Co-op bonus stage: one player falling doesn't fail the
++     * attempt while the partner is still in (the faller stays out —
++     * see ftCommonDeadCheckRebirth). The pkind guard keeps stale co-op
++     * handoff state from ever affecting solo bonus practice. */
++    if (sc1PManagerIsCoopActive())
++    {
++        s32 _other = (this_fp->player == gSCManagerSceneData.player) ? gSCManagerSceneData.coop_player2 : gSCManagerSceneData.player;
++
++        if ((gSCManagerBattleState->players[this_fp->player].pkind == nFTPlayerKindMan) &&
++            (gSCManagerBattleState->players[_other].pkind == nFTPlayerKindMan) &&
++            (gSCManagerBattleState->players[_other].stock_count != -1))
++        {
++            gSCManagerBattleState->players[this_fp->player].stock_count = -1;
++            return;
++        }
++    }
++    ifCommonAnnounceEndMessage();
++}
++#endif
++
+ extern alSoundEffect* func_800269C0_275C0(u16);
+ 
+ // // // // // // // // // // // //

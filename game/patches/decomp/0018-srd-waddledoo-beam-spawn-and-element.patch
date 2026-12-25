@@ -1,0 +1,24 @@
+--- a/src/it/itremix/itremixwaddledoo.c
++++ b/src/it/itremix/itremixwaddledoo.c
+@@ -282,7 +282,9 @@
+     DObj *dobj = DObjGetStruct(star_gobj);
+     f32 angle = ITREMIX_WADDLEDOO_BEAM_INITIAL_ANGLE;
+     f32 x = pos->x + ((f32)ip->lr * ITREMIX_WADDLEDOO_BEAM_DISTANCE);
+-    f32 y = pos->y + (sinf(angle) * ITREMIX_WADDLEDOO_BEAM_DISTANCE);
++    /* WaddleDoo.asm star_stage_setting 335-341, 371-374: 0x02A4 keeps the initial angle, but the spawn y reads the
++     * stack copy just overwritten with angle + BEAM_CHILD_ANGLE_OFFSET, so every star spawns at sin(1.53125). */
++    f32 y = pos->y + (sinf(angle + ITREMIX_WADDLEDOO_BEAM_CHILD_ANGLE_OFFSET) * ITREMIX_WADDLEDOO_BEAM_DISTANCE);
+ 
+     wp->team = ip->team;
+     wp->owner_gobj = ip->owner_gobj;
+@@ -293,7 +295,9 @@
+      * there, not the WPStruct lifetime field. */
+     wp->weapon_vars.star.lifetime = ITREMIX_WADDLEDOO_BEAM_DURATION;
+     wp->attack_coll.damage = ITREMIX_WADDLEDOO_BEAM_STAR_DAMAGE;
+-    wp->attack_coll.element = nGMHitElementElectric;
++    /* WaddleDoo.asm star_stage_setting: 0x010C gets 3, commented "electric", but 3 is nGMHitElementSlash
++     * (Electric is 2); the N64 victim takes the plain damage statuses. */
++    wp->attack_coll.element = nGMHitElementSlash;
+     wp->attack_coll.fgm_id = ITREMIX_WADDLEDOO_BEAM_HIT_FGM;
+     wp->attack_coll.attack_state = nGMAttackStateOff;
+ 

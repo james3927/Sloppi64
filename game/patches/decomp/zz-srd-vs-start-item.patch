@@ -1,0 +1,30 @@
+--- a/src/ft/ftremix/ftremixstartitem.c
++++ b/src/ft/ftremix/ftremixstartitem.c
+@@ -121,12 +121,18 @@
+ /**
+  * Item at the start of the match (Item.asm match_begin_with_item_, the GO hook): the panel Start With value of the port.
+  */
++#ifndef SRD_OVERRIDE_ftRemixStartItemMatchBegin /* Sloppi64 twin replaces this GO hook */
+ void ftRemixStartItemMatchBegin(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+
+     ftRemixStartItemGive(fighter_gobj, gmRemixPanel(START_WITH, fp->player));
+ }
++#else
++void ftRemixStartItemMatchBegin(GObj *fighter_gobj);
++u32 srdBsrGoItemIndex(u32 port) { return gmRemixPanel(START_WITH, port); }
++u32 srdBsrGoItemKind(u32 index) { return ftRemixStartItemKindOfIndex(index); }
++#endif
+
+ /**
+  * Item of every fighter at the start of the Training scene (Item.asm start_with_item_, called by Render.asm _training after
+@@ -147,7 +153,7 @@
+ /**
+  * Item on respawn (Item.asm respawn_with_item_, action Revive1): the panel Start With value of the port.
+  */
+-#if defined(SRD_OVERRIDE_rmxItemRespawnWithItem) || defined(SRD_OVERRIDE_ftCommonAppealSetStatus)
++#if defined(SRD_OVERRIDE_rmxItemRespawnWithItem) || defined(SRD_OVERRIDE_ftCommonAppealSetStatus) || defined(SRD_OVERRIDE_ftRemixStartItemMatchBegin)
+ extern void rmxItemRespawnWithItem(GObj *gobj, s32 status_id);
+
+ void srdBsrItemCreateAndAssign(GObj *fighter_gobj, s32 kind, s32 skip_spawn_gfx, s32 skip_pickup_sfx)

@@ -1,0 +1,20 @@
+--- a/src/ft/ftremix/ftremixyoshiegg.c
++++ b/src/ft/ftremix/ftremixyoshiegg.c
+@@ -197,6 +197,17 @@
+     mobj->palette_id = palette_index;
+ }
+ 
++#ifdef SRD_OVERRIDE_efManagerYoshiEggEscapeMakeEffect
++/* Reuse the host's checked packed-DL edit and one palette MObj per DObj.
++ * The subsequent shield display finds the same MObj and updates it. */
++MObj *srdBsrEggShieldMObj(DObj *dobj)
++{
++    u32 palettes = ftRemixYoshiEggPatchDObj(dobj, &sFTRemixYoshiEggShieldSite);
++
++    return palettes == 0 ? NULL : ftRemixYoshiEggGetMObj(dobj, palettes);
++}
++#endif
++
+ /** Colours the egg shield of a fighter by its Shield option. */
+ void ftRemixPartImageYoshiEggShieldApply(GObj *effect_gobj, FTStruct *fp)
+ {

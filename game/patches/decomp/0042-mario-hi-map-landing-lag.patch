@@ -1,0 +1,51 @@
+diff --git a/src/ft/ftremix/marth/ftremixmarth.c b/src/ft/ftremix/marth/ftremixmarth.c
+--- a/src/ft/ftremix/marth/ftremixmarth.c
++++ b/src/ft/ftremix/marth/ftremixmarth.c
+@@ -328,7 +328,8 @@ static void ftRemixMarthUSPProcMap(GObj *fighter_gobj)
+             {
+                 ftCommonCliffCatchSetStatus(fighter_gobj);
+             }
+-            else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, MARTH_USP_LANDING_LAG);
++            /* MarthUSP.collision_ retains the low half of Mario's collision lag (0x3EC05C29). */
++            else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, 0.3757031261920929F);
+         }
+     }
+     else mpCommonSetFighterFallOnEdgeBreak(fighter_gobj);
+diff --git a/src/ft/ftremix/piano/ftremixpianousp.c b/src/ft/ftremix/piano/ftremixpianousp.c
+--- a/src/ft/ftremix/piano/ftremixpianousp.c
++++ b/src/ft/ftremix/piano/ftremixpianousp.c
+@@ -179,7 +179,8 @@ static void ftRemixPianoUSPProcMap(GObj *fighter_gobj)
+             {
+                 ftCommonCliffCatchSetStatus(fighter_gobj);
+             }
+-            else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, PIANO_USP_LANDING_FSM);
++            /* PianoUSP.collision_ retains the low half of Mario's collision lag (0x3E205C29). */
++            else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, 0.15660156309604645F);
+         }
+     }
+     else mpCommonSetFighterFallOnEdgeBreak(fighter_gobj);
+diff --git a/src/ft/ftremix/wario/ftremixwario.c b/src/ft/ftremix/wario/ftremixwario.c
+--- a/src/ft/ftremix/wario/ftremixwario.c
++++ b/src/ft/ftremix/wario/ftremixwario.c
+@@ -95,7 +95,7 @@
+ #define WARIO_USP_Y_PER_X_SPEED 0.21875F      /* 0x3E600000 */
+ #define WARIO_USP_LANDING_LAG 0.25F           /* 0x3E800000, Remix LANDING_FSM */
+ /* Mario's 0x3E8F5C29 with Remix's upper half 0x3E80 (see CollisionLanding) */
+-#define WARIO_USP_LANDING_LAG_MAP 0.2507030964F /* 0x3E805C29 */
++#define WARIO_USP_LANDING_LAG_MAP 0.2507031261920929F /* 0x3E805C29 */
+
+ /* Jim's special collision flag, one byte per port (Remix special_jim_flag). */
+ static u8 sFTRemixWarioSpecialJimFlag[MAXCONTROLLERS];
+diff --git a/src/ft/ftremix/wolf/ftremixwolf.c b/src/ft/ftremix/wolf/ftremixwolf.c
+--- a/src/ft/ftremix/wolf/ftremixwolf.c
++++ b/src/ft/ftremix/wolf/ftremixwolf.c
+@@ -487,7 +487,8 @@ static void ftRemixWolfSpecialUProcMap(GObj *fighter_gobj)
+             {
+                 ftCommonCliffCatchSetStatus(fighter_gobj);
+             }
+-            else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, WOLF_USP_LANDING_LAG);
++            /* WolfUSP.collision_ retains the low half of Mario's collision lag (0x3E805C29). */
++            else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, 0.2507031261920929F);
+         }
+     }
+     else mpCommonSetFighterFallOnEdgeBreak(fighter_gobj);

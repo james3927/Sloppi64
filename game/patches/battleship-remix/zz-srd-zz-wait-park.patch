@@ -1,0 +1,82 @@
+diff --git a/port/gameloop.cpp b/port/gameloop.cpp
+index da69559..5f54585 100644
+--- a/port/gameloop.cpp
++++ b/port/gameloop.cpp
+@@ -58,6 +58,9 @@ extern "C" bool port_drain_pending_menu_toggle(void);
+ #include "renderdoc_trigger.h"
+ #include "port_frame_profile.h"
+ 
++/* port/stubs/n64_stubs.c */
++extern "C" int port_service_thread_is_parked(void);
++
+ /* Input-latency probe (port/latency_probe.cpp): no-ops unless SSB64_LATENCY_LOG is set. */
+ extern "C" void port_latency_mark(const char *stage, int frame, int btn);
+ 
+@@ -905,12 +908,13 @@ void PortPushFrame(void)
+ 	 * intros and the desk-to-stage transition would never appear. Run
+ 	 * this BEFORE posting INTR_VRETRACE so old gfx completions are
+ 	 * delivered before the next game tick can tear down scene memory. */
+-	port_vi_simulate_vblank();
++	const bool parked = port_service_thread_is_parked() != 0; /* netplay waits for a player: no N64 time passes */
++	if (!parked) port_vi_simulate_vblank();
+ 
+ 	/* Post a VI retrace event to the scheduler's message queue. See
+ 	 * port_make_os_mesg_int() above for why we don't just write
+ 	 * `(OSMesg)INTR_VRETRACE` here. */
+-	osSendMesg(&gSYSchedulerTaskMesgQueue, port_make_os_mesg_int(INTR_VRETRACE), OS_MESG_NOBLOCK);
++	if (!parked) osSendMesg(&gSYSchedulerTaskMesgQueue, port_make_os_mesg_int(INTR_VRETRACE), OS_MESG_NOBLOCK);
+ 
+ 	/* TCC mod hook: GamePreUpdateEvent fires once per frame BEFORE the
+ 	 * per-frame coroutine resume. Listeners run on the main thread with
+diff --git a/port/stubs/n64_stubs.c b/port/stubs/n64_stubs.c
+index 96be982..012d56e 100644
+--- a/port/stubs/n64_stubs.c
++++ b/port/stubs/n64_stubs.c
+@@ -73,6 +73,23 @@ static void port_register_service_thread(OSThread *t)
+ 
+ static s32 sResumeDebugCount = 0;
+ 
++/* A service thread that waits for something outside the game (netplay: another player's input) with the whole N64 side
++ * standing still: only that thread is resumed until its wait ends, once per host frame, and PortPushFrame sends no
++ * retrace. The scheduler must not move on meanwhile: a rollback right after the wait restores the state before it. */
++static OSThread *sParkedThread = NULL;
++static s32 sParkRequested = 0;
++
++void port_service_thread_park(void)
++{
++	sParkRequested = 1;
++	port_coroutine_yield();
++}
++
++int port_service_thread_is_parked(void)
++{
++	return (sParkedThread != NULL) ? 1 : 0;
++}
++
+ /* Called by PortPushFrame to resume all service thread coroutines
+  * that have messages waiting in their blocked queues. */
+ void port_resume_service_threads(void)
+@@ -124,6 +141,7 @@ void port_resume_service_threads(void)
+ 			if (t == NULL || t->port_coroutine == NULL) continue;
+ 			if (port_coroutine_is_finished((PortCoroutine *)t->port_coroutine)) continue;
+ 			if (t->state != OS_STATE_WAITING) continue;
++			if (sParkedThread != NULL && t != sParkedThread) continue;
+ 
+ 			/* Cap the game thread (id=5) to N resumes per host frame.
+ 			 * Other threads (scheduler, controller, audio) run normally. */
+@@ -150,6 +168,15 @@ void port_resume_service_threads(void)
+ 			} else {
+ 				t->state = OS_STATE_WAITING;
+ 			}
++			if (sParkRequested) {
++				sParkRequested = 0;
++				sParkedThread = t;
++				return; /* the rest of this host frame is the window's */
++			}
++			if (sParkedThread != NULL) {
++				sParkedThread = NULL;
++				round = 0; /* the wait is over: the frame it interrupted gets all its rounds */
++			}
+ 			if ((int)t->id == 5) {
+ 				game_thread_resumes_this_frame++;
+ 			}

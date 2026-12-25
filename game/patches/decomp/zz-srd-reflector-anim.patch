@@ -1,0 +1,26 @@
+diff --git a/src/ft/ftremix/ftremixeffects.c b/src/ft/ftremix/ftremixeffects.c
+--- a/src/ft/ftremix/ftremixeffects.c
++++ b/src/ft/ftremix/ftremixeffects.c
+@@ -88,4 +88,22 @@
+ }
+
++#ifndef SRD_OVERRIDE_ftRemixWolfReflectorSetAnimID /* Sloppi64 callee twin replaces this (pc/bind/overrides-reflector-anim.csv) */
++void ftRemixWolfReflectorSetAnimID(GObj *effect_gobj, s32 anim_id)
++{
++    efManagerFoxReflectorSetAnimID(effect_gobj, anim_id);
++}
++#else
++void ftRemixWolfReflectorSetAnimID(GObj *effect_gobj, s32 anim_id);
++#endif
++
++#ifndef SRD_OVERRIDE_ftRemixSlippyReflectorSetAnimID /* Sloppi64 callee twin replaces this (pc/bind/overrides-reflector-anim.csv) */
++void ftRemixSlippyReflectorSetAnimID(GObj *effect_gobj, s32 anim_id)
++{
++    efManagerFoxReflectorSetAnimID(effect_gobj, anim_id);
++}
++#else
++void ftRemixSlippyReflectorSetAnimID(GObj *effect_gobj, s32 anim_id);
++#endif
++
+ AObjEvent32** ftRemixReflectorAnimJoint(GObj *effect_gobj, s32 anim_id, AObjEvent32 **vanilla_anim_joint)
+ {

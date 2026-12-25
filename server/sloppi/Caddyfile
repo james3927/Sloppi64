@@ -1,0 +1,10 @@
+{$SLOPPI_DOMAIN:localhost} {
+    # Hosted ROOMS lobby (server/rooms): wss://<site>/lobby/ws -> rmgk-lobby:8082/ws.
+    # Without the lobby container this path answers 502; the site is unaffected.
+    handle_path /lobby/* {
+        reverse_proxy rmgk-lobby:8082
+    }
+    handle {
+        reverse_proxy sloppi-server:8080
+    }
+}

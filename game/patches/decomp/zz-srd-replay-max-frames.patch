@@ -1,0 +1,12 @@
+diff --git a/src/sys/netinput.h b/src/sys/netinput.h
+--- a/src/sys/netinput.h
++++ b/src/sys/netinput.h
+@@ -5,7 +5,7 @@
+ #include <sys/controller.h>
+ 
+ #define SYNETINPUT_HISTORY_LENGTH 720
+-#define SYNETINPUT_REPLAY_MAX_FRAMES 21600
++#define SYNETINPUT_REPLAY_MAX_FRAMES 108000 // 30 min at 60 Hz; was 21600 (6 min), which cut pauses and long matches
+ #define SYNETINPUT_REPLAY_MAGIC 0x53534E52 // SSNR
+ #define SYNETINPUT_REPLAY_VERSION 1
+ 

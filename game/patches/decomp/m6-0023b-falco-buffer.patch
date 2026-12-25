@@ -1,0 +1,12 @@
+--- a/src/ft/ftremix/falco/ftremixfalco.c
++++ b/src/ft/ftremix/falco/ftremixfalco.c
+@@ -40,6 +40,9 @@
+ /* Phantasm.button_press_buffer: last frame's tapped buttons per port, a
+  * one-frame buffer for the B "shorten" input. */
+ static u16 sFTRemixFalcoButtonPressBuffer[MAXCONTROLLERS];
++
++/* Share the native buffer between the grounded interrupt and the airborne callee twin. */
++u16 *srdBsrFalcoButtonBuffer(void) { return sFTRemixFalcoButtonPressBuffer; }
+ 
+ /* Returns this frame's or last frame's tapped buttons and records this frame's. */
+ static u16 ftRemixFalcoUpdateButtonBuffer(FTStruct *fp)

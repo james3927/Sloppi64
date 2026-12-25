@@ -1,0 +1,29 @@
+diff --git a/src/ft/ftremix/peppy/ftremixpeppynsp.c b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+--- a/src/ft/ftremix/peppy/ftremixpeppynsp.c
++++ b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+@@ -442,6 +442,8 @@
+     if (escape_status != PEPPY_NSP_NO_ESCAPE)
+     {
+-        /* The asm passes the fighter GObj pointer (a2) as itemthrow tics; vanilla Samus passes 0. */
+-        ftCommonEscapeSetStatus(fighter_gobj, escape_status, 0);
++        /* Remix reloads the GObj in a2. Its nonzero countdown allows
++         * throws throughout this roll. Use -1 in place of a pointer.
++         * ftCommonLightThrowCheckInterruptEscape tests != 0 and decrements. */
++        ftCommonEscapeSetStatus(fighter_gobj, escape_status, -1);
+         return;
+     }
+diff --git a/src/ft/ftremix/sheik/ftremixsheiknsp.c b/src/ft/ftremix/sheik/ftremixsheiknsp.c
+--- a/src/ft/ftremix/sheik/ftremixsheiknsp.c
++++ b/src/ft/ftremix/sheik/ftremixsheiknsp.c
+@@ -385,7 +385,8 @@
+     if (escape_status != -1)
+     {
+-        /* Remix passes the fighter GObj pointer as itemthrow_buffer_tics here (a2 reloaded
+-         * from 0x20(sp)). A pointer has no tic meaning, so 0 is passed; see the notes file. */
+-        ftCommonEscapeSetStatus(fighter_gobj, escape_status, 0);
++        /* Remix reloads the GObj in a2. Its nonzero countdown allows
++         * throws throughout this roll. Use -1 in place of a pointer.
++         * ftCommonLightThrowCheckInterruptEscape tests != 0 and decrements. */
++        ftCommonEscapeSetStatus(fighter_gobj, escape_status, -1);
+         return;
+     }

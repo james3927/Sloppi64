@@ -1,0 +1,52 @@
+diff --git a/src/gm/gmremixkoth.h b/src/gm/gmremixkoth.h
+--- a/src/gm/gmremixkoth.h
++++ b/src/gm/gmremixkoth.h
+@@ -32,6 +32,7 @@
+  * frames, every other mode keeps `default_wait`.
+  */
+ extern s32 gmRemixKothGetDeadWait(s32 default_wait);
++extern s32 rmxKothRespawnDelay(void); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0004) */
+ 
+ /** KingOfTheHill.asm delay_respawn_._disabled_camera: the camera stops following a KO'd fighter 45 frames into the wait. */
+ extern void gmRemixKothDeadUpdateCamera(FTStruct *fp);
+diff --git a/src/gm/gmremixkoth.c b/src/gm/gmremixkoth.c
+--- a/src/gm/gmremixkoth.c
++++ b/src/gm/gmremixkoth.c
+@@ -84,6 +84,25 @@
+     return (gmRemixKothIsActive() != FALSE) ? GMREMIX_KOTH_DEAD_WAIT : default_wait;
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0004): KingOfTheHill.asm delay_respawn_, the rebirth wait of a KO'd
++ * fighter, split out of ftCommonDeadInitStatusVars unchanged so that a twin can replace exactly it. */
++#ifndef SRD_OVERRIDE_rmxKothRespawnDelay /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++s32 rmxKothRespawnDelay(void)
++{
++    return gmRemixKothGetDeadWait(45); /* FTCOMMON_DEAD_WAIT */
++}
++#endif /* SRD_OVERRIDE_rmxKothRespawnDelay */
++
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): VsRemixMenu.vs_mode_flag as BSR sees it, the mode
++ * gmRemixModeIs tests (same numbering: 3 = King of the Hill), read fresh at each access. */
++void *srdBsrVsRemixModeFlag(void)
++{
++    static s32 mode;
++
++    mode = gmRemixModeGet();
++    return &mode;
++}
++
+ void gmRemixKothDeadUpdateCamera(FTStruct *fp)
+ {
+     if (gmRemixKothIsActive() == FALSE)
+diff --git a/src/ft/ftcommon/ftcommondead.c b/src/ft/ftcommon/ftcommondead.c
+--- a/src/ft/ftcommon/ftcommondead.c
++++ b/src/ft/ftcommon/ftcommondead.c
+@@ -306,7 +306,7 @@
+ #endif
+     {
+ #if defined(PORT) && defined(REGION_REMIX)
+-        fp->status_vars.common.dead.wait = gmRemixKothGetDeadWait(FTCOMMON_DEAD_WAIT);
++        fp->status_vars.common.dead.wait = rmxKothRespawnDelay(); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0004) */
+ #else
+         fp->status_vars.common.dead.wait = FTCOMMON_DEAD_WAIT;
+ #endif

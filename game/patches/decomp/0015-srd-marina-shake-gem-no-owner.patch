@@ -1,0 +1,81 @@
+diff --git a/src/it/itremix/itremixgem.c b/src/it/itremix/itremixgem.c
+index d0f80d0..6c65dc7 100644
+--- a/src/it/itremix/itremixgem.c
++++ b/src/it/itremix/itremixgem.c
+@@ -23,6 +23,8 @@
+ #include "sys/objman.h"
+ #include "sys/utils.h"
+ #include "ft/ftremix/ftremix.h"
++#include "fighter_registry.h"
++#include "remix/remix_roster_data.h"
+ 
+ #define ITREMIX_GEM_ID 0x42
+ #define ITREMIX_GEM_FILE_OFFSET 0x40 /* asm FILE_OFFSET: item footer in the owner's item file */
+@@ -80,6 +82,15 @@ static const ITRemixGemVariant sITRemixGemOwnedVariant =
+     90      /* knockback growth */
+ };
+ 
++/* asm blue_gem: the variant used when the gem has no owner (Marina's Cargo shake, MarinaSpecial.asm shake_main_). */
++static const ITRemixGemVariant sITRemixGemUnownedVariant =
++{
++    0.0F,   /* palette 0x0000 */
++    1,      /* base damage */
++    30,     /* base knockback */
++    90      /* knockback growth */
++};
++
+ /* asm item_info_array. p_file is bound to the owner's file per spawn. */
+ static ITDesc sITRemixGemDesc =
+ {
+@@ -318,8 +329,9 @@ static void itRemixGemApplyVariant(GObj *item_gobj, const ITRemixGemVariant *var
+ 
+ /**
+  * Gem.gem_stage_setting_ (SPAWN_ITEM). The vanilla ABI is (parent, pos, vel, flags).
+- * The asm's no-owner branch (blue gem) is not ported: the gem's item file is the
+- * owner's special3 file, so without an owner there is nothing to bind.
++ * With an owner (Clanpot) the gem is green and uses the owner's special3 file. Without one
++ * (Marina's Cargo shake passes a0 = 0) it is blue, and item_info_array's hard-coded
++ * Character.MARINA_file_8_ptr is Marina's special3 file.
+  */
+ GObj* itRemixGemMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+ {
+@@ -330,13 +342,26 @@ GObj* itRemixGemMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+     Vec3f translate;
+     ITStruct *ip;
+ 
++    const ITRemixGemVariant *variant;
++
++    item_desc = sITRemixGemDesc;
+     if (parent_gobj == NULL)
+     {
+-        return NULL;
++        FTData *marina_data = port_fighter_data(REMIX_ID_MARINA);
++
++        if (marina_data == NULL)
++        {
++            return NULL;
++        }
++        item_desc.p_file = marina_data->p_file_special3;
++        variant = &sITRemixGemUnownedVariant;
++    }
++    else
++    {
++        fp = ftGetStruct(parent_gobj);
++        item_desc.p_file = ftRemixPowerData(fp)->p_file_special3;
++        variant = &sITRemixGemOwnedVariant;
+     }
+-    fp = ftGetStruct(parent_gobj);
+-    item_desc = sITRemixGemDesc;
+-    item_desc.p_file = ftRemixPowerData(fp)->p_file_special3;
+ 
+     item_gobj = itManagerMakeItem(parent_gobj, &item_desc, pos, vel, flags);
+     if (item_gobj == NULL)
+@@ -353,7 +378,7 @@ GObj* itRemixGemMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+     joint->translate.vec.f = translate;
+     joint->rotate.vec.f.z = 0.0F;
+ 
+-    itRemixGemApplyVariant(item_gobj, &sITRemixGemOwnedVariant);
++    itRemixGemApplyVariant(item_gobj, variant);
+     ip->is_unused_item_bool = TRUE;
+     ip->arrow_gobj = ifCommonItemArrowMakeInterface(ip);
+ 

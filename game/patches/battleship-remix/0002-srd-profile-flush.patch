@@ -1,0 +1,15 @@
+diff --git a/port/port_log.c b/port/port_log.c
+--- a/port/port_log.c
++++ b/port/port_log.c
+@@ -132,6 +132,11 @@
+ 
+ void port_exit_process(int code)
+ {
++#ifdef SRD_PROFILE
++	/* Sloppi64 coverage builds (pc/patches/battleship-remix/0002): _exit skips the profile
++	 * runtime's atexit writer, so write the counters here. Inert unless SRD_PROFILE is defined. */
++	{ extern int __llvm_profile_write_file(void); __llvm_profile_write_file(); }
++#endif
+ 	if (sLogFile != NULL) fflush(sLogFile);
+ 	fflush(NULL);
+ #ifdef _WIN32

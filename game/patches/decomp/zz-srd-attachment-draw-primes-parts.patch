@@ -1,0 +1,20 @@
+--- a/src/lb/lbcommon.c
++++ b/src/lb/lbcommon.c
+@@ -1924,6 +1924,17 @@
+ 
+ void srdDrawAttachmentMatrix(Mtx44f mtx, DObj *joint)
+ {
++    /* Sloppi64: on the N64 this draw leaves the holder's joint chain cached (transform_update_mode 1,
++     * unk_dobjtrans_0x5 set) until the holder's next ftMainProcPhysicsMap, and gameplay that runs before it reads the
++     * cache: a throw by a lower port releases the victim from the joint 4 position of the last draw, not from the
++     * position its ThrownProcPhysics has just moved (fuzz 2856, Link holding a bomb thrown by Jigglypuff, 70 units
++     * off). Keep that outside rollback sessions; a rollback session skips draws while it resimulates, so there the
++     * chain stays cache-neutral and live play matches the resimulation (until the resimulation primes it too). */
++    if (g_rb_active == FALSE)
++    {
++        func_ovl0_800C9A38(mtx, joint);
++        return;
++    }
+     srdDrawAttachmentChain(mtx, joint, joint);
+ }
+ 

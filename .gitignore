@@ -1,0 +1,22 @@
+# Never commit game data or secrets
+*.z64
+*.n64
+*.v64
+*.o2r
+*.krec
+*.slrp
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.key
+# Build output
+/build/
+/server/rooms/src/
+__pycache__/
+.pytest_cache/
+.venv/
+data/

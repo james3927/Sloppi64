@@ -1,0 +1,38 @@
+services:
+  sloppi-server:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # Local testing default: bind HTTP to localhost only; on VPS Caddy handles HTTPS on 443/8443.
+      - "${SLOPPI_BIND_HTTP:-127.0.0.1:8080}:8080/tcp"
+      - "${SLOPPI_BIND_UDP:-0.0.0.0:7400}:7400/udp"
+    volumes:
+      - sloppi_data:/var/lib/sloppi
+    mem_limit: 512m
+    cpus: 1.0
+
+  # Optional VPS TLS proxy (enable with: docker compose --profile vps up -d)
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: ["vps"]
+    restart: unless-stopped
+    env_file:
+      - .env  # SLOPPI_DOMAIN for the Caddyfile
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - sloppi-server
+    mem_limit: 128m
+    cpus: 0.5
+
+volumes:
+  sloppi_data:
+  caddy_data:
+  caddy_config:

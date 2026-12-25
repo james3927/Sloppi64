@@ -1,0 +1,103 @@
+diff --git a/src/mn/mnplayers/mnplayersvs.c b/src/mn/mnplayers/mnplayersvs.c
+index e9d274b..1a1713e 100644
+--- a/src/mn/mnplayers/mnplayersvs.c
++++ b/src/mn/mnplayers/mnplayersvs.c
+@@ -64,6 +64,8 @@ extern float port_widescreen_clip_x_scale(void);
+ #include "mn/mnplayers/mnremixcsstextlayers.h"
+ #include "if/ifremixsprite.h"
+ #include <string.h>
++#include <stdio.h>
++#include "if/ifremixtextlayer.h"
+ #include "remix/remix_debug.h"
+ #include "remix/remix_hud_text.h"
+ #include "mn/mnplayers/mnremixcss.h"
+@@ -79,6 +81,18 @@ extern void port_netplay_online_leave(void);
+ #define MNPLAYERSVS_ONLINE_TIME 8
+ #define MNPLAYERSVS_ONLINE_LEAVE_CONFIRM_TICS I_SEC_TO_TICS(3)
+ static s32 sMNPlayersVSOnlineLeaveArmTic = -1;
++#if defined(REGION_REMIX)
++/* Online banner (menu work finish pass, 22 Dec): the stock CSS shows "Free-for-all" and gives no sign that this is an online
++ * match, which kind, or against whom, and the first Back only buzzes. A strip over the title says "ONLINE  RANKED  VS
++ * <code>", and an armed leave says how to confirm. Drawn from local state only; nothing here feeds the simulation.
++ * Slots: text 84..86 and rects 38..39, free in the VS CSS (port/remix/remix_hud_text.h slot map). */
++extern const char *port_netplay_online_opponent_tag(void); /* netplay_lobby.h: set for the lockstep session */
++/* Quick Play and ROOMS: the other seat's tag; Friend Code: the opponent's friend code. */
++#define MNPLAYERSVS_ONLINE_TEXT_FIRST 84
++#define MNPLAYERSVS_ONLINE_RECT_FIRST 38
++static void mnPlayersVSOnlineBannerMake(void);
++static void mnPlayersVSOnlineBannerUpdate(void);
++#endif
+ void mnPlayersVSMakeStockSelect(s32 number);
+ #endif
+ #define MNPLAYERSVS_GET_TEAM_COSTUME(player, fkind, team) mnRemixSonicClassicGetTeamCostume(player, fkind, team)
+@@ -7431,6 +7445,50 @@ static void mnPlayersVSTwelveCBFrameUpdate(void)
+ }
+ #endif
+ 
++#if defined(PORT) && defined(REGION_REMIX)
++/* The banner's layer, in the indicator room 0x38 (group 0x13) that mnRemixCssTextLayersMake gives a camera. */
++static void mnPlayersVSOnlineBannerMake(void)
++{
++	GObj *layer_gobj;
++
++	if (port_netplay_online_css(NULL) == FALSE)
++	{
++		return;
++	}
++	layer_gobj = ifRemixTextLayerMake(0x13, 0x38, GOBJ_PRIORITY_DEFAULT);
++	ifRemixTextLayerBindRects(layer_gobj, MNPLAYERSVS_ONLINE_RECT_FIRST, 2);
++	ifRemixTextLayerBindLabels(layer_gobj, MNPLAYERSVS_ONLINE_TEXT_FIRST, 3);
++}
++
++static void mnPlayersVSOnlineBannerUpdate(void)
++{
++	char line[48];
++	const char *code;
++	s32 ranked = 0;
++
++	if (port_netplay_online_css(&ranked) == FALSE)
++	{
++		return;
++	}
++	code = port_netplay_online_opponent_tag();
++	remix_hud_rect_put(MNPLAYERSVS_ONLINE_RECT_FIRST, 12.0F, 10.0F, 146.0F, 25.0F, 0x161212F0U);
++	remix_hud_rect_put(MNPLAYERSVS_ONLINE_RECT_FIRST + 1, 12.0F, 10.0F, 4.0F, 25.0F, 0xFFE80DFFU);
++	remix_hud_text_put(MNPLAYERSVS_ONLINE_TEXT_FIRST, ranked ? "ONLINE  RANKED" : "ONLINE  UNRANKED", 20.0F, 12.0F,
++	                   0xFFE80DFFU, 0.62F, REMIX_HUD_ALIGN_LEFT);
++	if ((code != NULL) && (code[0] != '\0'))
++	{
++		snprintf(line, sizeof(line), "VS %s", code);
++		remix_hud_text_put(MNPLAYERSVS_ONLINE_TEXT_FIRST + 1, line, 20.0F, 23.0F, 0xFDEDC5FFU, 0.50F, REMIX_HUD_ALIGN_LEFT);
++	}
++	if ((sMNPlayersVSOnlineLeaveArmTic >= 0) &&
++	    ((sMNPlayersVSTotalTimeTics - sMNPlayersVSOnlineLeaveArmTic) <= MNPLAYERSVS_ONLINE_LEAVE_CONFIRM_TICS))
++	{
++		remix_hud_text_put(MNPLAYERSVS_ONLINE_TEXT_FIRST + 2, "PRESS BACK AGAIN TO LEAVE THE MATCH", 160.0F, 128.0F,
++		                   0xFF5040FFU, 0.70F, REMIX_HUD_ALIGN_CENTER);
++	}
++}
++#endif
++
+ void mnPlayersVSFuncRun(GObj *gobj)
+ {
+ 	s32 gkinds_num;
+@@ -7442,6 +7500,9 @@ void mnPlayersVSFuncRun(GObj *gobj)
+ 	mnPlayersVSStockModeFrameUpdate();
+ 	mnPlayersVSRemixIndicatorsFrameUpdate();
+ 	mnPlayersVSRemixPanelMenuFrameUpdate();
++#ifdef PORT
++	mnPlayersVSOnlineBannerUpdate();
++#endif
+ #endif
+ 
+ 	// lock game rules UI when competitive ruleset is enabled
+@@ -8145,6 +8206,9 @@ void mnPlayersVSFuncStart(void)
+ #if defined(PORT) && defined(REGION_REMIX)
+ 	mnRemixPanelMenuStart(MNREMIX_PANELMENU_MODE_VS, sMNPlayersVSFiles[11], sMNPlayersVSFiles[0]);
+ 	mnRemixCssTextLayersMake(MNREMIX_CSS_TEXT_INDICATOR_PRIORITY_VS);
++#ifdef PORT
++	mnPlayersVSOnlineBannerMake();
++#endif
+ 	mnRemixTagTeamCssSetup(mnPlayersVSGetTagTeamPortInfo);
+ 	gmRemixTwelveCBHudMakeCSSLayers();
+ 	if (gmRemixTwelveCBIsActive() != FALSE)

@@ -1,0 +1,25 @@
+--- a/src/it/itremix/itremixblueshell.c
++++ b/src/it/itremix/itremixblueshell.c
+@@ -540,14 +540,22 @@
+  *
+  * @param item_gobj Item whose DObj position and attributes place the spark.
+  */
++#ifdef SRD_OVERRIDE_rmxItemBlueShellHitGfx
++extern void rmxItemBlueShellHitGfx(s32 unused, GObj *item_gobj);
++#endif
++
+ void itRemixBlueShellHitGfx(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemBlueShellHitGfx /* Sloppi64 twin replaces this body: the console stores 4 */
+     ITStruct *ip = itGetStruct(item_gobj);
+     Vec3f pos = DObjGetStruct(item_gobj)->translate.vec.f;
+ 
+     pos.y += ip->attr->map_coll_bottom;
+     efManagerShieldBreakMakeEffect(&pos);
+     ip->item_vars.shell.dust_effect_int = ITREMIX_BLUESHELL_GFX_INTERVAL; /* UNCERTAIN: asm stores a leftover register */
++#else
++    rmxItemBlueShellHitGfx(0, item_gobj);
++#endif
+ }
+ 
+ /**

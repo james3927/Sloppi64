@@ -1,0 +1,360 @@
+diff --git a/src/sys/srdside.h b/src/sys/srdside.h
+new file mode 100644
+--- /dev/null
++++ b/src/sys/srdside.h
+@@ -0,0 +1,25 @@
++/*
++ * srdside.h - Sloppi64 side storage (pc/patches/decomp/m6-0022): words Smash Remix keeps in vanilla pointer
++ * slots or struct holes of an N64 object that have no field on PC (a pointer that does not fit a u32 slot, or a hole
++ * the PC layout lacks). Storage is per object, keyed by the pair (object pointer, N64 offset), created zeroed on first
++ * use and dropped when the object goes back to its pool (srdSideFree) or the pool is reallocated (srdSideFreeRange).
++ * Twins reach it through the RMX_SH rule of pc/include/rmx_pc.h (pc/layout/side-slots.csv) or hand-written RMX_F
++ * binds. Where BSR already keeps the same Remix word in a field, bind to that field instead.
++ */
++#ifndef SRD_SYS_SRDSIDE_H
++#define SRD_SYS_SRDSIDE_H
++
++#include <stddef.h>
++
++#define SRD_SIDE_SLOT_MAX_SIZE 8   /* bytes per slot: a pointer or a 64-bit word */
++
++/* The slot of obj at N64 offset n64_off, size bytes (at most SRD_SIDE_SLOT_MAX_SIZE), zeroed when created. */
++void *srdSideSlot(void *obj, unsigned int n64_off, unsigned int size);
++
++/* Drops every slot of obj. */
++void srdSideFree(void *obj);
++
++/* Drops every slot of every object in [base, base + bytes). */
++void srdSideFreeRange(void *base, size_t bytes);
++
++#endif /* SRD_SYS_SRDSIDE_H */
+diff --git a/src/sys/srdside.c b/src/sys/srdside.c
+new file mode 100644
+--- /dev/null
++++ b/src/sys/srdside.c
+@@ -0,0 +1,146 @@
++/*
++ * srdside.c - Sloppi64 side storage (see srdside.h; pc/patches/decomp/m6-0022). A fixed pool of slots chained
++ * per hash bucket; the key is the pair (obj, n64_off), compared whole. No allocation after the first call; the bucket
++ * only picks a chain, so results do not depend on addresses beyond equality. Running out of slots is a bug: it aborts,
++ * so a replay never runs on with a shared or lost slot.
++ */
++#include "sys/srdside.h"
++
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define SRD_SIDE_SLOTS 2048
++#define SRD_SIDE_BUCKETS 512
++#define SRD_SIDE_NONE (-1)
++
++typedef struct SRDSideNode
++{
++    void *obj;
++    unsigned int off;
++    int next;
++    union
++    {
++        uint64_t u64;
++        void *p;
++        unsigned char b[SRD_SIDE_SLOT_MAX_SIZE];
++    } value;
++
++} SRDSideNode;
++
++static SRDSideNode sSRDSideNodes[SRD_SIDE_SLOTS];
++static int sSRDSideBuckets[SRD_SIDE_BUCKETS];
++static int sSRDSideFreeHead;
++static int sSRDSideIsInit;
++
++static void srdSideInit(void)
++{
++    int i;
++
++    for (i = 0; i < SRD_SIDE_BUCKETS; i++)
++    {
++        sSRDSideBuckets[i] = SRD_SIDE_NONE;
++    }
++    for (i = 0; i < SRD_SIDE_SLOTS; i++)
++    {
++        sSRDSideNodes[i].obj = NULL;
++        sSRDSideNodes[i].next = (i + 1 < SRD_SIDE_SLOTS) ? (i + 1) : SRD_SIDE_NONE;
++    }
++    sSRDSideFreeHead = 0;
++    sSRDSideIsInit = 1;
++}
++
++static unsigned int srdSideBucket(void *obj, unsigned int off)
++{
++    uint64_t h = (uint64_t)(uintptr_t)obj * 0x9E3779B97F4A7C15ULL;
++
++    h ^= ((uint64_t)off + 1) * 0xC2B2AE3D27D4EB4FULL;
++    h ^= h >> 29;
++
++    return (unsigned int)(h % SRD_SIDE_BUCKETS);
++}
++
++void *srdSideSlot(void *obj, unsigned int n64_off, unsigned int size)
++{
++    unsigned int bucket;
++    int i;
++    SRDSideNode *node;
++
++    if (sSRDSideIsInit == 0)
++    {
++        srdSideInit();
++    }
++    if (size > SRD_SIDE_SLOT_MAX_SIZE)
++    {
++        fprintf(stderr, "srdSideSlot: %u bytes at +0x%X is more than a slot holds\n", size, n64_off);
++        abort();
++    }
++    bucket = srdSideBucket(obj, n64_off);
++
++    for (i = sSRDSideBuckets[bucket]; i != SRD_SIDE_NONE; i = sSRDSideNodes[i].next)
++    {
++        if ((sSRDSideNodes[i].obj == obj) && (sSRDSideNodes[i].off == n64_off))
++        {
++            return sSRDSideNodes[i].value.b;
++        }
++    }
++    if (sSRDSideFreeHead == SRD_SIDE_NONE)
++    {
++        fprintf(stderr, "srdSideSlot: all %d slots in use (a missing srdSideFree?)\n", SRD_SIDE_SLOTS);
++        abort();
++    }
++    i = sSRDSideFreeHead;
++    node = &sSRDSideNodes[i];
++    sSRDSideFreeHead = node->next;
++
++    node->obj = obj;
++    node->off = n64_off;
++    memset(node->value.b, 0, sizeof(node->value.b));
++    node->next = sSRDSideBuckets[bucket];
++    sSRDSideBuckets[bucket] = i;
++
++    return node->value.b;
++}
++
++static void srdSideFreeIf(uintptr_t lo, uintptr_t hi)
++{
++    int b;
++
++    if (sSRDSideIsInit == 0)
++    {
++        return;
++    }
++    for (b = 0; b < SRD_SIDE_BUCKETS; b++)
++    {
++        int *link = &sSRDSideBuckets[b];
++
++        while (*link != SRD_SIDE_NONE)
++        {
++            int i = *link;
++            uintptr_t o = (uintptr_t)sSRDSideNodes[i].obj;
++
++            if ((o >= lo) && (o < hi))
++            {
++                *link = sSRDSideNodes[i].next;
++                sSRDSideNodes[i].obj = NULL;
++                sSRDSideNodes[i].next = sSRDSideFreeHead;
++                sSRDSideFreeHead = i;
++            }
++            else
++            {
++                link = &sSRDSideNodes[i].next;
++            }
++        }
++    }
++}
++
++void srdSideFree(void *obj)
++{
++    srdSideFreeIf((uintptr_t)obj, (uintptr_t)obj + 1);
++}
++
++void srdSideFreeRange(void *base, size_t bytes)
++{
++    srdSideFreeIf((uintptr_t)base, (uintptr_t)base + bytes);
++}
+diff --git a/src/wp/wpmanager.c b/src/wp/wpmanager.c
+--- a/src/wp/wpmanager.c
++++ b/src/wp/wpmanager.c
+@@ -24,6 +24,9 @@
+ 
+ #ifdef REGION_REMIX
+ #include <stdint.h>
++#ifdef PORT
++#include "sys/srdside.h" /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+ /* Sloppi64 M6 seam (pc/patches/decomp/m6-0018): Japan.japanese_sfx_link_boomerang_collide_ as a boundary. The twin
+  * (pc/twins/rmxJapanBoomerangSfx.c) keeps the N64 shape: a register file, a frame whose word 8 holds the owner's
+  * user_data, a callee that rewrites $t2 (the fgm id), and the halfword +0x156 saved around it (bound to a scratch:
+@@ -64,9 +67,6 @@
+ }
+ #endif /* SRD_OVERRIDE_rmxJapanBoomerangSfx */
+ #endif
+-#ifdef REGION_REMIX
+-WPStruct *gWPManagerRemixPoolBase; /* Sloppi64 M6 seam (pc/patches/decomp/m6-0017): the pool, for per-weapon side slots */
+-#endif
+ 
+ // 0x8018CFF4
+ s32 sWPManagerDisplayMode;
+@@ -90,8 +90,8 @@
+     s32 i;
+ 
+     sWPManagerStructsAllocFree = wp = syTaskmanMalloc(sizeof(WPStruct) * WEAPON_ALLOC_MAX, 0x8);
+-#ifdef REGION_REMIX
+-    gWPManagerRemixPoolBase = wp; /* Sloppi64 M6 seam (pc/patches/decomp/m6-0017) */
++#ifdef PORT
++    srdSideFreeRange(sWPManagerStructsAllocFree, sizeof(WPStruct) * WEAPON_ALLOC_MAX); /* Sloppi64 side storage (pc/patches/decomp/m6-0022): a new pool */
+ #endif
+ 
+     for (i = 0; i < (WEAPON_ALLOC_MAX - 1); i++)
+@@ -126,6 +126,9 @@
+ // 0x80165588
+ void wpManagerSetPrevStructAlloc(WPStruct *wp)
+ {
++#ifdef PORT
++    srdSideFree(wp); /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+     wp->next = sWPManagerStructsAllocFree;
+ 
+     sWPManagerStructsAllocFree = wp;
+diff --git a/src/it/itmanager.c b/src/it/itmanager.c
+--- a/src/it/itmanager.c
++++ b/src/it/itmanager.c
+@@ -18,6 +18,9 @@
+ #ifdef PORT
+ #include <config.h>
+ #include <sys/debug.h>
++#ifdef PORT
++#include "sys/srdside.h" /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+ extern void *func_800269C0_275C0(u16 id);
+ extern void portFixupStructU16(void *base, unsigned int byte_offset, unsigned int num_words);
+ extern void port_log(const char *fmt, ...);
+@@ -153,6 +156,9 @@
+     s32 i;
+ 
+     gITManagerStructsAllocFree = ip = syTaskmanMalloc(sizeof(ITStruct) * ITEM_ALLOC_MAX, 0x8);
++#ifdef PORT
++    srdSideFreeRange(gITManagerStructsAllocFree, sizeof(ITStruct) * ITEM_ALLOC_MAX); /* Sloppi64 side storage (pc/patches/decomp/m6-0022): a new pool */
++#endif
+ 
+     for (i = 0; i < (ITEM_ALLOC_MAX - 1); i++)
+     {
+@@ -198,6 +204,9 @@
+ // 0x8016DFDC
+ void itManagerSetPrevStructAlloc(ITStruct *ip) // Set global Item user_data link pointer to previous member
+ {
++#ifdef PORT
++    srdSideFree(ip); /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+     ip->next = gITManagerStructsAllocFree;
+ 
+     gITManagerStructsAllocFree = ip;
+diff --git a/src/ef/efmanager.c b/src/ef/efmanager.c
+--- a/src/ef/efmanager.c
++++ b/src/ef/efmanager.c
+@@ -16,6 +16,9 @@
+ #endif
+ #ifdef PORT
+ #include "fighter_registry.h"
++#ifdef PORT
++#include "sys/srdside.h" /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+ #endif
+ extern void *func_800269C0_275C0(u16 id);
+ #ifdef PORT
+@@ -1816,6 +1819,9 @@
+     s32 unused;
+ 
+     sEFManagerStructsAllocFree = ep = syTaskmanMalloc(sizeof(EFStruct) * EFFECT_ALLOC_NUM, 0x8);
++#ifdef PORT
++    srdSideFreeRange(sEFManagerStructsAllocFree, sizeof(EFStruct) * EFFECT_ALLOC_NUM); /* Sloppi64 side storage (pc/patches/decomp/m6-0022): a new pool */
++#endif
+     sEFManagerStructsFreeNum = EFFECT_ALLOC_NUM;
+ 
+     for (i = 0; i < (EFFECT_ALLOC_NUM - 1); i++)
+@@ -1877,6 +1883,9 @@
+ // 0x800FD4F8
+ void efManagerSetPrevStructAlloc(EFStruct *ep)
+ {
++#ifdef PORT
++    srdSideFree(ep); /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+     ep->next = sEFManagerStructsAllocFree;
+ 
+     sEFManagerStructsAllocFree = ep;
+diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -23,6 +23,9 @@
+ extern void portFixupFTAttributes(void *attr);
+ extern void portFixupStructU16(void *base, unsigned int byte_offset, unsigned int num_words);
+ #include "fighter_registry.h"
++#ifdef PORT
++#include "sys/srdside.h" /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+ /* Length of the FTKirbyCopy table in 228_KirbyMainMotion (dKirbyMainMotion_0x0000):
+  * one row per inhalable fighter, nFTKindMario..nFTKindNNess. NOT nFTKindEnumCount. */
+ #define FTKIRBY_COPY_TABLE_COUNT 27
+@@ -273,6 +276,9 @@
+     heap_size = 0;
+ 
+     sFTManagerStructsAllocBuf = sFTManagerStructsAllocFree = syTaskmanMalloc(sizeof(FTStruct) * allocs_num, 0x8);
++#ifdef PORT
++    srdSideFreeRange(sFTManagerStructsAllocBuf, sizeof(FTStruct) * allocs_num); /* Sloppi64 side storage (pc/patches/decomp/m6-0022): a new pool */
++#endif
+ 
+     bzero(sFTManagerStructsAllocBuf, sizeof(FTStruct) * allocs_num);
+ 
+@@ -375,6 +381,9 @@
+ // 0x800D75EC
+ void ftManagerSetPrevStructAlloc(FTStruct *fp)
+ {
++#ifdef PORT
++    srdSideFree(fp); /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+     fp->next = sFTManagerStructsAllocFree;
+     sFTManagerStructsAllocFree = fp;
+ }
+diff --git a/src/ft/ftremix/ftremixpikashared.c b/src/ft/ftremix/ftremixpikashared.c
+--- a/src/ft/ftremix/ftremixpikashared.c
++++ b/src/ft/ftremix/ftremixpikashared.c
+@@ -13,6 +13,9 @@
+ #include "ft/ftremix/ftremixpikarules.h"
+ #include "ft/ftremix/ftremixnessshared.h"
+ #include "fighter_registry.h"
++#ifdef PORT
++#include "sys/srdside.h" /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
++#endif
+ 
+ /** Thunder Jolt weapon words beyond the vanilla WPStruct: `line_type` and `rotate` are weapon_vars.thunder_jolt. */
+ typedef struct WPRemixThunderJoltVars
+@@ -100,7 +103,7 @@
+ }
+ 
+ /* Sloppi64 M6 seam (pc/patches/decomp/m6-0017): the pointer-slot binds of the twin (weapon +0x78 = the jolt power kind, +0x7C = the thunder
+- * owner, a pointer BSR has no field for: a side slot per pool weapon). */
++ * owner, a pointer BSR has no field for: a side slot, sys/srdside.h). */
+ s32 *srdWpJoltPowerKind(void *wp)
+ {
+     return &((WPRemixThunderJoltVars*)&((WPStruct*)wp)->weapon_vars)->power_kind;
+@@ -108,12 +111,7 @@
+ 
+ void **srdWpOwnerSlot(void *wp)
+ {
+-    extern WPStruct *gWPManagerRemixPoolBase;
+-    static void *slots[WEAPON_ALLOC_MAX];
+-    static void *spare;
+-    s64 i = (gWPManagerRemixPoolBase != NULL) ? (s64)((WPStruct*)wp - gWPManagerRemixPoolBase) : -1;
+-
+-    return ((i >= 0) && (i < WEAPON_ALLOC_MAX)) ? &slots[i] : &spare;
++    return (void**)srdSideSlot(wp, 0x7C, sizeof(void*)); /* Sloppi64 side storage (pc/patches/decomp/m6-0022) */
+ }
+ 
+ #ifndef SRD_OVERRIDE_rmxPikaThunderSetOwner /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */

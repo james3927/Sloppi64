@@ -1,0 +1,19 @@
+diff --git a/src/ft/ftremix/ftremixvisibility.c b/src/ft/ftremix/ftremixvisibility.c
+--- a/src/ft/ftremix/ftremixvisibility.c
++++ b/src/ft/ftremix/ftremixvisibility.c
+@@ -116,11 +116,15 @@
+  * Sets the alpha of the player tag sprite to the alpha of the env colour override of the port, or opaque when the
+  * port has none. Called from ifCommonPlayerTagProcDisplay before the tag is drawn (asm update_player_indicator_alpha_).
+  */
++#ifndef SRD_OVERRIDE_ftRemixVisibilityPlayerTagSetAlpha /* Sloppi64 seam twin replaces this (pc/bind/overrides-m6.csv) */
+ void ftRemixVisibilityPlayerTagSetAlpha(SObj *sobj, s32 player)
+ {
+     u32 rgba = ftRemixEnvColorGetOverride(player);
+ 
+     sobj->sprite.alpha = (rgba != 0) ? (u8)(rgba & 0xFF) : FTREMIX_VISIBILITY_OPAQUE;
+ }
++#else
++void ftRemixVisibilityPlayerTagSetAlpha(SObj *sobj, s32 player);
++#endif
+ 
+ #endif

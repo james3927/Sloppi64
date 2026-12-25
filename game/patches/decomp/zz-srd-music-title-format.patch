@@ -1,0 +1,37 @@
+--- a/src/gm/gmremixmusictitle.c
++++ b/src/gm/gmremixmusictitle.c
+@@ -40,6 +40,8 @@
+ static const char *sGMRemixMusicTitleGame;
+ static const char *sGMRemixMusicTitleTrack;
+
++extern s32 rmxMusicTitleFormat(char *text, const char *src, u32 capacity);
++
+ static void gmRemixMusicTitleProcUpdate(GObj *gobj)
+ {
+     if (sGMRemixMusicTitleIsShown == FALSE)
+@@ -49,8 +51,25 @@
+     remix_hud_rect_put(GMREMIX_MUSIC_TITLE_RECT_SLOT, GMREMIX_MUSIC_TITLE_RECT_X, GMREMIX_MUSIC_TITLE_RECT_Y,
+                        GMREMIX_MUSIC_TITLE_RECT_WIDTH, GMREMIX_MUSIC_TITLE_RECT_HEIGHT, GMREMIX_MUSIC_TITLE_RECT_COLOR);
+     /* The glyph 0x80 of the Kabel font is the musical note the asm puts on both sides of the track name. */
++#ifndef SRD_OVERRIDE_rmxMusicTitleFormat /* Sloppi64 twin replaces this site */
+     remix_hud_text_putf(GMREMIX_MUSIC_TITLE_TRACK_SLOT, GMREMIX_MUSIC_TITLE_CENTER_X, GMREMIX_MUSIC_TITLE_TRACK_Y,
+                         GMREMIX_MUSIC_TITLE_COLOR, 1.0F, REMIX_HUD_ALIGN_CENTER, "\x80 %s \x80", sGMRemixMusicTitleTrack);
++#else
++    {
++        char text[REMIX_HUD_TEXT_LENGTH];
++
++        if (rmxMusicTitleFormat(text, sGMRemixMusicTitleTrack, sizeof(text)))
++        {
++            remix_hud_text_put(GMREMIX_MUSIC_TITLE_TRACK_SLOT, text, GMREMIX_MUSIC_TITLE_CENTER_X, GMREMIX_MUSIC_TITLE_TRACK_Y,
++                               GMREMIX_MUSIC_TITLE_COLOR, 1.0F, REMIX_HUD_ALIGN_CENTER);
++        }
++        else
++        {
++            remix_hud_text_putf(GMREMIX_MUSIC_TITLE_TRACK_SLOT, GMREMIX_MUSIC_TITLE_CENTER_X, GMREMIX_MUSIC_TITLE_TRACK_Y,
++                                GMREMIX_MUSIC_TITLE_COLOR, 1.0F, REMIX_HUD_ALIGN_CENTER, "\x80 %s \x80", sGMRemixMusicTitleTrack);
++        }
++    }
++#endif
+     remix_hud_text_put(GMREMIX_MUSIC_TITLE_GAME_SLOT, sGMRemixMusicTitleGame, GMREMIX_MUSIC_TITLE_CENTER_X,
+                        GMREMIX_MUSIC_TITLE_GAME_Y, GMREMIX_MUSIC_TITLE_COLOR, GMREMIX_MUSIC_TITLE_GAME_SCALE,
+                        REMIX_HUD_ALIGN_CENTER);

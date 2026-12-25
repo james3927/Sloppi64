@@ -1,0 +1,41 @@
+diff --git a/include/fast/backends/gfx_opengl.h b/include/fast/backends/gfx_opengl.h
+index 3be92ca..2a204f5 100644
+--- a/include/fast/backends/gfx_opengl.h
++++ b/include/fast/backends/gfx_opengl.h
+@@ -237,7 +237,9 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
+     GLuint EnsurePostProcessSlangVao();
+ 
+     std::vector<TextureInfo> textures;
+-    GLuint mCurrentTextureIds[SHADER_MAX_TEXTURES];
++    // Sloppi64: zeroed, as in the DX11 backend (0003). A shader that samples a slot no SelectTexture has set yet read
++    // an uninitialised id, and SetPerDrawUniforms indexed textures[] with it.
++    GLuint mCurrentTextureIds[SHADER_MAX_TEXTURES] = {};
+     GLuint mLastBoundTextures[SHADER_MAX_TEXTURES] = {};
+     uint8_t mCurrentTile;
+     int8_t mLastActiveTexture = -1;
+diff --git a/src/fast/backends/gfx_opengl.cpp b/src/fast/backends/gfx_opengl.cpp
+index 5923c43..ffc5de6 100644
+--- a/src/fast/backends/gfx_opengl.cpp
++++ b/src/fast/backends/gfx_opengl.cpp
+@@ -73,13 +73,18 @@ void GfxRenderingAPIOGL::SetUniforms(ShaderProgram* prg) const {
+ 
+ void GfxRenderingAPIOGL::SetPerDrawUniforms() {
+     if (mCurrentShaderProgram->usedTextures[0] || mCurrentShaderProgram->usedTextures[1]) {
+-        GLint filtering[2] = { textures[mCurrentTextureIds[0]].filtering, textures[mCurrentTextureIds[1]].filtering };
++        // Sloppi64: both slots are read even when only one is used. An id past textures[] (a slot nothing selected
++        // yet) reads as an empty texture instead of beyond the vector.
++        static const TextureInfo kNoTexture = {};
++        const TextureInfo& t0 = mCurrentTextureIds[0] < textures.size() ? textures[mCurrentTextureIds[0]] : kNoTexture;
++        const TextureInfo& t1 = mCurrentTextureIds[1] < textures.size() ? textures[mCurrentTextureIds[1]] : kNoTexture;
++        GLint filtering[2] = { t0.filtering, t1.filtering };
+         glUniform1iv(mCurrentShaderProgram->texture_filtering_location, 2, filtering);
+ 
+-        GLint width[2] = { textures[mCurrentTextureIds[0]].width, textures[mCurrentTextureIds[1]].width };
++        GLint width[2] = { t0.width, t1.width };
+         glUniform1iv(mCurrentShaderProgram->texture_width_location, 2, width);
+ 
+-        GLint height[2] = { textures[mCurrentTextureIds[0]].height, textures[mCurrentTextureIds[1]].height };
++        GLint height[2] = { t0.height, t1.height };
+         glUniform1iv(mCurrentShaderProgram->texture_height_location, 2, height);
+     }
+ }

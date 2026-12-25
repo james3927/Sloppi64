@@ -1,0 +1,97 @@
+diff --git a/src/ft/ftmain.c b/src/ft/ftmain.c
+index 9b6cfb4..ca7c76a 100644
+--- a/src/ft/ftmain.c
++++ b/src/ft/ftmain.c
+@@ -5810,6 +5810,13 @@ void ftMainSetStatus(GObj *fighter_gobj, s32 status_id, f32 frame_begin, f32 ani
+     }
+     else fp->proc_update = NULL;
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_rmxChargeSmashStart
+     ftRemixChargeSmashLogic(fighter_gobj);
++#else
++    {
++        extern void rmxChargeSmashStart(FTStruct *fp);
++        rmxChargeSmashStart(fp);
++    }
++#endif
+ #endif
+ }
+diff --git a/src/ft/ftremix/dsamus/ftremixdsamushooks.c b/src/ft/ftremix/dsamus/ftremixdsamushooks.c
+index 252d094..b80ddac 100644
+--- a/src/ft/ftremix/dsamus/ftremixdsamushooks.c
++++ b/src/ft/ftremix/dsamus/ftremixdsamushooks.c
+@@ -123,6 +123,8 @@ sb32 ftRemixDSamusNSPCheckAerialCharge(GObj *fighter_gobj)
+ 
+ /* DSamusNSP.charge_level_patch_ (0x80168C64, 0x80168E50): Dark Samus, and Kirby
+  * wearing her hat, launch with charge_level_array. */
++void *srdBsrDSamusChargeLevels(void) { return (void *)sFTRemixDSamusChargeLevels; }
++
+ const wpSamusChargeShotAttributes *ftRemixDSamusChargeShotAttributes(WPStruct *wp, const wpSamusChargeShotAttributes *vanilla_attrs)
+ {
+     FTStruct *fp;
+diff --git a/src/ft/ftremix/peppy/ftremixpeppynsp.c b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+index 57853b4..0e2ed16 100644
+--- a/src/ft/ftremix/peppy/ftremixpeppynsp.c
++++ b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+@@ -472,6 +472,7 @@ static void ftRemixPeppyNSPAirChargeInterrupt(GObj *fighter_gobj)
+ /* Creates the orange blast particle at pos (asm create_orange_blast_gfx_). */
+ static void ftRemixPeppyNSPCreateBlastGfx(Vec3f *pos)
+ {
++#ifndef SRD_OVERRIDE_rmxPeppyNSPCreateOrangeBlastGfx
+     LBParticle *particle = lbParticleMakeCommon(gEFManagerParticleBankID, PEPPY_NSP_BLAST_GFX_SCRIPT);
+ 
+     if (particle != NULL)
+@@ -480,17 +481,34 @@ static void ftRemixPeppyNSPCreateBlastGfx(Vec3f *pos)
+         particle->pos.y = pos->y;
+         particle->pos.z = pos->z;
+     }
++#else
++    extern void *rmxPeppyNSPCreateOrangeBlastGfx(f32 *volatile pos);
++    (void)rmxPeppyNSPCreateOrangeBlastGfx(&pos->x);
++#endif
++}
++
++#if defined(SRD_OVERRIDE_rmxPeppyNSPBlasterProjectileCollisionCheck) && !defined(SRD_OVERRIDE_rmxPeppyNSPCreateOrangeBlastGfx)
++void *rmxPeppyNSPCreateOrangeBlastGfx(void *pos)
++{
++    ftRemixPeppyNSPCreateBlastGfx((Vec3f *)pos);
++    return NULL;
+ }
++#endif
+ 
+ /* PeppyNSP.blaster_projectile_collision_check_: map collision blasts and destroys the laser. */
+ static sb32 ftRemixPeppyNSPLaserProcMap(GObj *weapon_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxPeppyNSPBlasterProjectileCollisionCheck
+     if (wpMapTestAllCheckCollEnd(weapon_gobj) == FALSE)
+     {
+         return FALSE;
+     }
+     ftRemixPeppyNSPCreateBlastGfx(&DObjGetStruct(weapon_gobj)->translate.vec.f);
+     return TRUE;
++#else
++    extern s32 rmxPeppyNSPBlasterProjectileCollisionCheck(void *a0);
++    return rmxPeppyNSPBlasterProjectileCollisionCheck(weapon_gobj);
++#endif
+ }
+ 
+ /* PeppyNSP.blaster_projectile_collision: hurtbox, shield, clang and absorb hits destroy the laser. */
+diff --git a/src/wp/wpsamus/wpsamuschargeshot.c b/src/wp/wpsamus/wpsamuschargeshot.c
+index 4d5d264..54ddf0d 100644
+--- a/src/wp/wpsamus/wpsamuschargeshot.c
++++ b/src/wp/wpsamus/wpsamuschargeshot.c
+@@ -163,6 +163,14 @@ void wpSamusChargeShotLaunch(GObj *weapon_gobj) // Set Charge Shot's attributes
+     f32 coll_size;
+ #ifdef REGION_REMIX
+     const wpSamusChargeShotAttributes *attributes = ftRemixDSamusChargeShotAttributes(wp, dWPSamusChargeShotWeaponAttributes);
++#ifdef SRD_OVERRIDE_rmxDSamusNSPApplyChargeLevel
++    if (attributes != dWPSamusChargeShotWeaponAttributes)
++    {
++        extern void rmxDSamusNSPApplyChargeLevel(GObj *item_gobj);
++        rmxDSamusNSPApplyChargeLevel(weapon_gobj);
++        return;
++    }
++#endif
+ #else
+     const wpSamusChargeShotAttributes *attributes = dWPSamusChargeShotWeaponAttributes;
+ #endif

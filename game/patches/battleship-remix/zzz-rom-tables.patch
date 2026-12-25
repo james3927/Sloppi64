@@ -1,0 +1,84 @@
+--- a/port/first_run.cpp
++++ b/port/first_run.cpp
+@@ -524,22 +524,11 @@
+     std::string rom = romOverridePath.empty() ? FindBaseRom() : romOverridePath;
+     if (rom.empty()) {
+         if (staleRecipe) {
+-            /* No ROM to re-extract from. Keep running on the old archive —
+-             * mostly-working assets beat blocking the user. The log line
+-             * above is the breadcrumb if rendering misbehaves. */
+-            port_log("first_run: no ROM available for recipe re-extraction; "
+-                     "continuing with the existing (possibly stale) %s\n",
+-                     SSB64_O2R_NAME);
+-            /* Shown even when silent: the archive exists, so no wizard modal follows to race it. */
+-            const std::string staleMsg =
+-                std::string(SSB64_O2R_NAME) + " was made by an older version of the game and may show "
+-                "broken graphics or crash.\n\nTo extract it again, place your " + kRomDesc +
+-                " (" + kRomBase + ".z64, .n64 or .v64) into:\n  " +
+-                Ship::Context::GetAppDirectoryPath() +
+-                "\n\nThen launch the game again. The game will now start with the old files.";
+-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Game files out of date",
+-                                     staleMsg.c_str(), nullptr);
+-            return { true, targetPath.string(), {}, {} };
++            /* No ROM to re-extract from, and this version can't run on an older archive: the original game's tables are read
++             * from it. Put it aside, so that the caller asks for the ROM as on a first start. */
++            port_log("first_run: no ROM available for recipe re-extraction; putting %s aside and asking for the ROM\n", SSB64_O2R_NAME);
++            fs::rename(targetPath, fs::path(targetPath.string() + ".old"), ec);
++            return { false, {}, "Game files out of date", {} };
+         }
+         const std::string appData = Ship::Context::GetAppDirectoryPath();
+         port_log("first_run: ERROR no ROM found.\n"
+--- a/port/port.cpp
++++ b/port/port.cpp
+@@ -115,6 +115,7 @@
+ #include "remix/remix_hud_text.h"
+ #include "remix/remix_toggles.h"
+ #include "remix/remix_ram_image.h"
++#include "srd_rom_tables.h"
+ #include "focus.h"
+ #include "remix/remix_command_hooks.h"
+ #include "shaders/fast3d_shader_manifest.h"
+@@ -1269,6 +1270,15 @@
+ 	 * rows past nFTKindEnumCount via port_fighter_register at MOD_INIT;
+ 	 * the engine reads through registry accessors instead of fixed-size
+ 	 * vanilla arrays, so synth fkinds never OOB those tables. */
++#ifdef REGION_REMIX
++	/* The original game's tables are empty until this reads them from the player's ROM; the seed below copies some. */
++	if (!srdRomTablesLoad()) {
++		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Game files out of date",
++			SSB64_O2R_NAME " was made by an older version of the game.\n\nDelete it, start the game again and choose your ROM.", nullptr);
++		PortShutdown();
++		return 1;
++	}
++#endif
+ 	port_fighter_seed_vanilla();
+ 	port_log("SSB64: fighter registry seeded\n");
+ #ifdef REGION_REMIX
+--- a/tools/gen_remix_credits.py
++++ b/tools/gen_remix_credits.py
+@@ -142,8 +142,9 @@
+ 
+     def __init__(self, name: str):
+         self.name = name
+-        self.values = read_vanilla_encoded(name)
+-        self.metadata = read_vanilla_metadata(name)
++        # Only the room for them: the game reads the original entries from the player's ROM (port/srd_rom_tables.cpp).
++        self.values = ["0"] * len(read_vanilla_encoded(name))
++        self.metadata = ["0,0,"] * len(read_vanilla_metadata(name))
+         self.vanilla_entry_count = len(self.metadata)
+ 
+     def append(self, values: list) -> int:
+--- a/yamls/remix/remix.yml
++++ b/yamls/remix/remix.yml
+@@ -20,3 +20,11 @@
+   offset: 0x2C00000
+   size: 0x400000
+   symbol: remix_ram_image
++
++# The original game's program and data segments, at their place in the ROM. The tables that the decompilation writes as C are filled
++# from here at start-up (port/srd_rom_tables.cpp), so that the program does not contain them.
++base_data:
++  type: SSB64:REMIXBLOB
++  offset: 0x1000
++  size: 0x1AB870
++  symbol: remix_base_data

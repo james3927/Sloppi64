@@ -1,0 +1,36 @@
+--- a/src/ft/ftdisplaymain.c
++++ b/src/ft/ftdisplaymain.c
+@@ -1335,6 +1335,9 @@
+
+ extern void rmxSizeDisplayCamera(FTStruct *fp, Vec3f *position);
+
++extern void rmxHitboxDisplayApply(FTStruct *fp);
++extern sb32 rmxHitboxRenderPlusModel(FTStruct *fp);
++
+ // 0x800F293C - WARNING: Fake match. dist snaps to sp114, cannot make room on stack to align it.
+ void ftDisplayMainProcDisplay(GObj *fighter_gobj)
+ {
+@@ -1359,7 +1362,11 @@
+     attr = fp->attr;
+
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_rmxHitboxDisplayApply /* Sloppi64 twin replaces this site */
+     ftRemixHitboxDisplayApply(fp);
++#else
++    rmxHitboxDisplayApply(fp);
++#endif
+ #endif
+
+ #ifdef PORT
+@@ -1756,7 +1763,11 @@
+     /* Hitbox.asm render_hitbox_plus_model_ (RAM 0x800F2FD0): in hitbox+model the model branch above is followed by the
+      * hitbox branch */
+     if (((fp->display_mode != nDBDisplayModeMaster) && (fp->display_mode != nDBDisplayModeMapCollision)) ||
++#ifndef SRD_OVERRIDE_rmxHitboxRenderPlusModel /* Sloppi64 twin replaces this site */
+         ((fp->display_mode == nDBDisplayModeMaster) && ftRemixHitboxDisplayIsOverlay()))
++#else
++        rmxHitboxRenderPlusModel(fp))
++#endif
+ #else
+     else
+ #endif

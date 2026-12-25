@@ -1,0 +1,52 @@
+--- a/src/sc/sccommon/scvsbattle.c
++++ b/src/sc/sccommon/scvsbattle.c
+@@ -129,6 +129,23 @@
+ }
+ #endif
+ 
++#ifdef REGION_REMIX
++/* VsStats.asm run_collect_ samples the peak damage from a GObj that Render.asm:2295 (register_routine) makes in link 1
++ * with the top priority. gcRunAll runs it before the fighters apply this tick's damage, and only on the ticks where
++ * gcRunAll runs (not while paused or on skipped special zoom frames). The collector here runs at the same point.
++ * It sits in link 0 rather than 1: nothing in links 0 and 1 writes stock_damage_all, and syNetSyncHashObjectManager
++ * hashes links 1 to 5, so the SyncTrace stays the same. our notes */
++static void scVSBattleRemixStatsFuncRun(GObj *gobj)
++{
++	mnRemixVSStatsCollectMidmatch();
++}
++
++static void scVSBattleRemixStatsMakeCollector(void)
++{
++	gcMakeGObjSPAfter(0x400, scVSBattleRemixStatsFuncRun, 0, GOBJ_PRIORITY_DEFAULT);
++}
++#endif
++
+ // 0x8018D0C0
+ void scVSBattleFuncUpdate(void)
+ {
+@@ -151,9 +168,6 @@
+ 		ftDisplayMainUpdateMagnifySim(); /* netplay: magnify state is simulation state (rollback task 06) */
+ 	}
+ #endif
+-#ifdef REGION_REMIX
+-	mnRemixVSStatsCollectMidmatch();
+-#endif
+ 	syNetSyncRecordTick();
+ 	syNetReplayUpdate();
+ 	syNetPeerUpdate();
+@@ -431,6 +445,7 @@
+ #if defined(PORT) && defined(REGION_REMIX)
+ 	/* Render.asm setup_ runs ComboMeter.setup_ after func_start returns, once the fighters and the HUD exist */
+ 	ifRemixComboMeterSetup();
++	scVSBattleRemixStatsMakeCollector();
+ #endif
+ }
+ 
+@@ -733,6 +748,7 @@
+ #if defined(PORT) && defined(REGION_REMIX)
+ 	/* Render.asm setup_ runs at every scene load, the sudden death one included */
+ 	ifRemixComboMeterSetup();
++	scVSBattleRemixStatsMakeCollector();
+ #endif
+ }
+ 

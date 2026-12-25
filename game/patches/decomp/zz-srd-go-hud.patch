@@ -1,0 +1,20 @@
+--- a/src/gm/gmremixcamerapause.c
++++ b/src/gm/gmremixcamerapause.c
+@@ -14,6 +14,7 @@
+ /**
+  * Hides the battle interface when Disable HUD is All (Camera.asm disable_hud_, after the "3, 2, 1, GO!" announcement).
+  * Returns TRUE when the interface was hidden, and the caller then clears the magnifying glass.
+  */
++#ifndef SRD_OVERRIDE_gmRemixCameraHudHiddenOnGo /* Sloppi64 twin replaces this (pc/bind/overrides-go-hud.csv) */
+ sb32 gmRemixCameraHudHiddenOnGo(void)
+ {
+@@ -24,6 +25,9 @@
+     ifCommonInterfaceSetGObjFlagsAll(GOBJ_FLAG_HIDDEN);
+     return TRUE;
+ }
++#else
++sb32 gmRemixCameraHudHiddenOnGo(void);
++#endif
+
+ /**
+  * Restores the battle interface when the pause ends (Camera.asm unpause_camera_). Hides the interface when Disable HUD is All

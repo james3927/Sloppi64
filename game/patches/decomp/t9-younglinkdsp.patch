@@ -1,0 +1,278 @@
+diff --git a/src/ft/ftremix/younglink/ftremixyounglink.c b/src/ft/ftremix/younglink/ftremixyounglink.c
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -72,18 +72,27 @@
+ /* Remix moving-Bombchu frame timer, the N64 0x2C0 word. Sloppi64: that word is ITStruct.lifetime (the Link bomb
+  * code moving_main_ is based on reads it there, and Conker's grenade uses it as lifetime), so the timer continues the
+  * bomb lifetime. In vel_scale it started from another value and the footstep dust (2 draws) came on other frames. */
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuMovingProcUpdate
+ static s32 *ftRemixYoungLinkBombchuTimer(ITStruct *ip)
+ {
+     return &ip->lifetime;
+ }
++#endif
+ 
+ /* Remix update_direction_: flips the item graphic to match its facing (rotate y = pi when facing left). */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuUpdateDirection
++extern void srd_twin_ftRemixYoungLinkBombchuUpdateDirection(GObj *);
++#endif
+ static void ftRemixYoungLinkBombchuUpdateDirection(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuUpdateDirection /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+     DObj *joint = item_gobj->obj;
+ 
+     joint->rotate.vec.f.y = (ip->lr < 0) ? BOMBCHU_PI : 0.0F;
++#else
++    srd_twin_ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
++#endif
+ }
+ 
+ /* Bombchu item vars: the decomp linkbomb block, then the rolling FGM handle that Remix keeps at item+0x1D0. The asm
+@@ -156,8 +165,12 @@
+ }
+ 
+ /* Remix begin_falling_: moving Bombchu leaves the floor and falls. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginFalling
++extern sb32 srd_twin_ftRemixYoungLinkBombchuBeginFalling(GObj *);
++#endif
+ static void ftRemixYoungLinkBombchuBeginFalling(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginFalling /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     itLinkBombCommonSetHitStatusNormal(item_gobj);
+@@ -169,18 +182,32 @@
+     ip->physics.vel_air.y = BOMBCHU_FALL_SPEED;
+     ip->ga = TRUE;
+     ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
++#else
++    (void)srd_twin_ftRemixYoungLinkBombchuBeginFalling(item_gobj);
++#endif
+ }
+ 
+ /* Remix begin_explosion_: starts the explosion without destroying the item. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginExplosion
++extern sb32 srd_twin_ftRemixYoungLinkBombchuBeginExplosion(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuBeginExplosion(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginExplosion /* Sloppi64 twin replaces this body */
+     itLinkBombExplodeInitVars(item_gobj);
+     return FALSE;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuBeginExplosion(item_gobj);
++#endif
+ }
+ 
+ /* Remix begin_moving_: a Bombchu that touched the floor starts rolling toward its facing. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginMoving
++extern void srd_twin_ftRemixYoungLinkBombchuBeginMoving(GObj *);
++#endif
+ static void ftRemixYoungLinkBombchuBeginMoving(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginMoving /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     ip->times_landed = 0;
+@@ -193,6 +220,9 @@
+     ip->is_thrown = TRUE;
+     ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
+     *ftRemixYoungLinkBombchuFgmHandle(ip) = func_800269C0_275C0(BOMBCHU_FGM_ID);
++#else
++    srd_twin_ftRemixYoungLinkBombchuBeginMoving(item_gobj);
++#endif
+ }
+ 
+ /* Remix resting_main_: the Bombchu on the floor, before it is picked up or touched. */
+@@ -205,26 +235,44 @@
+ }
+ 
+ /* Remix thrown_main_: the bounce (state 1) and thrown (state 3) Bombchu. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuThrownProcUpdate
++extern sb32 srd_twin_ftRemixYoungLinkBombchuThrownProcUpdate(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuThrownProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuThrownProcUpdate /* Sloppi64 twin replaces this body */
+     sb32 is_done = itLinkBombFallProcUpdate(item_gobj);
+ 
+     ftRemixYoungLinkBombchuEndFgm(item_gobj);
+     return is_done;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuThrownProcUpdate(item_gobj);
++#endif
+ }
+ 
+ /* Remix dropped_main_: the Bombchu dropped by its owner. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuDroppedProcUpdate
++extern sb32 srd_twin_ftRemixYoungLinkBombchuDroppedProcUpdate(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuDroppedProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuDroppedProcUpdate /* Sloppi64 twin replaces this body */
+     sb32 is_done = itLinkBombDroppedProcUpdate(item_gobj);
+ 
+     ftRemixYoungLinkBombchuEndFgm(item_gobj);
+     return is_done;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuDroppedProcUpdate(item_gobj);
++#endif
+ }
+ 
+ /* Remix held_main_: the Bombchu held by its owner, facing the owner's direction. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuHeldProcUpdate
++extern sb32 srd_twin_ftRemixYoungLinkBombchuHeldProcUpdate(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuHeldProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuHeldProcUpdate /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+     DObj *joint_root = item_gobj->obj;
+     DObj *joint_child = joint_root->child;
+@@ -239,20 +287,34 @@
+     }
+     ftRemixYoungLinkBombchuEndFgm(item_gobj);
+     return is_done;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuHeldProcUpdate(item_gobj);
++#endif
+ }
+ 
+ /* Remix exploding_main_: the Bombchu explosion. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuExplodingProcUpdate
++extern sb32 srd_twin_ftRemixYoungLinkBombchuExplodingProcUpdate(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuExplodingProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuExplodingProcUpdate /* Sloppi64 twin replaces this body */
+     sb32 is_done = itLinkBombExplodeProcUpdate(item_gobj);
+ 
+     ftRemixYoungLinkBombchuEndFgm(item_gobj);
+     return is_done;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuExplodingProcUpdate(item_gobj);
++#endif
+ }
+ 
+ /* Remix moving_main_: the rolling Bombchu, based on Link bomb's 0x80185DCC with the horizontal deceleration removed. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuMovingProcUpdate
++extern sb32 srd_twin_ftRemixYoungLinkBombchuMovingProcUpdate(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuMovingProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuMovingProcUpdate /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+     DObj *joint = item_gobj->obj;
+     s32 *timer = ftRemixYoungLinkBombchuTimer(ip);
+@@ -279,11 +341,18 @@
+         efManagerDustLightMakeEffect(&joint->translate.vec.f, ip->lr, 1.0F);
+     }
+     return FALSE;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuMovingProcUpdate(item_gobj);
++#endif
+ }
+ 
+ /* Remix thrown_collision_: map collision of thrown and dropped Bombchus; starts moving once it lands on the ground. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuThrownProcMap
++extern sb32 srd_twin_ftRemixYoungLinkBombchuThrownProcMap(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuThrownProcMap(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuThrownProcMap /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     mpProcessUpdateMain(&ip->coll_data, itMapProcAllCheckCollisionFlag, item_gobj, BOMBCHU_COLLIDE_FLAGS);
+@@ -299,11 +368,18 @@
+     }
+     ftRemixYoungLinkBombchuBeginMoving(item_gobj);
+     return FALSE;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuThrownProcMap(item_gobj);
++#endif
+ }
+ 
+ /* Remix moving_collision_: a rolling Bombchu reverses at walls and falls off when it leaves the floor. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuMovingProcMap
++extern sb32 srd_twin_ftRemixYoungLinkBombchuMovingProcMap(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuMovingProcMap(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuMovingProcMap /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+     u16 wall_flags;
+     sb32 is_left;
+@@ -323,6 +399,9 @@
+     ip->lr = is_left ? -1 : 1;
+     ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
+     return FALSE;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuMovingProcMap(item_gobj);
++#endif
+ }
+ 
+ /* Remix hurtbox_collision_: general hurtbox handling of the Bombchu, then the graphic direction. */
+@@ -334,11 +413,18 @@
+ }
+ 
+ /* Remix dropped_hurtbox_collision_: hurtbox handling of a dropped Bombchu, then the graphic direction. */
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuDroppedProcDamage
++extern sb32 srd_twin_ftRemixYoungLinkBombchuDroppedProcDamage(GObj *);
++#endif
+ static sb32 ftRemixYoungLinkBombchuDroppedProcDamage(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuDroppedProcDamage /* Sloppi64 twin replaces this body */
+     itLinkBombDroppedProcDamage(item_gobj);
+     ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
+     return FALSE;
++#else
++    return srd_twin_ftRemixYoungLinkBombchuDroppedProcDamage(item_gobj);
++#endif
+ }
+ 
+ /* Remix reflect_: a reflected Bombchu takes the owner's facing. Verified (notes U2): the vanilla reflector at
+@@ -361,6 +447,43 @@
+     ftRemixYoungLinkBombchuEndFgm(item_gobj);
+     return TRUE;
+ }
++
++/* The status table and the no-floor callback keep their private ABI.
++ * Expose the selected helpers only to twins that call them. */
++#if !defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuUpdateDirection) && (\
++    defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuDroppedProcDamage) || \
++    defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginFalling) || \
++    defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuBeginMoving) || \
++    defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuMovingProcMap))
++void srd_twin_ftRemixYoungLinkBombchuUpdateDirection(GObj *item_gobj)
++{
++    ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
++}
++#endif
++
++#if defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuHeldProcUpdate) || \
++    defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuThrownProcUpdate) || \
++    defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuDroppedProcUpdate) || \
++    defined(SRD_OVERRIDE_ftRemixYoungLinkBombchuExplodingProcUpdate)
++void srdBsrYLinkBombchuEndFgm(GObj *item_gobj)
++{
++    ftRemixYoungLinkBombchuEndFgm(item_gobj);
++}
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuMovingProcMap
++void srdBsrYLinkBombchuNoFloor(GObj *item_gobj)
++{
++    ftRemixYoungLinkBombchuBeginFalling(item_gobj);
++}
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuThrownProcMap
++void srdBsrYLinkBombchuLand(GObj *item_gobj)
++{
++    ftRemixYoungLinkBombchuBeginMoving(item_gobj);
++}
++#endif
+ 
+ /* Bombchu item state table (Remix item_state_table), installed by the itMainSetStatus hook in the notes file. */
+ ITStatusDesc dFTRemixYoungLinkBombchuStatusDescs[] =

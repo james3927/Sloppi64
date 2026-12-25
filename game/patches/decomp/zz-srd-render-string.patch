@@ -1,0 +1,76 @@
+diff --git a/src/if/ifremixstringlayout.c b/src/if/ifremixstringlayout.c
+new file mode 100644
+--- /dev/null
++++ b/src/if/ifremixstringlayout.c
+@@ -0,0 +1,71 @@
++/* Render.draw_string_ for unsqueezed HUD lines. Native fallback and selected
++ * functions share one caller in the game target where SRD overrides apply. */
++#include <stddef.h>
++#include "remix/remix_render_string.h"
++#include "remix/remix_font_layout.h"
++
++#ifndef SRD_OVERRIDE_srdRenderStringAlign /* Sloppi64 seam twin replaces this (pc/bind/overrides-m6.csv) */
++static void srdRenderStringAlign(RemixHudLayerString *frame, const RemixHudLayerFont *font)
++{
++    frame->x -= remix_font_layout_aligned_width(frame->text, font->widths, font->max_character, frame->scale)
++                * ((frame->align == REMIX_HUD_ALIGN_CENTER) ? 0.5f : 1.0f);
++}
++#else
++void srdRenderStringAlign(RemixHudLayerString *frame, const RemixHudLayerFont *font);
++#endif
++
++#ifndef SRD_OVERRIDE_srdRenderStringGlyph /* Sloppi64 seam twin replaces this (pc/bind/overrides-m6.csv) */
++static RemixHudLayerGlyph *srdRenderStringGlyph(RemixHudLayerString *frame, RemixHudLayerGlyph *glyph, int ch)
++{
++    if (ch == ' ')
++    {
++        frame->x += REMIX_FONT_LAYOUT_SPACE_ADVANCE * frame->scale;
++        return NULL;
++    }
++    glyph->character = ch;
++    return glyph;
++}
++#else
++RemixHudLayerGlyph *srdRenderStringGlyph(RemixHudLayerString *frame, RemixHudLayerGlyph *glyph, int ch);
++#endif
++
++#ifndef SRD_OVERRIDE_srdRenderStringPlace /* Sloppi64 seam twin replaces this (pc/bind/overrides-m6.csv) */
++static void srdRenderStringPlace(RemixHudLayerString *frame, const RemixHudLayerFont *font, RemixHudLayerGlyph *sobj)
++{
++    sobj->x = frame->x;
++    sobj->y = frame->y + ((float)(REMIX_HUD_LAYER_LINE_HEIGHT - (int)font->heights[sobj->character]) * frame->scale);
++    sobj->scalex = frame->scale;
++    sobj->scaley = frame->scale;
++    frame->x += remix_font_layout_advance(sobj->character, font->widths, font->max_character, frame->scale);
++}
++#else
++void srdRenderStringPlace(RemixHudLayerString *frame, const RemixHudLayerFont *font, RemixHudLayerGlyph *sobj);
++#endif
++
++int ifRemixStringLayout(RemixHudLayerString frame, const RemixHudLayerFont *font, RemixHudLayerGlyph *glyphs, int capacity)
++{
++    const char *text = frame.text;
++    int count = 0;
++
++    srdRenderStringAlign(&frame, font);
++    for (; (*text != 0) && (count < capacity); text++)
++    {
++        int character = (unsigned char)*text;
++
++        RemixHudLayerGlyph *glyph;
++
++        /* The host also supports strings with out-of-font bytes. */
++        if ((character < ' ') || (character > font->max_character))
++        {
++            frame.x += remix_font_layout_advance(character, font->widths, font->max_character, frame.scale);
++            continue;
++        }
++        glyph = srdRenderStringGlyph(&frame, &glyphs[count], character);
++        if (glyph != NULL)
++        {
++            srdRenderStringPlace(&frame, font, glyph);
++            count++;
++        }
++    }
++    return count;
++}

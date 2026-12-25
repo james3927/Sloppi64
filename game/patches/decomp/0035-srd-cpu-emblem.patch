@@ -1,0 +1,32 @@
+diff --git a/src/mp/mptypes.h b/src/mp/mptypes.h
+--- a/src/mp/mptypes.h
++++ b/src/mp/mptypes.h
+@@ -206,4 +206,11 @@
+ 	u8 fog_alpha;								 	// Unused padding?
++#ifdef PORT
++	/* Non-team CPUs use slot 4. Its RGB bytes occupied the first three
++	 * bytes of the word after the player colours. Keep the fixup end at 96. */
++	SYColorRGB emblem_colors[GMCOMMON_PLAYERS_MAX + 1];
++	u8 unused;
++#else
+ 	SYColorRGB emblem_colors[GMCOMMON_PLAYERS_MAX]; // What's this doing here?
+ 	s32 unused;
++#endif
+ 	Vec3f light_angle;
+diff --git a/src/mp/mpcollision.c b/src/mp/mpcollision.c
+--- a/src/mp/mpcollision.c
++++ b/src/mp/mpcollision.c
+@@ -1,3 +1,4 @@
++#include <stddef.h>
+ #include <mp/map.h>
+ #include <gr/ground.h>
+ #include <sc/scene.h>
+@@ -4102,2 +4103,8 @@
+         // (issue #6).
++        // The port now declares those three bytes as the fifth colour.
++        _Static_assert(sizeof(ground_data->emblem_colors) == 15, "five emblems");
++        _Static_assert(sizeof(SYColorRGB) == 3, "packed emblem");
++        _Static_assert(offsetof(MPGroundData, emblem_colors[4]) == 92, "CPU colour");
++        _Static_assert(offsetof(MPGroundData, unused) + sizeof(ground_data->unused) == 96, "fixup end");
++        _Static_assert(offsetof(MPGroundData, light_angle) == 96, "following field");
+         {

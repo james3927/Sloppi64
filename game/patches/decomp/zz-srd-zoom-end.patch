@@ -1,0 +1,13 @@
+--- a/src/gm/gmremixspecialzoom.c
++++ b/src/gm/gmremixspecialzoom.c
+@@ -143,6 +143,10 @@
+     sFTRemixSpecialZoomTimer = 0;
+     sFTRemixSpecialZoomType = FTREMIX_SPECIAL_ZOOM_NONE;
+ }
++
++#ifdef SRD_OVERRIDE_gcRunAll
++void srdBsrEndZoom(void) { ftRemixSpecialZoomEnd(); }
++#endif
+ 
+ /**
+  * Starts a zoom of the given kind on the fighter (SpecialZoom.asm apply_zoom). A special move zoom does not replace a KO

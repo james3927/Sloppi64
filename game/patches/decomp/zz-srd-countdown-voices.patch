@@ -1,0 +1,19 @@
+--- a/src/if/ifremixcountdown.c
++++ b/src/if/ifremixcountdown.c
+@@ -10,6 +10,7 @@
+ #include <sc/scmanager.h>
+ #include <sys/utils.h>
+
++#ifndef SRD_OVERRIDE_ifRemixCountdownPlayStep /* Sloppi64 twin replaces this sound dispatch */
+ #define IFREMIX_COUNTDOWN_OPENING_FGM_FIRST 0x479
+ #define IFREMIX_COUNTDOWN_OPENING_FGM_COUNT 3
+
+@@ -54,5 +55,8 @@
+     func_800269C0_275C0(voice_fgm);
+     func_800269C0_275C0(sounds.extra_fgm);
+ }
++#else
++extern void ifRemixCountdownPlayStep(IFRemixCountdownStep step, u16 voice_fgm);
++#endif
+
+ #endif

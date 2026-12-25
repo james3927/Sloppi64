@@ -1,0 +1,192 @@
+diff --git a/src/it/itremix/itremixgordo.c b/src/it/itremix/itremixgordo.c
+--- a/src/it/itremix/itremixgordo.c
++++ b/src/it/itremix/itremixgordo.c
+@@ -174,6 +174,27 @@
+     return (ITRemixGordoVars*)&itGetStruct(item_gobj)->item_vars;
+ }
+ 
++#if defined(SRD_OVERRIDE_itRemixGordoMakeItem) || defined(SRD_OVERRIDE_itRemixGordoThrowInitial) || \
++    defined(SRD_OVERRIDE_itRemixGordoAerialProcUpdate) || defined(SRD_OVERRIDE_itRemixGordoAerialHurtboxCollision) || \
++    defined(SRD_OVERRIDE_itRemixGordoNullProcUpdate)
++/* The shared minion code, the damage proc and rollback all see this same overlay. */
++void *srdBsrGordoWord(ITStruct *ip, unsigned int off)
++{
++    ITRemixGordoVars *vars = (ITRemixGordoVars *)&ip->item_vars;
++
++    switch (off)
++    {
++    case 0x1C4: return &vars->player_gobj;
++    case 0x1C8: return &vars->max_speed;
++    case 0x1CC: return &vars->rotation_direction;
++    case 0x1D0: return &vars->hitbox_refresh_timer;
++    case 0x1D4: return &vars->is_hit_collide;
++    case 0x354: return &vars->unk_0x354;
++    default: return NULL;
++    }
++}
++#endif
++
+ /** Returns the magnitude of the item's velocity (Gordo.asm sqrt of x^2 + y^2). */
+ static f32 itRemixGordoGetSpeed(ITStruct *ip)
+ {
+@@ -211,6 +232,7 @@
+ }
+ 
+ /** Gordo.gordo_null_main_ (state 0): pins Gordo to the owner's hand, throws it, or destroys it. */
++#ifndef SRD_OVERRIDE_itRemixGordoNullProcUpdate /* SRD feature twin replaces this callback */
+ static sb32 itRemixGordoNullProcUpdate(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -233,6 +255,13 @@
+     ip->lifetime++;
+     return FALSE;
+ }
++#else
++extern sb32 srd_twin_itRemixGordoNullProcUpdate(GObj *item_gobj);
++static sb32 itRemixGordoNullProcUpdate(GObj *item_gobj)
++{
++    return srd_twin_itRemixGordoNullProcUpdate(item_gobj);
++}
++#endif /* SRD_OVERRIDE_itRemixGordoNullProcUpdate */
+ 
+ /** Gordo.gordo_null_main_ (pin branch): moves Gordo to the owner's left hand. */
+ static void itRemixGordoPinToHand(GObj *item_gobj)
+@@ -253,6 +282,7 @@
+ }
+ 
+ /** Gordo.gordo_throw_initial_: applies the thrown speed and direction, then starts the aerial state. */
++#ifndef SRD_OVERRIDE_itRemixGordoThrowInitial /* SRD feature twin replaces this callback */
+ static void itRemixGordoThrowInitial(GObj *item_gobj, GObj *player_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -277,8 +307,22 @@
+     itRemixGordoBeginThrow(item_gobj);
+     mpCommonRunItemCollisionDefault(item_gobj, fp->coll_data.p_translate, &fp->coll_data);
+ }
++#if defined(SRD_OVERRIDE_itRemixGordoNullProcUpdate)
++void srd_twin_itRemixGordoThrowInitial(GObj *item_gobj, GObj *player_gobj)
++{
++    itRemixGordoThrowInitial(item_gobj, player_gobj);
++}
++#endif
++#else
++extern void srd_twin_itRemixGordoThrowInitial(GObj *item_gobj, GObj *player_gobj);
++static void itRemixGordoThrowInitial(GObj *item_gobj, GObj *player_gobj)
++{
++    srd_twin_itRemixGordoThrowInitial(item_gobj, player_gobj);
++}
++#endif /* SRD_OVERRIDE_itRemixGordoThrowInitial */
+ 
+ /** Gordo.begin_throw_: changes Gordo to the aerial state. */
++#ifndef SRD_OVERRIDE_itRemixGordoBeginThrow /* SRD feature twin replaces this callback */
+ static void itRemixGordoBeginThrow(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -291,6 +335,26 @@
+     itMainSetStatus(item_gobj, sITRemixGordoStatusDescs, nITRemixGordoStatusAerial);
+     ip->damage_coll.hitstatus = 0;
+ }
++#if defined(SRD_OVERRIDE_itRemixGordoThrowInitial)
++void srd_twin_itRemixGordoBeginThrow(GObj *item_gobj)
++{
++    itRemixGordoBeginThrow(item_gobj);
++}
++#endif
++#else
++extern void srd_twin_itRemixGordoBeginThrow(GObj *item_gobj);
++static void itRemixGordoBeginThrow(GObj *item_gobj)
++{
++    srd_twin_itRemixGordoBeginThrow(item_gobj);
++}
++#endif /* SRD_OVERRIDE_itRemixGordoBeginThrow */
++
++#ifdef SRD_OVERRIDE_itRemixGordoAerialProcCollision
++void srdBsrGordoBeginResting(GObj *item_gobj)
++{
++    itRemixGordoBeginResting(item_gobj);
++}
++#endif
+ 
+ /** Gordo.begin_resting_: changes Gordo to the grounded/resting state. */
+ static void itRemixGordoBeginResting(GObj *item_gobj)
+@@ -352,6 +416,7 @@
+ }
+ 
+ /** Gordo.stage_setting_: SPAWN_ITEM. Creates a Gordo owned by parent_gobj; Remix always passes flags = 0. */
++#ifndef SRD_OVERRIDE_itRemixGordoMakeItem /* SRD feature twin replaces this callback */
+ GObj* itRemixGordoMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+ {
+     ITDesc item_desc = sITRemixGordoItemDesc;
+@@ -391,6 +456,16 @@
+ 
+     return item_gobj;
+ }
++#else
++extern GObj *srd_twin_itRemixGordoMakeItem(GObj *, ITDesc *, Vec3f *, Vec3f *);
++GObj* itRemixGordoMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
++{
++    ITDesc item_desc = sITRemixGordoItemDesc;
++
++    item_desc.p_file = ftRemixPowerData(ftGetStruct(parent_gobj))->p_file_special1;
++    return srd_twin_itRemixGordoMakeItem(parent_gobj, &item_desc, pos, vel);
++}
++#endif /* SRD_OVERRIDE_itRemixGordoMakeItem */
+ 
+ /** Gordo.gordo_aerial_main_ speed step: ground drag when grounded, otherwise air speed cap and gravity. */
+ static void itRemixGordoApplyAerialSpeed(ITStruct *ip, ITRemixGordoVars *vars)
+@@ -471,6 +546,7 @@
+ }
+ 
+ /** Gordo.gordo_aerial_main_ (state 1 main proc). */
++#ifndef SRD_OVERRIDE_itRemixGordoAerialProcUpdate /* SRD feature twin replaces this callback */
+ static sb32 itRemixGordoAerialProcUpdate(GObj *item_gobj)
+ {
+     sb32 is_destroyed = itRemixGordoAerialStep(item_gobj);
+@@ -478,8 +554,16 @@
+     itRemixGordoClearHitFlag(item_gobj);
+     return is_destroyed;
+ }
++#else
++extern sb32 srd_twin_itRemixGordoAerialProcUpdate(GObj *item_gobj);
++static sb32 itRemixGordoAerialProcUpdate(GObj *item_gobj)
++{
++    return srd_twin_itRemixGordoAerialProcUpdate(item_gobj);
++}
++#endif /* SRD_OVERRIDE_itRemixGordoAerialProcUpdate */
+ 
+ /** Gordo.gordo_collision_ (state 1 map proc): bounces off the map and rests when it lands. */
++#ifndef SRD_OVERRIDE_itRemixGordoAerialProcCollision /* SRD feature twin replaces this callback */
+ static sb32 itRemixGordoAerialProcCollision(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -504,8 +588,16 @@
+     itRemixGordoBeginResting(item_gobj);
+     return FALSE;
+ }
++#else
++extern sb32 srd_twin_itRemixGordoAerialProcCollision(GObj *item_gobj);
++static sb32 itRemixGordoAerialProcCollision(GObj *item_gobj)
++{
++    return srd_twin_itRemixGordoAerialProcCollision(item_gobj);
++}
++#endif /* SRD_OVERRIDE_itRemixGordoAerialProcCollision */
+ 
+ /** Gordo.gordo_hurtbox_collision_ (state 1): reduces the lifetime when Gordo is hit by a hurtbox. */
++#ifndef SRD_OVERRIDE_itRemixGordoAerialHurtboxCollision /* SRD feature twin replaces this callback */
+ static sb32 itRemixGordoAerialHurtboxCollision(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -534,6 +626,13 @@
+     }
+     return FALSE;
+ }
++#else
++extern sb32 srd_twin_itRemixGordoAerialHurtboxCollision(GObj *item_gobj);
++static sb32 itRemixGordoAerialHurtboxCollision(GObj *item_gobj)
++{
++    return srd_twin_itRemixGordoAerialHurtboxCollision(item_gobj);
++}
++#endif /* SRD_OVERRIDE_itRemixGordoAerialHurtboxCollision */
+ 
+ /** Gordo.gordo_hitbox_collision_ (state 1 damage proc): launches Gordo when it is hit by an attack. */
+ static sb32 itRemixGordoAerialProcDamage(GObj *item_gobj)

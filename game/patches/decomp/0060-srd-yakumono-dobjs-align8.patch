@@ -1,0 +1,15 @@
+diff --git a/src/mp/mpcollision.c b/src/mp/mpcollision.c
+--- a/src/mp/mpcollision.c
++++ b/src/mp/mpcollision.c
+@@ -3717,7 +3717,11 @@ void mpCollisionAllocYakumono(DObjDesc *dobjdesc)
+     {
+         dobjdesc++;
+     }
++#ifdef PORT
++    gMPCollisionYakumonoDObjs = syTaskmanMalloc(yakumonos_num * sizeof(gMPCollisionYakumonoDObjs), 0x8);
++#else
+     gMPCollisionYakumonoDObjs = syTaskmanMalloc(yakumonos_num * sizeof(gMPCollisionYakumonoDObjs), 0x4);
++#endif
+     gMPCollisionSpeeds = syTaskmanMalloc(yakumonos_num * sizeof(Vec3f), 0x4);
+ 
+     for (i = 0; i < yakumonos_num; i++)

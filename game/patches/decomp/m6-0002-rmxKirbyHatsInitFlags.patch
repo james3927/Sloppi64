@@ -1,0 +1,51 @@
+diff --git a/src/ft/ftremix/ftremixkirbypower.c b/src/ft/ftremix/ftremixkirbypower.c
+--- a/src/ft/ftremix/ftremixkirbypower.c
++++ b/src/ft/ftremix/ftremixkirbypower.c
+@@ -22,6 +22,17 @@
+ static sb32 sFTRemixKirbyMagicHatOn[FTREMIX_KIRBYPOWER_PORTS];
+ static sb32 sFTRemixKirbyTauntLosesPower[FTREMIX_KIRBYPOWER_PORTS] = { TRUE, TRUE, TRUE, TRUE };
+ 
++/* Sloppi64 M6 (pc/patches/decomp/m6-0002): KirbyHats.spawn_with_hat, the Kirby hat panel value of each port as
++ * the seam rmxKirbyHatsInitFlags reads it, written at each fighter spawn from the panel. */
++static s32 sFTRemixKirbySpawnWithHat[FTREMIX_KIRBYPOWER_PORTS];
++
++void rmxKirbyHatsInitFlags(FTStruct *fp, s32 copy_kind);
++
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): the tables the twin reads and writes. */
++void *srdBsrKirbyHatsSpawnWithHat(void) { return sFTRemixKirbySpawnWithHat; }
++void *srdBsrKirbyHatsMagicHatOn(void) { return sFTRemixKirbyMagicHatOn; }
++void *srdBsrKirbyHatsTauntLosesPower(void) { return sFTRemixKirbyTauntLosesPower; }
++
+ static sb32 ftRemixKirbyPowerHasPort(FTStruct *fp)
+ {
+     return (fp->player >= 0) && (fp->player < FTREMIX_KIRBYPOWER_PORTS);
+@@ -55,8 +66,8 @@
+         return;
+     }
+     panel_value = gmRemixPanel(KIRBY_HAT, fp->player);
+-    sFTRemixKirbyMagicHatOn[fp->player] = ftRemixKirbySpawnMagicHatStartsOn(spawn_copy_kind, panel_value);
+-    sFTRemixKirbyTauntLosesPower[fp->player] = ftRemixKirbySpawnTauntLosesPower(panel_value);
++    sFTRemixKirbySpawnWithHat[fp->player] = panel_value;
++    rmxKirbyHatsInitFlags(fp, spawn_copy_kind); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0002) */
+ 
+     if (panel_value == FTREMIX_KIRBYSPAWN_PANEL_MAGIC)
+     {
+@@ -64,6 +75,18 @@
+     }
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0002): the KirbyHats part of Size.asm initialize_base_multiplier_table_,
++ * split out of ftRemixKirbyPowerInitFighter unchanged so that a twin can replace exactly that part. */
++#ifndef SRD_OVERRIDE_rmxKirbyHatsInitFlags /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxKirbyHatsInitFlags(FTStruct *fp, s32 copy_kind)
++{
++    s32 panel_value = sFTRemixKirbySpawnWithHat[fp->player];
++
++    sFTRemixKirbyMagicHatOn[fp->player] = ftRemixKirbySpawnMagicHatStartsOn(copy_kind, panel_value);
++    sFTRemixKirbyTauntLosesPower[fp->player] = ftRemixKirbySpawnTauntLosesPower(panel_value);
++}
++#endif /* SRD_OVERRIDE_rmxKirbyHatsInitFlags */
++
+ /** Whether the port of fp holds the magic hat (KirbyHats.asm magic_hat_on). */
+ sb32 ftRemixKirbyMagicHatIsOn(FTStruct *fp)
+ {

@@ -1,0 +1,55 @@
+--- a/src/ft/ftremix/ftremixsizeentrygfx.c
++++ b/src/ft/ftremix/ftremixsizeentrygfx.c
+@@ -126,6 +126,16 @@
+     effect_gobj->func_run = NULL;
+ }
+ 
++#if defined(SRD_OVERRIDE_efManagerLinkEntryWaveMakeEffect) || defined(SRD_OVERRIDE_efManagerLinkEntryBeamMakeEffect)
++/* The N64 entry callbacks live in spare GObj words. The native effect
++ * owns a DObj for its lifetime, so keep the owner there and reserve
++ * GObj user_data for the EFStruct pool. Registration happens once. */
++void srdBsrInstallLinkEntry(GObj *effect_gobj, int beam)
++{
++    effect_gobj->func_run = beam ? ftRemixSizeEntryBeamFuncRun : ftRemixSizeEntryGroundFuncRun;
++}
++#endif
++
+ /* Size.asm at 0x805066CC and 0x80506580 uses storage in the entry object.
+  * Leave GObj user_data empty so ftParamRunProcEffect cannot return this
+  * owner to the EFStruct pool. This effect owns the DObj for its lifetime. */
+@@ -168,6 +179,9 @@
+  */
+ GObj* ftRemixSizeEntryMakeLinkWave(FTStruct *fp)
+ {
++#ifdef SRD_OVERRIDE_efManagerLinkEntryWaveMakeEffect
++    return efManagerLinkEntryWaveMakeEffect(&fp->entry_pos);
++#else
+     GObj *effect_gobj = ftRemixSizeEntryMakeWrapped(efManagerLinkEntryWaveMakeEffect, fp,
+                                                     ftRemixSizeEntryGroundFuncRun);
+     const DObjDesc *top_desc;
+@@ -180,6 +194,7 @@
+     DObjGetStruct(effect_gobj)->translate.vec.f.z = top_desc->translate.z;
+ 
+     return effect_gobj;
++#endif
+ }
+ 
+ /** Size.asm entry.gfx_._top_joint_no_y: x and z scale of the top joint become the multiplier, y is left. Link family shaft. */
+@@ -199,6 +214,9 @@
+  */
+ GObj* ftRemixSizeEntryMakeLinkBeam(FTStruct *fp)
+ {
++#ifdef SRD_OVERRIDE_efManagerLinkEntryBeamMakeEffect
++    return efManagerLinkEntryBeamMakeEffect(&fp->entry_pos);
++#else
+     GObj *effect_gobj;
+ 
+     switch (fp->fkind)
+@@ -237,6 +255,7 @@
+         break;
+     }
+     return effect_gobj;
++#endif
+ }
+ 
+ /**

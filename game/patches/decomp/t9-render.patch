@@ -1,0 +1,262 @@
+diff --git a/src/gm/gmremixgroupdisplay.c b/src/gm/gmremixgroupdisplay.c
+--- a/src/gm/gmremixgroupdisplay.c
++++ b/src/gm/gmremixgroupdisplay.c
+@@ -23,16 +23,24 @@
+ 
+ void gmRemixGroupDisplaySet(s32 link_id, u32 hide)
+ {
++#ifndef SRD_OVERRIDE_rmxRenderToggleGroupDisplay
+     GObj *gobj;
++#else
++    extern void rmxRenderToggleGroupDisplay(u32 group, u32 hide);
++#endif
+ 
+     if (!gmRemixGroupDisplayIsValidLink(link_id))
+     {
+         return;
+     }
++#ifndef SRD_OVERRIDE_rmxRenderToggleGroupDisplay
+     for (gobj = gGCCommonLinks[link_id]; gobj != NULL; gobj = gobj->link_next)
+     {
+         gobj->flags = gmRemixGroupDisplayRulesSetFlags(hide);
+     }
++#else
++    rmxRenderToggleGroupDisplay((u32)link_id, hide);
++#endif
+ }
+ 
+ void gmRemixGroupDisplayTempSet(s32 link_id, u32 hide)
+diff --git a/src/if/ifremixrectangle.c b/src/if/ifremixrectangle.c
+--- a/src/if/ifremixrectangle.c
++++ b/src/if/ifremixrectangle.c
+@@ -14,6 +14,7 @@
+ #define IFREMIX_RECTANGLE_SLOTS_MAX 4
+ #define IFREMIX_RECTANGLE_DL_LINK_ID 22 /* the screen flash display link, over the battle scene */
+ 
++#ifndef SRD_OVERRIDE_rmxRenderDrawRectangle
+ typedef struct IFRemixRectangle
+ {
+     sb32 is_used;
+@@ -23,6 +24,24 @@
+     s32 height;
+     u32 color;
+ } IFRemixRectangle;
++#else
++/* The constructor writes six words. Overlay the slot for that call
++ * only, then restore the original field order for BSR and rollback. */
++typedef union IFRemixRectangle
++{
++    struct
++    {
++        sb32 is_used;
++        s32 ulx, uly, width, height;
++        u32 color;
++    };
++    u32 words[6];
++} IFRemixRectangle;
++_Static_assert(sizeof(IFRemixRectangle) == 24, "rectangle rollback slot");
++
++extern GObj *rmxRenderDrawRectangle(u32 room, u32 group, u32 x, u32 y,
++                                    u32 width, u32 height, u32 color, u32 enable_alpha);
++#endif
+ 
+ static IFRemixRectangle sIFRemixRectangles[IFREMIX_RECTANGLE_SLOTS_MAX];
+ 
+@@ -31,7 +50,11 @@
+  *
+  * @param gobj rectangle GObj, user_data points to its slot
+  */
++#ifndef SRD_OVERRIDE_rmxRenderDrawRectangle
+ static void ifRemixRectangleProcDisplay(GObj *gobj)
++#else
++void ifRemixRectangleProcDisplay(GObj *gobj)
++#endif
+ {
+     IFRemixRectangle *rectangle = (IFRemixRectangle*) gobj->user_data.p;
+ 
+@@ -49,6 +72,49 @@
+     gDPSetRenderMode(gSYTaskmanDLHeads[0]++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
+     gDPPipeSync(gSYTaskmanDLHeads[0]++);
+ }
++
++#ifdef SRD_OVERRIDE_rmxRenderDrawRectangle
++static IFRemixRectangle *srdFreeRectangle(void)
++{
++    s32 i;
++    for (i = 0; i < IFREMIX_RECTANGLE_SLOTS_MAX; i++)
++    {
++        if (!sIFRemixRectangles[i].is_used)
++        {
++            return &sIFRemixRectangles[i];
++        }
++    }
++    return NULL;
++}
++
++void *srdBsrRectangleWords(GObj *gobj)
++{
++    return ((IFRemixRectangle *)gobj->user_data.p)->words;
++}
++#endif
++
++#if defined(SRD_OVERRIDE_rmxRenderDrawTexture) || defined(SRD_OVERRIDE_rmxRenderDrawRectangle)
++/* Render.create_display_object_ for the two default-priority builders.
++ * Use native callback pointers and the host ID for each object kind. */
++GObj *srdBsrRenderCreateDisplayObject(void (*run)(GObj *), void (*display)(GObj *), u32 room, u32 group)
++{
++    GObj *gobj;
++#ifdef SRD_OVERRIDE_rmxRenderDrawRectangle
++    if (display == ifRemixRectangleProcDisplay)
++    {
++        IFRemixRectangle *slot = srdFreeRectangle();
++        gobj = gcMakeGObjSPAfter(nGCCommonKindInterface, run, group, GOBJ_PRIORITY_DEFAULT);
++        gobj->user_data.p = slot;
++    }
++    else
++#endif
++    {
++        gobj = gcMakeGObjSPAfter(0, run, group, GOBJ_PRIORITY_DEFAULT);
++    }
++    gcAddGObjDisplay(gobj, display, room, GOBJ_PRIORITY_DEFAULT, ~0);
++    return gobj;
++}
++#endif
+ 
+ /**
+  * Creates a rectangle (asm draw_rectangle_ with alpha on).
+@@ -62,6 +128,7 @@
+  */
+ GObj* ifRemixRectangleMake(s32 ulx, s32 uly, s32 width, s32 height, u32 color)
+ {
++#ifndef SRD_OVERRIDE_rmxRenderDrawRectangle
+     GObj *rectangle_gobj;
+     s32 i;
+ 
+@@ -88,6 +155,27 @@
+     gcAddGObjDisplay(rectangle_gobj, ifRemixRectangleProcDisplay, IFREMIX_RECTANGLE_DL_LINK_ID, GOBJ_PRIORITY_DEFAULT, ~0);
+ 
+     return rectangle_gobj;
++#else
++    IFRemixRectangle *slot = srdFreeRectangle();
++    GObj *gobj;
++    u32 used;
++    s32 i;
++
++    if (slot == NULL)
++    {
++        return NULL;
++    }
++    gobj = rmxRenderDrawRectangle(IFREMIX_RECTANGLE_DL_LINK_ID, nGCCommonLinkIDInterface,
++                                  ulx, uly, width, height, color, TRUE);
++    /* The alpha flag is always TRUE here. Put it first as is_used. */
++    used = slot->words[5];
++    for (i = 5; i > 0; i--)
++    {
++        slot->words[i] = slot->words[i - 1];
++    }
++    slot->words[0] = used;
++    return gobj;
++#endif
+ }
+ 
+ /** Sets the 0xRRGGBBAA colour of a rectangle (asm: sw to object + 0x40). */
+diff --git a/src/if/ifremixsprite.c b/src/if/ifremixsprite.c
+--- a/src/if/ifremixsprite.c
++++ b/src/if/ifremixsprite.c
+@@ -26,6 +26,31 @@
+ static IFRemixSpriteFile sIFRemixSpriteFiles[IFREMIX_SPRITE_FILES_MAX];
+ static s32 sIFRemixSpriteFileCount;
+ 
++#ifdef SRD_OVERRIDE_rmxRenderLoadFile
++extern void rmxRenderLoadFile(u32 file_id, void **out_ptr);
++
++/* Only reached for a cache miss with room for one entry. The verified
++ * scratch ID is the cache key itself, published when the count advances. */
++u32 *srdBsrRenderTempFileID(void)
++{
++    return &sIFRemixSpriteFiles[sIFRemixSpriteFileCount].file_id;
++}
++
++/* Single-file forms of the two N64 reloc calls. Keep the port's size
++ * cache and rbGuardExternHeapLoad, both absent from its bulk APIs. */
++size_t srd_xn_lbRelocGetAllocSize(u32 *ids, u32 count)
++{
++    (void)count;
++    return lbRelocGetFileSize(ids[0]);
++}
++
++void srd_xn_lbRelocLoadFilesExtern(u32 *ids, u32 count, void **files, void *heap)
++{
++    (void)count;
++    *files = lbRelocGetExternHeapFile(ids[0], heap);
++}
++#endif
++
+ void ifRemixSpriteSceneReset(void)
+ {
+     sIFRemixSpriteFileCount = 0;
+@@ -49,13 +74,18 @@
+         port_log("ifRemixSprite: more than %d files, file 0x%X not loaded\n", IFREMIX_SPRITE_FILES_MAX, (unsigned int)file_id);
+         return NULL;
+     }
++#ifndef SRD_OVERRIDE_rmxRenderLoadFile
+     file = lbRelocGetExternHeapFile(file_id, syTaskmanMalloc(lbRelocGetFileSize(file_id), 0x10));
+     sIFRemixSpriteFiles[sIFRemixSpriteFileCount].file_id = file_id;
++#else
++    rmxRenderLoadFile(file_id, &file);
++#endif
+     sIFRemixSpriteFiles[sIFRemixSpriteFileCount].file = file;
+     sIFRemixSpriteFileCount++;
+     return file;
+ }
+ 
++#ifndef SRD_OVERRIDE_rmxRenderDrawTexture
+ static void ifRemixSpriteSetColors(SObj *sobj, u32 tint_rgba, u32 palette_rgba)
+ {
+     u8 alpha;
+@@ -64,17 +94,34 @@
+     ifRemixSpriteRulesUnpackColor(palette_rgba, &sobj->envcolor.r, &sobj->envcolor.g, &sobj->envcolor.b, &alpha);
+     sobj->envcolor.a = alpha;
+ }
++#else
++extern GObj *rmxRenderDrawTexture(u32 room, u32 group, Sprite *footer, void (*run)(GObj *),
++                                  f32 x, f32 y, u32 tint, u32 palette, f32 scale);
++
++/* The verified word stores target four consecutive bytes in each SObj. */
++static u32 srdSpriteColorWord(u32 rgba)
++{
++    u32 word;
++    u8 *bytes = (u8 *)&word;
++
++    ifRemixSpriteRulesUnpackColor(rgba, bytes, bytes + 1, bytes + 2, bytes + 3);
++    return word;
++}
++#endif
+ 
+ GObj *ifRemixSpriteMakeFromFile(void *file, u32 sprite_offset, s32 gobj_link, s32 dl_link, f32 x, f32 y, u32 tint_rgba,
+                                 u32 palette_rgba, f32 scale)
+ {
++#ifndef SRD_OVERRIDE_rmxRenderDrawTexture
+     GObj *gobj;
+     SObj *sobj;
++#endif
+ 
+     if (file == NULL)
+     {
+         return NULL;
+     }
++#ifndef SRD_OVERRIDE_rmxRenderDrawTexture
+     gobj = gcMakeGObjSPAfter(0, NULL, gobj_link, GOBJ_PRIORITY_DEFAULT);
+     gcAddGObjDisplay(gobj, lbCommonDrawSObjAttr, dl_link, GOBJ_PRIORITY_DEFAULT, ~0);
+     sobj = lbCommonMakeSObjForGObj(gobj, lbRelocGetFileData(Sprite*, file, sprite_offset));
+@@ -85,6 +132,10 @@
+     sobj->pos.y = y;
+     ifRemixSpriteSetColors(sobj, tint_rgba, palette_rgba);
+     return gobj;
++#else
++    return rmxRenderDrawTexture(dl_link, gobj_link, lbRelocGetFileData(Sprite*, file, sprite_offset),
++                                NULL, x, y, srdSpriteColorWord(tint_rgba), srdSpriteColorWord(palette_rgba), scale);
++#endif
+ }
+ 
+ GObj *ifRemixSpriteMake(s32 id, s32 gobj_link, s32 dl_link, f32 x, f32 y, u32 tint_rgba, u32 palette_rgba, f32 scale)

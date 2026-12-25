@@ -1,0 +1,12 @@
+--- a/src/ft/ftremix/lanky/ftremixlankyusp.c
++++ b/src/ft/ftremix/lanky/ftremixlankyusp.c
+@@ -297,3 +297,3 @@
+     }
+-    *angle = atan2f(stick_y, stick_x);
++    *angle = syUtilsArcTan2(stick_y, stick_x);
+     return TRUE;
+@@ -310,3 +310,3 @@
+     f32 speed = sqrtf((vel_y * vel_y) + (vel_x * vel_x));
+-    f32 knockback_angle = atan2f(vel_y, vel_x);
++    f32 knockback_angle = syUtilsArcTan2(vel_y, vel_x);
+     f32 difference = (stick_angle + LANKY_USP_TWO_PI) - (knockback_angle + LANKY_USP_TWO_PI);

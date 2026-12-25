@@ -1,0 +1,42 @@
+diff --git a/src/ft/ftremix/ftremixsize.c b/src/ft/ftremix/ftremixsize.c
+--- a/src/ft/ftremix/ftremixsize.c
++++ b/src/ft/ftremix/ftremixsize.c
+@@ -123,6 +123,8 @@
+  * How to Play and Auto-Demo screens (Size.asm initialize_base_multiplier_table_).
+  * Called from ftManagerInitFighter.
+  */
++void ftRemixSizeInitMultipliers(FTStruct *fp, f32 size);
++
+ void ftRemixSizeInitFighter(FTStruct *fp)
+ {
+     if (!ftRemixSizePlayerIsValid(fp->player))
+@@ -131,7 +133,15 @@
+     }
+     ftRemixSizeSetMatchState(fp->player, (sFTRemixSizeForcedState[fp->player] != FTREMIX_SIZE_STATE_UNFORCED) ? sFTRemixSizeForcedState[fp->player]
+                                                                                                            : gmRemixPanel(SIZE, fp->player));
+-    sFTRemixSizeBaseMultiplier[fp->player] = fp->attr->size;
++    ftRemixSizeInitMultipliers(fp, fp->attr->size);
++}
++
++/* Sloppi64 M6 seam (pc/patches/decomp/0002): the Size part of Size.asm initialize_base_multiplier_table_,
++ * split out of ftRemixSizeInitFighter unchanged so that a twin can replace exactly that part. */
++#ifndef SRD_OVERRIDE_ftRemixSizeInitMultipliers /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
++void ftRemixSizeInitMultipliers(FTStruct *fp, f32 size)
++{
++    sFTRemixSizeBaseMultiplier[fp->player] = size;
+     sFTRemixSizeMultiplier[fp->player] = 1.0F;
+ 
+     if ((gSCManagerSceneData.scene_curr == nSCKindExplain) || (gSCManagerSceneData.scene_curr == nSCKindAutoDemo))
+@@ -140,6 +150,12 @@
+     }
+     sFTRemixSizeMultiplier[fp->player] = ftRemixSizeGetModeMultiplier(fp->player);
+ }
++#endif /* SRD_OVERRIDE_ftRemixSizeInitMultipliers */
++
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): the Size tables a twin reads or writes. */
++void *srdBsrSizeMultiplierTable(void) { return sFTRemixSizeMultiplier; }
++void *srdBsrSizeBaseMultiplierTable(void) { return sFTRemixSizeBaseMultiplier; }
++void *srdBsrSizeMatchStateTable(void) { return sFTRemixSizeMatchState; }
+ 
+ /** Scales the top joint by base size times multiplier. */
+ static void ftRemixSizeApplyTopJointScale(FTStruct *fp, f32 multiplier)

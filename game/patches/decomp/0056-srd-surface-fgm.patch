@@ -1,0 +1,25 @@
+diff --git a/src/gr/grremix/grremixsurface.c b/src/gr/grremix/grremixsurface.c
+--- a/src/gr/grremix/grremixsurface.c
++++ b/src/gr/grremix/grremixsurface.c
+@@ -207,3 +207,21 @@
++#ifdef SRD_OVERRIDE_ftMainUpdateDamageStatGround
++/* Surface.asm appends an FGM word to its knockback rows. The port
++ * retains it in the rules table. Test row identity because the acid
++ * and POW callbacks can pass unrelated 28-byte collision objects. */
++s32 srdBsrGroundFgm(const GRAttackColl *coll)
++{
++    s32 i;
++
++    for (i = 0; i < GRREMIX_SURFACE_RULES_ROW_COUNT; ++i)
++    {
++        if (coll == &sGRRemixSurfaceAttackColls[i])
++        {
++            return grRemixSurfaceRulesGetRow(i)->fgm_id;
++        }
++    }
++    return -1;
++}
++#endif
+ sb32 grRemixSurfaceApplyFgmOverride(FTStruct *fp, const GRAttackColl *gr_attack_coll)
+ {
+     const GRRemixSurfaceKnockback *knockback;

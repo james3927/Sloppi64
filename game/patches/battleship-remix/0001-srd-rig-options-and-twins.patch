@@ -1,0 +1,87 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5a57458..f65fde3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -119,6 +119,13 @@ endif()
+ # Options
+ ################################################################################
+ 
++# --- Sloppi64 (pc/patches/battleship-remix/0001): rig options; inert unless set ---------------------------
++option(SRD_NO_NET "SRD rig: leave out discord-rpc, the updater and the shader downloader" OFF)
++set(SRD_ROOT "" CACHE PATH "Sloppi64 checkout providing pc/ (needed by SRD_NO_NET and SRD_TWINS)")
++set(SRD_TWINS "" CACHE STRING "SRD twins (;-separated .c paths) compiled into ssb64_game")
++set(SRD_OVERRIDES "" CACHE STRING "Functions whose BSR definition is guarded out (SRD_OVERRIDE_<fn>)")
++option(SRD_TWIN_UBSAN "SRD: compile twins with -fsanitize=undefined (and link the runtime)" ON)
++# ------------------------------------------------------------------------------------------------------------------
+ option(NON_MATCHING "Build without matching decomp constraints" ON)
+ option(NON_EQUIVALENT "Build without equivalent decomp constraints" ON)
+ option(USE_AUTO_VCPKG "Use automated vcpkg for dependency management" ON)
+@@ -624,6 +631,11 @@ else()
+     # The in-process libcurl updater only exists on Switch; Linux and macOS shell out to curl.
+     list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/enhancements/(UpdaterSwitch|SwitchHttp)\\.cpp$")
+ endif()
++if(SRD_NO_NET)
++    # SRD rig: no network features. The stubs keep the menu/popup call sites linking and do nothing.
++    list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/enhancements/(Updater|DiscordRichPresence|ShaderDownloader)\\.cpp$")
++    list(APPEND SSB64_SRC_PORT ${SRD_ROOT}/pc/host-stubs/srd_no_net_stubs.cpp)
++endif()
+ if(NOT WIN32 OR BATTLESHIP_UWP)
+     # The Windows updater reads the release API with WinHTTP (no child process).
+     list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/enhancements/WindowsHttp\\.cpp$")
+@@ -965,7 +977,7 @@ endif()
+ # Fetch Discord RPC (desktop only — Android drops Discord Rich Presence
+ # along with the rest of the network-dependent features).
+ ################################################################################
+-if (NOT CMAKE_SYSTEM_NAME STREQUAL "Android" AND NOT BATTLESHIP_UWP
++if (NOT CMAKE_SYSTEM_NAME STREQUAL "Android" AND NOT BATTLESHIP_UWP AND NOT SRD_NO_NET
+     AND NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" AND NOT CMAKE_SYSTEM_NAME STREQUAL "PS5")
+     # discord-rpc v3.4.0's CMakeLists declares cmake_minimum_required(VERSION 2.x),
+     # which CMake 3.30+ refuses to honor. Force a baseline policy version for the
+@@ -1199,11 +1211,47 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "PS5")
+ elseif(BATTLESHIP_UWP)
+     add_dependencies(${PROJECT_NAME} libultraship TorchExternal)
+     target_link_libraries(${PROJECT_NAME} PRIVATE libultraship SDL2 LIBUWP GLFW3)
++elseif(SRD_NO_NET)
++    add_dependencies(${PROJECT_NAME} libultraship TorchExternal)
++    target_link_libraries(${PROJECT_NAME} PRIVATE libultraship)
+ else()
+     add_dependencies(${PROJECT_NAME} libultraship TorchExternal discord-rpc)
+     target_link_libraries(${PROJECT_NAME} PRIVATE libultraship discord-rpc)
+ endif()
+ 
++# --- Sloppi64 twins (pc/patches/battleship-remix/0001) ---------------------------------------------------
++# Each twin replaces one BSR function: the BSR definition is guarded by #ifndef SRD_OVERRIDE_<fn> (pc/patches/decomp)
++# and the twin is compiled into ssb64_game with the decomp's own includes and defines, plus -fno-strict-aliasing
++# -fwrapv (IDO-era code puns types and relies on wrapping) and UBSan. pc/bind/overrides.h maps our labels to BSR names.
++if(SRD_TWINS)
++    target_sources(ssb64_game PRIVATE ${SRD_TWINS})
++    foreach(_srd_fn ${SRD_OVERRIDES})
++        target_compile_definitions(ssb64_game PRIVATE SRD_OVERRIDE_${_srd_fn}=1)
++    endforeach()
++    if(MSVC)
++        set(_srd_twin_opts "/FI${SRD_ROOT}/pc/bind/overrides.h" "/I${SRD_ROOT}/pc/include")
++        if(CMAKE_C_COMPILER_ID MATCHES "Clang")
++            list(APPEND _srd_twin_opts /clang:-fno-strict-aliasing /clang:-fwrapv
++                /clang:-Werror=implicit-function-declaration /clang:-Werror=int-to-pointer-cast)
++            if(SRD_TWIN_UBSAN)
++                # The deferred hook in build_host.py links the clang-cl runtime.
++                list(APPEND _srd_twin_opts /clang:-fsanitize=undefined /clang:-fno-omit-frame-pointer)
++            endif()
++        else()
++            set(SRD_TWIN_UBSAN OFF)
++        endif()
++    else()
++        set(_srd_twin_opts -fno-strict-aliasing -fwrapv -Werror=implicit-function-declaration -Werror=int-to-pointer-cast
++            -include ${SRD_ROOT}/pc/bind/overrides.h -I${SRD_ROOT}/pc/include)
++        if(SRD_TWIN_UBSAN)
++            list(APPEND _srd_twin_opts -fsanitize=undefined -fno-omit-frame-pointer)
++            target_link_options(${PROJECT_NAME} PRIVATE -fsanitize=undefined)
++        endif()
++    endif()
++    set_source_files_properties(${SRD_TWINS} PROPERTIES COMPILE_OPTIONS "${_srd_twin_opts}")
++    message(STATUS "SRD twins: ${SRD_TWINS} (overrides: ${SRD_OVERRIDES}; ubsan: ${SRD_TWIN_UBSAN})")
++endif()
++
+ # macOS: the port calls CFPreferences* directly (ApplePressAndHoldEnabled fix
+ # in main()), so link CoreFoundation explicitly rather than relying on it
+ # arriving transitively through libultraship's PRIVATE framework links.

@@ -1,0 +1,85 @@
+--- a/src/ft/ftcommon/ftcommonguard1.c
++++ b/src/ft/ftcommon/ftcommonguard1.c
+@@ -440,7 +440,7 @@
+             {
+                 if (ftCommonGuardCheckYoshiShield(fp))
+                 {
+-                    fp->status_vars.common.guard.effect_gobj = efManagerYoshiShieldMakeEffect(fighter_gobj);
++                    FTCOMMON_GUARD_SET_EFFECT(fp, efManagerYoshiShieldMakeEffect(fighter_gobj));
+ 
+                     ftParamHideModelPartAll(fighter_gobj);
+                     ftCommonGuardSetHitStatusYoshi(fighter_gobj);
+@@ -485,7 +485,7 @@
+         }
+         else
+         {
+-            fp->status_vars.common.guard.effect_gobj = efManagerShieldMakeEffect(fighter_gobj);
++            FTCOMMON_GUARD_SET_EFFECT(fp, efManagerShieldMakeEffect(fighter_gobj));
+             fp->is_shield = TRUE;
+         }
+     }
+--- a/src/ft/ftcommon/ftcommonguard2.c
++++ b/src/ft/ftcommon/ftcommonguard2.c
+@@ -29,12 +29,12 @@
+         if (fp->fkind == nFTKindYoshi)
+ #endif
+         {
+-            fp->status_vars.common.guard.effect_gobj = efManagerYoshiShieldMakeEffect(fighter_gobj);
++            FTCOMMON_GUARD_SET_EFFECT(fp, efManagerYoshiShieldMakeEffect(fighter_gobj));
+ 
+             ftParamHideModelPartAll(fighter_gobj);
+             ftCommonGuardSetHitStatusYoshi(fighter_gobj);
+         }
+-        else fp->status_vars.common.guard.effect_gobj = efManagerShieldMakeEffect(fighter_gobj);
++        else FTCOMMON_GUARD_SET_EFFECT(fp, efManagerShieldMakeEffect(fighter_gobj));
+ 
+         fp->is_shield = TRUE;
+     }
+--- a/src/ft/ftcommon.h
++++ b/src/ft/ftcommon.h
+@@ -613,7 +613,17 @@
+ {
+ 	s32 release_lag;
+ 	s32 shield_decay_wait;
++#ifdef PORT
++	/* Sloppi64: the N64 word at status_vars +8 (0x0B20), where the N64 keeps the 4-byte shield GObj pointer.
++	 * A host pointer is 8 bytes and the sign of its low half changes from run to run (ASLR); later statuses read the
++	 * stale word. Crash's DSP move timer offset (CrashSpecial.asm _move_timer, bgez on 0x0B20) restarts only when it
++	 * is negative, so the dig dust (2 RNG draws) came on a run-dependent frame after a shield (fuzz 834, 1425).
++	 * This word holds the N64 value: FTCOMMON_GUARD_EFFECT_N64_WORD of the pointer. The fields below keep their N64
++	 * offsets and the host pointer moves to the end. Store effect_gobj only through FTCOMMON_GUARD_SET_EFFECT. */
++	u32 effect_gobj_n64;
++#else
+ 	GObj* effect_gobj;
++#endif
+ 	sb32 is_release;
+ 	s32 angle_i;
+ 	f32 angle_f;
+@@ -623,9 +633,27 @@
+ 					   // buffer
+ 	sb32 is_setoff;	   // Set to TRUE if shield is hit, does not reset to FALSE
+ 					   // until shield is released and put up again
++#ifdef PORT
++	GObj* effect_gobj; // the shield effect; the N64 keeps it at +8, see effect_gobj_n64
++#endif
+ 
+ } ftCommonGuardStatusVars;
+ 
++#ifdef PORT
++/* N64 word of a shield GObj pointer: a kseg0 address (0x80xxxxxx) when set, 0 when NULL. Only the sign and the
++ * non-zero value are observable by the statuses that read it stale. */
++#define FTCOMMON_GUARD_EFFECT_N64_WORD(gobj) (((gobj) != NULL) ? 0x80000000u : 0u)
++#define FTCOMMON_GUARD_SET_EFFECT(fp, gobj)                                                                              \
++	do                                                                                                                  \
++	{                                                                                                                   \
++		(fp)->status_vars.common.guard.effect_gobj = (gobj);                                                          \
++		(fp)->status_vars.common.guard.effect_gobj_n64 =                                                              \
++			FTCOMMON_GUARD_EFFECT_N64_WORD((fp)->status_vars.common.guard.effect_gobj);                               \
++	} while (0)
++#else
++#define FTCOMMON_GUARD_SET_EFFECT(fp, gobj) ((fp)->status_vars.common.guard.effect_gobj = (gobj))
++#endif
++
+ typedef struct ftCommonEscapeStatusVars
+ {
+ 	s32 itemthrow_buffer_tics; // Allow interrupt into item throw

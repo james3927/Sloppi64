@@ -1,0 +1,18 @@
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -151,2 +151,5 @@
+
++#ifdef SRD_OVERRIDE_ftRemixYoungLinkBombchuEndFgm
++extern void srd_twin_ftRemixYoungLinkBombchuEndFgm(GObj *);
++#endif
+ /* Remix end_fgm_ (YoungLinkSpecial.asm:163-185): clears the Bombchu's FGM handle and ends that FGM. */
+@@ -154,2 +157,3 @@
+ {
++#ifndef SRD_OVERRIDE_ftRemixYoungLinkBombchuEndFgm /* Sloppi64 twin replaces this body */
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -164,2 +168,5 @@
+     func_80026738_27338(handle);
++#else
++    srd_twin_ftRemixYoungLinkBombchuEndFgm(item_gobj);
++#endif
+ }

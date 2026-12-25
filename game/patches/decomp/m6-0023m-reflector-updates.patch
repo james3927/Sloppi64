@@ -1,0 +1,26 @@
+diff --git a/src/ft/ftremix/ftremixeffects.c b/src/ft/ftremix/ftremixeffects.c
+--- a/src/ft/ftremix/ftremixeffects.c
++++ b/src/ft/ftremix/ftremixeffects.c
+@@ -68,6 +68,22 @@
+     sRemixReflectorDesc.o_dobjsetup = ftRemixEffectsRulesReflectorDObjSetup(fp->fkind, vanilla_desc->o_dobjsetup);
+     sRemixReflectorDesc.o_anim_joint = ftRemixEffectsRulesReflectorFirstAnimJoint(fp->fkind, vanilla_desc->o_anim_joint);
+ 
++    /* Only replace the update of a loaded clone descriptor. Fox and missing files keep the original. */
++#ifdef SRD_OVERRIDE_rmxWolfReflectorGraphicRoutine
++    if (fp->fkind == REMIX_ID_WOLF)
++    {
++        extern void rmxWolfReflectorGraphicRoutine(GObj *effect_gobj);
++        sRemixReflectorDesc.proc_update = rmxWolfReflectorGraphicRoutine;
++    }
++#endif
++#ifdef SRD_OVERRIDE_rmxSlippyReflectorGraphicRoutine
++    if (fp->fkind == REMIX_ID_SLIPPY)
++    {
++        extern void rmxSlippyReflectorGraphicRoutine(GObj *effect_gobj);
++        sRemixReflectorDesc.proc_update = rmxSlippyReflectorGraphicRoutine;
++    }
++#endif
++
+     return &sRemixReflectorDesc;
+ }
+ 

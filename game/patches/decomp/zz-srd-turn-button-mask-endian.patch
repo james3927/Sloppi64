@@ -1,0 +1,16 @@
+--- a/src/ft/ftcommon.h
++++ b/src/ft/ftcommon.h
+@@ -430,7 +430,13 @@
+ 	sb32 is_disable_sa_interrupts;// Disable special move and common attack interrupts 
+ 								  // even if false, one being shield and the other
+ 								  // being jumpsquat, I don't know the third one
++#if IS_BIG_ENDIAN
+ 	u16 button_mask;
++	u16 pad_0x0A;
++#else
++	u16 pad_0x0A;
++	u16 button_mask;
++#endif
+ 	s32 lr_dash;
+ 	s32 lr_turn;
+ 	s32 attacks4_buffer;

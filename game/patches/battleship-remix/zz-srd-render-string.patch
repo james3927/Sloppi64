@@ -1,0 +1,44 @@
+diff --git a/port/remix/remix_hud_layer_rules.c b/port/remix/remix_hud_layer_rules.c
+--- a/port/remix/remix_hud_layer_rules.c
++++ b/port/remix/remix_hud_layer_rules.c
+@@ -7,6 +7,9 @@
+ #include <string.h>
+ 
+ #include "remix_font_layout.h"
++#ifdef PORT
++#include "remix_render_string.h"
++#endif
+ 
+ static int slotCountOfKind(int kind)
+ {
+@@ -136,6 +139,17 @@
+ {
+     const char *text = string->text;
+     float squeeze = remix_font_layout_fit_factor(text, font->widths, font->max_character, string->scale, string->max_width);
++
++#ifdef PORT
++    /* On these short, unsqueezed lines every advance and its sum scale exactly.
++     * Keep the native per-character rounding for other scales and widths. */
++    if ((squeeze == 1.0f) && (string->glyph_scale == 1.0f)
++        && ((string->align == REMIX_HUD_ALIGN_CENTER) || (string->align == REMIX_HUD_ALIGN_RIGHT))
++        && ((string->scale == 1.0f) || (string->scale == 0.75f)) && (strlen(text) < REMIX_HUD_TEXT_LENGTH))
++    {
++        return ifRemixStringLayout(*string, font, glyphs, capacity);
++    }
++#endif
+     float width = remix_font_layout_aligned_width(text, font->widths, font->max_character, string->scale) * squeeze;
+     float cursor = string->x - (width * anchorFraction(string->align));
+     int count = 0;
+diff --git a/port/remix/remix_render_string.h b/port/remix/remix_render_string.h
+new file mode 100644
+--- /dev/null
++++ b/port/remix/remix_render_string.h
+@@ -0,0 +1,8 @@
++#ifndef REMIX_RENDER_STRING_H
++#define REMIX_RENDER_STRING_H
++
++#include "remix_hud_layer_rules.h"
++
++int ifRemixStringLayout(RemixHudLayerString frame, const RemixHudLayerFont *font, RemixHudLayerGlyph *glyphs, int capacity);
++
++#endif

@@ -1,0 +1,214 @@
+diff --git a/src/ft/ftremix/conker/ftremixconkerusp.c b/src/ft/ftremix/conker/ftremixconkerusp.c
+index d3e713c..4d310af 100644
+--- a/src/ft/ftremix/conker/ftremixconkerusp.c
++++ b/src/ft/ftremix/conker/ftremixconkerusp.c
+@@ -38,9 +38,15 @@ enum
+ #define CONKER_USP_LIFT_OFF_VEL_Y 80.0F                /* 0x42A00000 */
+ #define CONKER_USP_Y_VEL_DECAY 0.9375F                 /* 0x3F700000 (the Remix comment says 0.94) */
+ 
++#ifdef SRD_OVERRIDE_rmxConkerUSPInitialPart2
++extern void rmxConkerUSPInitialPart2(GObj *gobj, s32 arg1);
++extern void rmxConkerUSPGroundInitialConkerUSPPart2(GObj *gobj, s32 arg1);
++#endif
++
+ /* ConkerUSP_part2_ starts after the flag and lift stores in each N64 initializer. */
+ static void ftRemixConkerUSPInitialPart2(GObj *fighter_gobj, s32 status_id)
+ {
++#ifndef SRD_OVERRIDE_rmxConkerUSPInitialPart2
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     FTAttributes *attr = fp->attr;
+ 
+@@ -51,6 +57,16 @@ static void ftRemixConkerUSPInitialPart2(GObj *fighter_gobj, s32 status_id)
+     fp->motion_vars.flags.flag1 = 0;
+     fp->status_vars.common.dead.wait = CONKER_USP_INITIAL_JUMPS_STATUS_VAR;
+     fp->jumps_used = attr->jumps_max;
++#else
++    if (status_id == nFTRemixConkerStatusHelicopteryTailThingAir)
++    {
++        rmxConkerUSPInitialPart2(fighter_gobj, 1);
++    }
++    else
++    {
++        rmxConkerUSPGroundInitialConkerUSPPart2(fighter_gobj, 1);
++    }
++#endif
+ }
+ 
+ static void ftRemixConkerUSPInitialSetStatus(GObj *fighter_gobj, s32 status_id, f32 lift)
+diff --git a/src/ft/ftremix/ftremixcommand.c b/src/ft/ftremix/ftremixcommand.c
+index 13ab0c1..8721722 100644
+--- a/src/ft/ftremix/ftremixcommand.c
++++ b/src/ft/ftremix/ftremixcommand.c
+@@ -329,7 +329,14 @@ static s32 ftRemixCommandRun(GObj *fighter_gobj, FTStruct *fp, FTMotionScript *m
+         return 8;
+ 
+     case nFTRemixCommandSwitchDirection:
++#ifndef SRD_OVERRIDE_rmxCommandSwitchDirection
+         fp->lr = -fp->lr;
++#else
++        {
++            extern void rmxCommandSwitchDirection(FTStruct *fp);
++            rmxCommandSwitchDirection(fp);
++        }
++#endif
+         return 4;
+ 
+     case nFTRemixCommandGotoMovesetFile:
+diff --git a/src/ft/ftremix/ftremixdamagestun.c b/src/ft/ftremix/ftremixdamagestun.c
+index 0f81fe4..65c308c 100644
+--- a/src/ft/ftremix/ftremixdamagestun.c
++++ b/src/ft/ftremix/ftremixdamagestun.c
+@@ -153,8 +153,18 @@ static void ftRemixDamageStunMainAerial(GObj *fighter_gobj)
+  * Flashbang damage (Damage.asm flashbang_initial_modified_): the stun action on the ground, or ShieldBreakFall in the air
+  * with the aerial main routine that lets the fighter mash out. Does nothing while the fighter is already stunned.
+  */
++#ifdef SRD_OVERRIDE_rmxDamageFlashbangInitialModified
++extern void rmxDamageFlashbangInitialModified(GObj *fighter_gobj, s32 do_stun);
++
++void srdBsrDamageStunMainAerial(GObj *fighter_gobj)
++{
++    ftRemixDamageStunMainAerial(fighter_gobj);
++}
++#endif
++
+ static void ftRemixDamageFlashbangSetStatus(GObj *fighter_gobj, FTStruct *fp)
+ {
++#ifndef SRD_OVERRIDE_rmxDamageFlashbangInitialModified
+     sb32 is_aerial = (fp->ga == nMPKineticsAir);
+     s32 stun_time;
+     s32 status_id = is_aerial ? nFTCommonStatusShieldBreakFall : FTREMIX_STUN_ACTION;
+@@ -179,6 +189,9 @@ static void ftRemixDamageFlashbangSetStatus(GObj *fighter_gobj, FTStruct *fp)
+ 
+     ftCommonCaptureTrappedInitBreakoutVars(fp, stun_time + fp->percent_damage + FTREMIX_FLASHBANG_BASE_STUN_TIME);
+     ftParamCheckSetFighterColAnimID(fighter_gobj, FTREMIX_FLASHBANG_OVERLAY_COLANIM, 0);
++#else
++    rmxDamageFlashbangInitialModified(fighter_gobj, !ftRemixDamageIsInStunAction(fp));
++#endif
+ }
+ 
+ /**
+diff --git a/src/ft/ftremix/ftremixhitrecoil.c b/src/ft/ftremix/ftremixhitrecoil.c
+index 5a55351..d6b748c 100644
+--- a/src/ft/ftremix/ftremixhitrecoil.c
++++ b/src/ft/ftremix/ftremixhitrecoil.c
+@@ -26,13 +26,18 @@
+ #define FTREMIXHITRECOIL_DANGO_KIND 0x36            /* Item.Dango.id, itremixdango.c */
+ #define FTREMIXHITRECOIL_FOOD_FGM 0x524             /* FGM.play(0x524), audience laugh */
+ 
++#ifndef SRD_OVERRIDE_rmxWarioBodySlamInvincible
+ static sb32 ftRemixHitRecoilIsKirby(FTStruct *fp)
+ {
+     return (fp->fkind == REMIX_ID_KIRBY) || (fp->fkind == REMIX_ID_JKIRBY);
+ }
++#else
++extern s32 rmxWarioBodySlamInvincible(const FTStruct *fp);
++#endif
+ 
+ sb32 ftRemixHitRecoilIsBodySlamInvincible(FTStruct *fp)
+ {
++#ifndef SRD_OVERRIDE_rmxWarioBodySlamInvincible
+     s32 damage_coll_id = ftRemixHitRecoilIsKirby(fp) ? FTREMIXHITRECOIL_KIRBY_SHOULDER_DAMAGE_COLL : FTREMIXHITRECOIL_SHOULDER_DAMAGE_COLL;
+ 
+     if (!ftRemixHitRecoilIsBodySlam(fp->fkind, fp->status_id))
+@@ -40,6 +45,9 @@ sb32 ftRemixHitRecoilIsBodySlamInvincible(FTStruct *fp)
+         return FALSE;
+     }
+     return fp->damage_colls[damage_coll_id].hitstatus == nGMHitStatusInvincible;
++#else
++    return rmxWarioBodySlamInvincible(fp);
++#endif
+ }
+ 
+ /* _create_food: Dango 99 times in 100, Tomato otherwise. */
+diff --git a/src/ft/ftremix/ftremixstartitem.c b/src/ft/ftremix/ftremixstartitem.c
+index b563fa5..765a1ad 100644
+--- a/src/ft/ftremix/ftremixstartitem.c
++++ b/src/ft/ftremix/ftremixstartitem.c
+@@ -147,11 +147,51 @@ void ftRemixStartItemTrainingBegin(void)
+ /**
+  * Item on respawn (Item.asm respawn_with_item_, action Revive1): the panel Start With value of the port.
+  */
++#ifdef SRD_OVERRIDE_rmxItemRespawnWithItem
++extern void rmxItemRespawnWithItem(GObj *gobj, s32 status_id);
++
++void srdBsrItemCreateAndAssign(GObj *fighter_gobj, s32 kind, s32 skip_spawn_gfx, s32 skip_pickup_sfx)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++    GObj *item_gobj;
++
++    (void)skip_spawn_gfx;
++    if (fp->item_gobj != NULL)
++    {
++        return;
++    }
++    item_gobj = ftRemixStartItemMake(fighter_gobj, kind);
++    if (item_gobj == NULL)
++    {
++        return;
++    }
++    if (skip_pickup_sfx)
++    {
++        itRemixPickupSkipSet(TRUE);
++    }
++    itMainSetFighterHold(item_gobj, fighter_gobj);
++    if (skip_pickup_sfx)
++    {
++        itRemixPickupSkipSet(FALSE);
++    }
++    if (kind == nITKindHammer)
++    {
++        fp->hammer_tics = FTREMIX_START_ITEM_HAMMER_TICS;
++        ftHammerSetStatusHammerWait(fighter_gobj);
++        ftParamTryPlayItemMusic(FTREMIX_START_ITEM_HAMMER_MIDI);
++    }
++}
++#endif
++
+ void ftRemixStartItemRespawn(GObj *fighter_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemRespawnWithItem
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ 
+     ftRemixStartItemGive(fighter_gobj, gmRemixPanel(START_WITH, fp->player));
++#else
++    rmxItemRespawnWithItem(fighter_gobj, 7);
++#endif
+ }
+ 
+ /**
+diff --git a/src/ft/ftremix/goemon/ftremixgoemondsp.c b/src/ft/ftremix/goemon/ftremixgoemondsp.c
+index b94fdf4..c8d7533 100644
+--- a/src/ft/ftremix/goemon/ftremixgoemondsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemondsp.c
+@@ -268,9 +268,21 @@ static sb32 ftRemixGoemonDSPCheckWallDistance(Vec3f *pos, f32 x_initial)
+     return distance > GOEMON_DSP_MAX_WALL_DISTANCE;
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxGoemonDSPChainDetectCollision
++extern s32 rmxGoemonDSPChainDetectCollision(void *coll_data, GObj *gobj);
++
++s32 srdBsrGoemonDSPCheckWallDistance(void *translate, u32 x_bits)
++{
++    union { u32 u; f32 f; } u;
++    u.u = x_bits;
++    return ftRemixGoemonDSPCheckWallDistance((Vec3f *)translate, u.f);
++}
++#endif
++
+ /* GoemonDSP.chain_detect_collision_: returns GOEMON_DSP_CHAIN_* for the chain's ECB. */
+ static s32 ftRemixGoemonDSPChainDetectCollision(MPCollData *coll_data)
+ {
++#ifndef SRD_OVERRIDE_rmxGoemonDSPChainDetectCollision
+     f32 x_initial = coll_data->p_translate->x;
+     sb32 is_wall_break = FALSE;
+     s32 result = GOEMON_DSP_CHAIN_NONE;
+@@ -296,6 +308,9 @@ static s32 ftRemixGoemonDSPChainDetectCollision(MPCollData *coll_data)
+         return GOEMON_DSP_CHAIN_WALL_BREAK;
+     }
+     return result;
++#else
++    return rmxGoemonDSPChainDetectCollision(coll_data, NULL);
++#endif
+ }
+ 
+ /* GoemonDSP.chain_collision_: builds the chain ECB from the fighter's collision data and detects walls. */

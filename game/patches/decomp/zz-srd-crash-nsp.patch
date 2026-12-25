@@ -1,0 +1,59 @@
+diff --git a/src/ft/ftremix/crash/ftremixcrashnsp.c b/src/ft/ftremix/crash/ftremixcrashnsp.c
+--- a/src/ft/ftremix/crash/ftremixcrashnsp.c
++++ b/src/ft/ftremix/crash/ftremixcrashnsp.c
+@@ -133,9 +133,9 @@
+ /* Crash uses his second special file itself. For Kirby and J Kirby the asm stores file 7 + 0xCC4 as the
+  * descriptor's file_head (CrashSpecial.asm:876-880), so the effect file is the pointer held in that word. */
+-static void **ftRemixCrashNSPSpinFileHead(FTStruct *fp)
++static void **ftRemixCrashNSPSpinFileHead(sb32 is_kirby)
+ {
+     FTData *crash_data = port_fighter_data(REMIX_ID_CRASH);
+
+-    if ((fp->fkind == nFTKindKirby) || (fp->fkind == REMIX_ID_JKIRBY))
++    if (is_kirby)
+     {
+         sFTRemixCrashNSPSpinKirbyFile = PORT_RESOLVE(*(u32 *)((u8 *)*crash_data->p_file_special2 + CRASH_NSP_KIRBY_SPIN_FILE_OFFSET));
+@@ -146,4 +146,5 @@
+
+ /* create_spin_gfx_ (CrashSpecial.asm:862-887) and the tail of Link's original function: creates the attached Spin GFX, NULL when no effect slot is free. */
++#ifndef SRD_OVERRIDE_ftRemixCrashNSPCreateSpinGFX /* Sloppi64 callee twin replaces this (pc/bind/overrides-crash-nsp.csv) */
+ static GObj *ftRemixCrashNSPCreateSpinGFX(GObj *fighter_gobj)
+ {
+@@ -152,5 +153,5 @@
+     DObj *root;
+
+-    sFTRemixCrashNSPSpinGfxDesc.file_head = ftRemixCrashNSPSpinFileHead(fp);
++    sFTRemixCrashNSPSpinGfxDesc.file_head = ftRemixCrashNSPSpinFileHead((fp->fkind == nFTKindKirby) || (fp->fkind == REMIX_ID_JKIRBY));
+     spin_gobj = efManagerMakeEffectNoForce(&sFTRemixCrashNSPSpinGfxDesc);
+     if (spin_gobj == NULL)
+@@ -168,4 +169,12 @@
+     return spin_gobj;
+ }
++#else
++GObj *ftRemixCrashNSPCreateSpinGFX(GObj *fighter_gobj);
++EFDesc *srdBsrCrashSpinDesc(sb32 is_kirby)
++{
++    sFTRemixCrashNSPSpinGfxDesc.file_head = ftRemixCrashNSPSpinFileHead(is_kirby);
++    return &sFTRemixCrashNSPSpinGfxDesc;
++}
++#endif
+
+ /* setup_spin_gfx_ (CrashSpecial.asm:119-155): marks the fighter as having an attached effect, sets the Spin GFX
+@@ -351,4 +360,5 @@
+
+ /* ground_to_air_jump_: the grounded NSP jump. Kirby gets the lower jump speed. */
++#ifndef SRD_OVERRIDE_ftRemixCrashNSPGroundToAirJump /* Sloppi64 callee twin replaces this (pc/bind/overrides-crash-nsp.csv) */
+ static void ftRemixCrashNSPGroundToAirJump(GObj *fighter_gobj)
+ {
+@@ -364,4 +374,11 @@
+     efManagerDustHeavyDoubleMakeEffect(fp->coll_data.p_translate, CRASH_NSP_JUMP_SMOKE_LR, 1.0F);
+ }
++#else
++void ftRemixCrashNSPGroundToAirJump(GObj *fighter_gobj);
++void srdBsrCrashNSPSwitchToAir(GObj *fighter_gobj)
++{
++    ftRemixCrashNSPGroundToAir(fighter_gobj);
++}
++#endif
+
+ /* air_to_ground_: switches an aerial NSP to its grounded status. */

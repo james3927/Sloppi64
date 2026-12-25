@@ -1,0 +1,54 @@
+diff --git a/src/sys/netinput.c b/src/sys/netinput.c
+index d6d551d..428a63b 100644
+--- a/src/sys/netinput.c
++++ b/src/sys/netinput.c
+@@ -6,6 +6,13 @@
+ #include <sys/netgekko.h>
+ #include <sys/taskman.h>
+ 
++/* Input-latency probe (port/latency_probe.cpp, our notes): no-ops unless SSB64_LATENCY_LOG is set. */
++extern int port_latency_enabled(void);
++extern void port_latency_mark(const char *stage, int frame, int btn);
++extern int port_latency_pulse_buttons(unsigned int tick);
++extern int port_get_frame_count(void);
++extern int port_netplay_local_player(void);
++
+ typedef struct SYNetInputSlot
+ {
+ 	SYNetInputSource source;
+@@ -551,6 +558,13 @@ void syNetInputFuncRead(void)
+ 		syNetReplayRollbackTickBoundary();
+ 		syNetGekkoTickBoundary();
+ 		syControllerFuncRead();
++		if (port_latency_enabled() != FALSE)
++		{
++			/* SSB64_LATENCY_PULSE: a scripted press on the local pad, before netplay sees it. */
++			gSYControllerDevices[0].button_hold |= (u16)port_latency_pulse_buttons((u32)port_get_frame_count());
++			port_latency_mark("poll", port_get_frame_count(), gSYControllerDevices[0].button_hold);
++			port_latency_mark("read", port_get_frame_count(), gSYControllerDevices[0].button_hold);
++		}
+ 	}
+ 	tick = syNetInputGetTick();
+ 
+@@ -579,6 +593,21 @@ void syNetInputFuncRead(void)
+ 		}
+ 	}
+ 	syNetInputPublishMainController();
++	if ((nested == FALSE) && (port_latency_enabled() != FALSE))
++	{
++		/* The local pad is device 0; in netplay it plays slot port_netplay_local_player(). */
++		s32 local = (syNetGekkoIsActive() != FALSE) ? port_netplay_local_player() : 0;
++
++		if ((local < 0) || (local >= MAXCONTROLLERS))
++		{
++			local = 0;
++		}
++		port_latency_mark("simin", port_get_frame_count(), gSYControllerDevices[local].button_hold);
++	}
++	else if (nested != FALSE)
++	{
++		port_latency_mark("resim", port_get_frame_count(), -1);
++	}
+ 
+ 	if (syNetPeerCheckStartBarrierReleased() == FALSE)
+ 	{

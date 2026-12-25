@@ -1,0 +1,96 @@
+diff --git a/src/ft/ftphysics.c b/src/ft/ftphysics.c
+index 86cf3b0..c4c6a8d 100644
+--- a/src/ft/ftphysics.c
++++ b/src/ft/ftphysics.c
+@@ -201,12 +201,13 @@ void ftPhysicsApplyGroundVelTransN(GObj *fighter_gobj)
+     }
+ #endif
+ 
++#ifdef REGION_REMIX
++    /* Remix apply_ground_z_/apply_ground_x_ (0x800D8C2C/0x800D8C68): command 0xD3 multiplier, folded into the scale. */
++    fp->physics.vel_ground.x = ((fp->joints[nFTPartsJointTransN]->translate.vec.f.z - fp->anim_vel.z) * ftRemixCommandScaleBone(fp, DObjGetStruct(fighter_gobj)->scale.vec.f.z));
++    fp->physics.vel_ground.z = ((fp->joints[nFTPartsJointTransN]->translate.vec.f.x - fp->anim_vel.x) * -fp->lr * ftRemixCommandScaleBone(fp, DObjGetStruct(fighter_gobj)->scale.vec.f.x));
++#else
+     fp->physics.vel_ground.x = ((fp->joints[nFTPartsJointTransN]->translate.vec.f.z - fp->anim_vel.z) * DObjGetStruct(fighter_gobj)->scale.vec.f.z);
+     fp->physics.vel_ground.z = ((fp->joints[nFTPartsJointTransN]->translate.vec.f.x - fp->anim_vel.x) * -fp->lr * DObjGetStruct(fighter_gobj)->scale.vec.f.x);
+-#ifdef REGION_REMIX
+-    /* Remix apply_ground_z_/apply_ground_x_ (0x800D8C2C/0x800D8C68): command 0xD3 multiplier. */
+-    fp->physics.vel_ground.x *= ftRemixCommandGetTranslationMultiplier(fp);
+-    fp->physics.vel_ground.z *= ftRemixCommandGetTranslationMultiplier(fp);
+ #endif
+ 
+     if ((fp->lr * DObjGetStruct(fighter_gobj)->rotate.vec.f.y) < 0.0F)
+@@ -453,17 +454,16 @@ void ftPhysicsGetAirVelTransN(FTStruct *fp, f32 *z, f32 *y, f32 *x) // Ness / Yo
+     }
+ #endif
+     {
++#ifdef REGION_REMIX
++    /* Remix apply_air_z_/apply_air_y_/apply_air_x_ (0x800D9294/0x800D92B0/0x800D9364): multiplier folded into the scale. */
++    f32 anim_vel_z = (transn_joint->translate.vec.f.z - fp->anim_vel.z) * fp->lr * ftRemixCommandScaleBone(fp, topn_joint->scale.vec.f.z);
++    f32 anim_vel_y = (transn_joint->translate.vec.f.y - fp->anim_vel.y) * ftRemixCommandScaleBone(fp, topn_joint->scale.vec.f.y);
++#else
+     f32 anim_vel_z = (transn_joint->translate.vec.f.z - fp->anim_vel.z) * fp->lr * topn_joint->scale.vec.f.z;
+     f32 anim_vel_y = (transn_joint->translate.vec.f.y - fp->anim_vel.y) * topn_joint->scale.vec.f.y;
++#endif
+     f32 cos = cosf(transn_joint->rotate.vec.f.z);
+     f32 sin = __sinf(transn_joint->rotate.vec.f.z);
+-#ifdef REGION_REMIX
+-    /* Remix apply_air_z_/apply_air_y_/apply_air_x_ (0x800D9294/0x800D92B0/0x800D9364). */
+-    f32 translation_mult = ftRemixCommandGetTranslationMultiplier(fp);
+-
+-    anim_vel_z *= translation_mult;
+-    anim_vel_y *= translation_mult;
+-#endif
+ 
+     if (z != NULL)
+     {
+@@ -475,9 +475,10 @@ void ftPhysicsGetAirVelTransN(FTStruct *fp, f32 *z, f32 *y, f32 *x) // Ness / Yo
+     }
+     if (x != NULL)
+     {
+-        *x = (transn_joint->translate.vec.f.x - fp->anim_vel.x) * -fp->lr * topn_joint->scale.vec.f.x;
+ #ifdef REGION_REMIX
+-        *x *= translation_mult;
++        *x = (transn_joint->translate.vec.f.x - fp->anim_vel.x) * -fp->lr * ftRemixCommandScaleBone(fp, topn_joint->scale.vec.f.x);
++#else
++        *x = (transn_joint->translate.vec.f.x - fp->anim_vel.x) * -fp->lr * topn_joint->scale.vec.f.x;
+ #endif
+     }
+     }
+diff --git a/src/ft/ftremix/ftremixcommand.c b/src/ft/ftremix/ftremixcommand.c
+index 1001185..818271f 100644
+--- a/src/ft/ftremix/ftremixcommand.c
++++ b/src/ft/ftremix/ftremixcommand.c
+@@ -428,6 +428,18 @@ void ftRemixCommandPlayHitFGM(FTStruct *fp, FTAttackColl *attack_coll, u16 fgm_i
+     else lbCommonMakePositionFGM(override_id, pos_x);
+ }
+ 
++f32 ftRemixCommandScaleBone(FTStruct *fp, f32 bone_scale)
++{
++    if (!ftRemixCommandCheckPlayer(fp->player))
++    {
++        return bone_scale;
++    }
++    /* Sloppi64: `mul.s f, bone, translation` then `mul.s f, size, f`, as in command.asm. Multiplying the
++     * delta by the bone scale first and the multiplier afterwards rounds differently (M3 float-ulp group). */
++    return (bone_scale * sFTRemixCommandTranslationMultipliers[fp->player]) *
++           ftRemixCommandGetSizeFactor(ftRemixSizeGetMultiplier(fp->player));
++}
++
+ f32 ftRemixCommandGetTranslationMultiplier(FTStruct *fp)
+ {
+     if (!ftRemixCommandCheckPlayer(fp->player))
+diff --git a/src/ft/ftremix/ftremixcommand.h b/src/ft/ftremix/ftremixcommand.h
+index 0e30a78..2a112e7 100644
+--- a/src/ft/ftremix/ftremixcommand.h
++++ b/src/ft/ftremix/ftremixcommand.h
+@@ -38,6 +38,9 @@ void ftRemixCommandPlayHitFGM(FTStruct *fp, FTAttackColl *attack_coll, u16 fgm_i
+ 
+ /** Topjoint translation multiplier set by command 0xD3 (1.0 by default), times the Size factor of the apply_* patches (0.5977 giant, 1.59375 tiny). */
+ f32 ftRemixCommandGetTranslationMultiplier(FTStruct *fp);
++/** Bone scale with the 0xD3 translation multiplier folded in as command.asm's apply_ground_/apply_air_ hooks do:
++ *  (bone_scale * translation multiplier) * size factor, the product then multiplies the animation delta. */
++f32 ftRemixCommandScaleBone(FTStruct *fp, f32 bone_scale);
+ 
+ /** Env color forced by command 0xD9 for `player`, or 0 for none. */
+ u32 ftRemixCommandGetEnvColor(s32 player);

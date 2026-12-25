@@ -1,0 +1,145 @@
+--- a/src/it/itremix/itremixlightning.c
++++ b/src/it/itremix/itremixlightning.c
+@@ -348,6 +348,21 @@
+     }
+ }
+ 
++/* Lightning.asm clears the four timers and the shrink process. Release
++ * this scene's separate pickup slots when clearing the process pointer. */
++void *srdBsrLightningTimers(void) { return sITRemixLightningShrinkTimers; }
++void *srdBsrLightningRoutine(void) { return &sITRemixLightningShrinkGObj; }
++void srdBsrClearLightningPickups(void)
++{
++    s32 i;
++    for (i = 0; i < ITREMIX_LIGHTNING_ROUTINE_MAX; i++)
++    {
++        sITRemixLightningRoutines[i].routine_gobj = NULL;
++        sITRemixLightningRoutines[i].owner_fp = NULL;
++        sITRemixLightningRoutines[i].timer = 0;
++    }
++}
++
+ const ITRemixItemDesc dITRemixLightningItemDesc =
+ {
+     ITREMIX_LIGHTNING_KIND,
+--- a/src/it/itremix/itremixfranklinbadge.c
++++ b/src/it/itremix/itremixfranklinbadge.c
+@@ -384,6 +384,15 @@
+     }
+ }
+ 
++/* Each badge slot also owns its cached process registration. */
++void *srdBsrFranklinBadgeStates(void) { return sITRemixFranklinBadgeStates; }
++void srdBsrResetFranklinBadge(void *states, s32 player)
++{
++    ITRemixFranklinBadgeState *slot = &((ITRemixFranklinBadgeState *)states)[player];
++    slot->is_active = FALSE;
++    slot->process_fighter_gobj = NULL;
++}
++
+ /** Descriptor of Franklin Badge (item id 0x33) for the Remix item dispatch. */
+ const ITRemixItemDesc dITRemixFranklinBadgeItemDesc =
+ {
+--- a/src/gm/gmremixtugofwar.c
++++ b/src/gm/gmremixtugofwar.c
+@@ -210,6 +210,11 @@
+     gmRemixTugOfWarFixPlace(fp);
+ }
+ 
++/* TugOfWar.asm stores byte indices. The port keeps signed words. */
++void *srdBsrTugLastHit(void) { return sGMRemixTugOfWarLastHit; }
++void *srdBsrTugTeam(void) { return sGMRemixTugOfWarTeam; }
++void *srdBsrTug1v1(void) { return &sGMRemixTugOfWarIs1v1; }
++
+ void gmRemixTugOfWarCreditKO(FTStruct *victim)
+ {
+     s32 koer_port = GMREMIX_TUGOFWAR_NO_PORT;
+--- a/src/ft/ftremix/ftremixchargesmash.c
++++ b/src/ft/ftremix/ftremixchargesmash.c
+@@ -435,6 +435,12 @@
+     return sFTRemixChargeSmashShuffle[fp->shuffle_frame_index];
+ }
+ 
++/* The ROM table contains N64 addresses. Use the port's validated row. */
++const s8 *srdBsrSmashFrames(s32 kind)
++{
++    return (const s8 *)ftRemixChargeSmashFrames(kind);
++}
++
+ /**
+  * Damage of a charged smash hit (Size.asm fix_damage_, charged smash block, asm lines 477-527), applied where the hitbox
+  * is made (ftMainParseMotionEvent, MakeAttackColl). While the player is charging,
+--- a/src/gm/gmremixcolscripts.c
++++ b/src/gm/gmremixcolscripts.c
+@@ -225,6 +225,8 @@
+     }
+ }
+ 
++void *srdBsrGfxOverrideTable(void) { return sGMRemixColScriptsOverrides; }
++
+ void gmRemixColScriptsClearOverrides(void)
+ {
+     s32 port;
+--- a/src/ft/ftremix/ftremixpoison.c
++++ b/src/ft/ftremix/ftremixpoison.c
+@@ -58,6 +58,12 @@
+ static FTRemixPoisonEntry sFTRemixPoisoned[FTREMIX_POISON_PORTS];
+ static u16 sFTRemixPoisonTimer;
+-
++
++void *srdBsrPoisonedPlayers(void) { return sFTRemixPoisoned; }
++s32 *srdBsrPoisonDuration(void *players, s32 port)
++{
++    return &((FTRemixPoisonEntry *)players)[port].duration;
++}
++
+ /**
+  * Sets the poison of a port (asm: Poison.poisoned_players entry written by the acid hazard).
+  * Ports outside 0..3 are ignored.
+--- a/src/it/itremix/itremixpwing.c
++++ b/src/it/itremix/itremixpwing.c
+@@ -80,4 +80,23 @@
+ static ITRemixPwingPlayer sITRemixPwingPlayers[MAXCONTROLLERS];
+-
++
++/* Both N64 tables refer to fields of the same native player records. */
++void *srdBsrPwingPlayers(void) { return sITRemixPwingPlayers; }
++void srdBsrClearPwingOwner(void *players, s32 port)
++{
++    ITRemixPwingPlayer *slot = &((ITRemixPwingPlayer *)players)[port];
++    slot->fighter_gobj = NULL;
++    slot->process = NULL;
++    slot->timer = 0;
++}
++
++void srdBsrClearPwingJumps(void *players, u32 packed)
++{
++    s32 port;
++    for (port = 0; port < MAXCONTROLLERS; port++)
++    {
++        ((ITRemixPwingPlayer *)players)[port].jump_state = (packed >> (24 - port * 8)) & 0xFFu;
++    }
++}
++
+ static void itRemixPwingProcUpdate(GObj *fighter_gobj);
+ static sb32 itRemixPwingEvaluateCooldown(FTStruct *fp, ITRemixPwingPlayer *slot, s32 jumps_required);
+--- a/src/it/itremix/itremixcloakingdevice.c
++++ b/src/it/itremix/itremixcloakingdevice.c
+@@ -35,4 +35,16 @@
+ static ITRemixCloakingDeviceState sITRemixCloakingDeviceStates[ITREMIX_CLOAKINGDEVICE_PORTS];
+-
++
++void *srdBsrCloakingDeviceStates(void) { return sITRemixCloakingDeviceStates; }
++void srdBsrClearCloaks(void *states, u32 packed)
++{
++    ITRemixCloakingDeviceState *slots = states;
++    s32 port;
++    for (port = 0; port < ITREMIX_CLOAKINGDEVICE_PORTS; port++)
++    {
++        slots[port].is_active = (packed >> (24 - port * 8)) & 0xFFu;
++        slots[port].timer = 0;
++    }
++}
++
+ static ITDesc sITRemixCloakingDeviceItemInfo =
+ {

@@ -1,0 +1,11 @@
+diff --git a/src/ft/ftcommon/ftcommonjumpaerial.c b/src/ft/ftcommon/ftcommonjumpaerial.c
+--- a/src/ft/ftcommon/ftcommonjumpaerial.c
++++ b/src/ft/ftcommon/ftcommonjumpaerial.c
+@@ -215,2 +215,7 @@
++#ifdef REGION_REMIX
++    /* YoshiShared.yoshi_dj_fix_1 leaves J Yoshi eligible for the same reverse turn. */
++    if (ftRemixJumpAerialUsesYoshiPhysics(fp->fkind) && ((fp->input.pl.stick_range.x * fp->lr) < FTCOMMON_JUMPAERIAL_TURN_STICK_RANGE_MIN))
++#else
+     if (((fp->fkind == nFTKindYoshi) || (fp->fkind == nFTKindNYoshi)) && ((fp->input.pl.stick_range.x * fp->lr) < FTCOMMON_JUMPAERIAL_TURN_STICK_RANGE_MIN))
++#endif
+     {

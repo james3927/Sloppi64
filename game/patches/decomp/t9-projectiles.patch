@@ -1,0 +1,40 @@
+diff --git a/src/ft/ftremix/sheik/ftremixsheiknsp.c b/src/ft/ftremix/sheik/ftremixsheiknsp.c
+--- a/src/ft/ftremix/sheik/ftremixsheiknsp.c
++++ b/src/ft/ftremix/sheik/ftremixsheiknsp.c
+@@ -509,4 +509,9 @@
+ static void ftRemixSheikNeedleStageSetting(GObj *fighter_gobj, Vec3f *spawn_pos)
+ {
++#ifdef SRD_OVERRIDE_rmxSheikNSPNeedleStageSetting
++    extern GObj *rmxSheikNSPNeedleStageSetting(GObj *, Vec3f *, WPDesc *);
++    sFTRemixSheikNeedleDesc.p_weapon = ftRemixPowerData(ftGetStruct(fighter_gobj))->p_file_special1;
++    (void)rmxSheikNSPNeedleStageSetting(fighter_gobj, spawn_pos, &sFTRemixSheikNeedleDesc);
++#else
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     GObj *needle_gobj;
+@@ -541,4 +546,5 @@
+     needle_dobj->mobj->palette_id = palette_index;
+     wpMainVelSetModelPitch(needle_gobj);
++#endif
+ }
+ 
+diff --git a/src/ft/ftremix/lanky/ftremixlankynsp.c b/src/ft/ftremix/lanky/ftremixlankynsp.c
+--- a/src/ft/ftremix/lanky/ftremixlankynsp.c
++++ b/src/ft/ftremix/lanky/ftremixlankynsp.c
+@@ -160,4 +160,11 @@
+ static void ftRemixLankyNSPStageGrape(GObj *fighter_gobj, Vec3f *spawn_pos)
+ {
++#ifdef SRD_OVERRIDE_rmxLankyNSPGrapeStageSetting
++    extern GObj *rmxLankyNSPGrapeStageSetting(GObj *, Vec3f *, WPDesc *);
++    WPDesc desc;
++
++    ftRemixLankyNSPFillGrapeDesc(&desc, ftGetStruct(fighter_gobj));
++    (void)rmxLankyNSPGrapeStageSetting(fighter_gobj, spawn_pos, &desc);
++#else
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     WPDesc grape_desc;
+@@ -171,4 +178,5 @@
+     }
+     ftRemixLankyNSPInitGrape(grape_gobj, fp);
++#endif
+ }
+ 

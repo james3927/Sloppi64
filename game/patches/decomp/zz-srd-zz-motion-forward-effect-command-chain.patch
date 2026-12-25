@@ -1,0 +1,21 @@
+--- a/src/ft/ftmain.c
++++ b/src/ft/ftmain.c
+@@ -1099,10 +1099,16 @@
+                         break;
+                     }
+ #ifdef REGION_REMIX
+-                    /* Remix load_command_2_ (0x800E072C). */
++                    /* Remix load_command_2_ (0x800E072C). It returns into this loop's decode of the NEXT command, with
++                     * no loop-top check: a second custom command in a row is an opcode >= 0x34 there, which the
++                     * default case below skips by 4 bytes without running it (set1#576: Slippy's SpecialHiEnd runs
++                     * D3 D0 04 here, and the N64 keeps the D0 fsm_ for ftMainUpdateMotionEventsAll a tick later). */
+                     if (ftRemixCommandCheckRun(fighter_gobj, fp, ms, TRUE) != FALSE)
+                     {
+-                        continue;
++                        if ((ms->p_script == NULL) || ((ms->p_script[0] >> 24) < 0xD0))
++                        {
++                            continue;
++                        }
+                     }
+ #endif
+                     ev_kind = ftMotionEventCast(ms, FTMotionEventDefault)->opcode;

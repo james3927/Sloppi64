@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 380" fill="none">
+  <defs>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2" fill="#a68aff" opacity=".45"/>
+    </pattern>
+    <path id="spark" d="M0-20Q1-1 17 0Q1 1 0 20Q-1 1-17 0Q-1-1 0-20" fill="currentColor"/>
+    <path id="pad" d="M-64-48Q-97-47-108-12L-121 43C-130 82-91 99-69 73L-42 42H42L69 73C91 99 130 82 121 43L108-12Q97-47 64-48Z"/>
+    <g id="controller" stroke="#101025" stroke-width="6" stroke-linejoin="round">
+      <use href="#pad" y="14" fill="#101025"/>
+      <use href="#pad" y="10" fill="currentColor"/>
+      <use href="#pad" y="10" fill="#101025" opacity=".45"/>
+      <rect x="-87" y="-57" width="51" height="25" rx="10" fill="#686486"/>
+      <rect x="36" y="-57" width="51" height="25" rx="10" fill="#686486"/>
+      <use href="#pad" fill="currentColor"/>
+      <path d="M-103-2Q-95-38-65-38H64Q91-38 98-16" stroke="white" opacity=".65" stroke-linecap="round"/>
+      <path d="M-74-24H-55V-6H-37V13H-55V31H-74V13H-92V-6H-74Z" fill="#343254"/>
+      <path d="M-69-18H-60" stroke="#726f93" stroke-width="4"/>
+      <g fill="#ff779b">
+        <circle cx="50" cy="13" r="15" fill="#ffe36a"/>
+        <circle cx="82" cy="-7" r="15"/>
+      </g>
+      <path d="M45 9L48 7M77-11L80-13" stroke="white" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-20 18L-10 13M1 18L11 13" stroke-linecap="round" stroke-width="8"/>
+    </g>
+  </defs>
+  <ellipse cx="260" cy="190" rx="233" ry="144" transform="rotate(-25 260 190)" fill="url(#dots)"/>
+  <g stroke="#a68aff" stroke-width="2">
+    <ellipse cx="260" cy="190" rx="252" ry="116" transform="rotate(-24 260 190)" opacity=".6"/>
+    <path d="M20 207L119 164M369 239L506 180M400 242L464 215M24 193L81 168" stroke-width="4"/>
+  </g>
+  <g stroke-linecap="round">
+    <path d="M112 208C68 130 262 134 197 54S54 75 98 114M386 84C295 17 442-2 455 46"
+          stroke="#101025" stroke-width="14"/>
+    <path d="M112 208C68 130 262 134 197 54S54 75 98 114" stroke="#70f7c4" stroke-width="6"/>
+    <path d="M386 84C295 17 442-2 455 46" stroke="#bf9aff" stroke-width="6"/>
+  </g>
+  <use href="#controller" transform="translate(140 245) rotate(-16)" color="#70f7c4"/>
+  <use href="#controller" transform="translate(375 126) rotate(14)" color="#bf9aff"/>
+  <path d="M275 115L217 202H254L238 266L309 172H270L291 115Z" fill="#ffe36a" stroke="#101025" stroke-width="7" stroke-linejoin="round"/>
+  <g fill="#101025" font-family="system-ui, sans-serif" font-size="20" font-weight="900" text-anchor="middle">
+    <rect x="36" y="93" width="56" height="34" rx="8" fill="#70f7c4"/>
+    <text x="64" y="117">1P</text>
+    <rect x="420" y="257" width="56" height="34" rx="8" fill="#bf9aff"/>
+    <text x="448" y="281">2P</text>
+  </g>
+  <use href="#spark" x="257" y="59" color="white"/>
+  <use href="#spark" x="360" y="297" color="#70f7c4"/>
+  <use href="#spark" x="32" y="154" color="#ffe36a"/>
+  <use href="#spark" x="485" y="66" color="#ffe36a"/>
+  <use href="#spark" x="214" y="331" color="#bf9aff"/>
+</svg>

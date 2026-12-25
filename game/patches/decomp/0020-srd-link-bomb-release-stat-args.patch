@@ -1,0 +1,32 @@
+diff --git a/src/it/itfighter/itlinkbomb.c b/src/it/itfighter/itlinkbomb.c
+index 8bb2d34..bdc9572 100644
+--- a/src/it/itfighter/itlinkbomb.c
++++ b/src/it/itfighter/itlinkbomb.c
+@@ -18,7 +18,11 @@ extern void portFixupStructU16(void *base, unsigned int byte_offset, unsigned in
+ // // // // // // // // // // // //
+ 
+ // WARNING: Intentionally erroneous declaration. Missing two u16 arguments after f32. HAL's mistake, not mine.
++#ifdef PORT
++extern void itMainSetFighterRelease(GObj*, Vec3f*, f32, u16, u16);
++#else
+ extern void itMainSetFighterRelease(GObj*, Vec3f*, f32);
++#endif
+ 
+ // // // // // // // // // // // //
+ //                               //
+@@ -413,7 +417,15 @@ sb32 itLinkBombHoldProcUpdate(GObj *item_gobj)
+ 			// Update 3/23/2023: itMainSetFighterRelease matches as variadic. No comment.
+ 			// Update  7/2/2023: variadic match confirmed fake, so does this file really use an erroneous decleration?
+ 
++#ifdef PORT
++			/* Sloppi64: the ROM (0x80186030-) never sets a3 (stat_flags) or 0x10(sp) (stat_count) for this call, so the N64
++			 * passes caller leftovers; a 3-argument call on PC reads random registers, which made replays of a bomb exploding
++			 * in hand differ run to run (sf-ylink-r1-0 tick 1117). Only the 1P bonus stats and damage_stat_* read them, not
++			 * staling (motion_attack_id). Keep the bomb's own values so the result is deterministic. */
++			itMainSetFighterRelease(item_gobj, &ip->physics.vel_air, 1.0F, ip->attack_coll.stat_flags.halfword, ip->attack_coll.stat_count);
++#else
+ 			itMainSetFighterRelease(item_gobj, &ip->physics.vel_air, 1.0F);
++#endif
+ 			itMainClearOwnerStats(item_gobj);
+ 			itLinkBombExplodeInitVars(item_gobj);
+ 		}

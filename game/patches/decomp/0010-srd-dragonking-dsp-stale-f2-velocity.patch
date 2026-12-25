@@ -1,0 +1,36 @@
+diff --git a/src/ft/ftremix/dragonking/ftremixdragonkingdsp.c b/src/ft/ftremix/dragonking/ftremixdragonkingdsp.c
+index ca7735e..4c86bfb 100644
+--- a/src/ft/ftremix/dragonking/ftremixdragonkingdsp.c
++++ b/src/ft/ftremix/dragonking/ftremixdragonkingdsp.c
+@@ -92,6 +92,21 @@ static void ftRemixDragonKingDSPAirInitial(GObj *fighter_gobj)
+ static void ftRemixDragonKingDSPProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
++    f32 vel_x = fp->physics.vel_air.x;
++    f32 stale_f2;
++
++    /* Sloppi64: f2 as 0x800D90E0 / 0x800D91EC leave it. ftPhysicsCheckClampAirVelXDec (0x800D8EDC) ends with
++     * f2 = |vel_x - sign| when vel_x is over the cap; otherwise 0x800D9074 (air friction) starts with mtc1 zero, f2.
++     * The gravity and stick drift routines do not leave f2 behind. */
++    if (ABSF(vel_x) > fp->attr->air_speed_max_x)
++    {
++        vel_x += (vel_x >= 0.0F) ? -1.0F : 1.0F;
++        stale_f2 = ABSF(vel_x);
++    }
++    else
++    {
++        stale_f2 = 0.0F;
++    }
+ 
+     if (fp->motion_vars.flags.flag1 != 0)
+     {
+@@ -108,7 +123,8 @@ static void ftRemixDragonKingDSPProcPhysics(GObj *fighter_gobj)
+         fp->physics.vel_air.y = DRAGONKING_DSP_Y_SPEED;
+         return;
+     }
+-    /* The asm stores the stale f2 as x velocity here; this port keeps the x velocity the physics call left. */
++    /* The asm stores the stale f2 as x velocity here (M3 group dragonking-vx: N64 vx 0 on the first DSPABegin frame). */
++    fp->physics.vel_air.x = stale_f2;
+     fp->physics.vel_air.y = DRAGONKING_DSP_AERIAL_INITIAL_Y_SPEED;
+ }
+ 

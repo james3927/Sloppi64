@@ -1,0 +1,55 @@
+diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -847,7 +847,11 @@
+ #endif
+         fp->passive_vars.kirby.copy_id = desc->copy_kind;
+ 
++#ifdef REGION_REMIX
++        rmxKirbyHatSelect(fp->player, fp); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0011): KirbyHats.kirby_hat_select_ */
++#else
+         fp->passive_vars.kirby.copysamus_charge_level = 0;
++#endif
+         fp->passive_vars.kirby.copysamus_charge_recoil = 0;
+         fp->passive_vars.kirby.copydonkey_charge_level = 0;
+         fp->passive_vars.kirby.copycaptain_falcon_punch_unk = 0;
+diff --git a/src/ft/ftremix/ftremixkirbypower.c b/src/ft/ftremix/ftremixkirbypower.c
+--- a/src/ft/ftremix/ftremixkirbypower.c
++++ b/src/ft/ftremix/ftremixkirbypower.c
+@@ -75,6 +75,25 @@
+     }
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0011): KirbyHats.kirby_hat_select_, the copysamus_charge_level store of
++ * ftManagerInitFighter, split out so that a twin can replace exactly it.
++ * REMIX BEHAVIOUR CHANGE (lead ruling 12 Dec: match Remix N64 behaviour): the asm sends a Kirby spawning with the "???"
++ * hat (panel value 41, Magic Kirby) to Kirby.clear_magic_hat_charge, which skips this store, so that Kirby keeps its
++ * charge level; every other spawn clears it as vanilla does. BSR cleared it for every spawn. The twin is the
++ * N64-verified C (shim gate, our notes); it reads KirbyHats.spawn_with_hat (0x8058EF10), BSR's
++ * sFTRemixKirbySpawnWithHat (set by ftRemixKirbyPowerInitFighter, which ftManagerInitFighter calls first). */
++#ifndef SRD_OVERRIDE_rmxKirbyHatSelect /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxKirbyHatSelect(u32 index, FTStruct *fp)
++{
++    s32 panel_value = (index < FTREMIX_KIRBYPOWER_PORTS) ? sFTRemixKirbySpawnWithHat[index] : 0;
++
++    if (panel_value != FTREMIX_KIRBYSPAWN_PANEL_MAGIC)
++    {
++        fp->passive_vars.kirby.copysamus_charge_level = 0;
++    }
++}
++#endif /* SRD_OVERRIDE_rmxKirbyHatSelect */
++
+ /* Sloppi64 M6 seam (pc/patches/decomp/m6-0002): the KirbyHats part of Size.asm initialize_base_multiplier_table_,
+  * split out of ftRemixKirbyPowerInitFighter unchanged so that a twin can replace exactly that part. */
+ #ifndef SRD_OVERRIDE_rmxKirbyHatsInitFlags /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
+diff --git a/src/ft/ftremix/ftremixkirbyhooks.h b/src/ft/ftremix/ftremixkirbyhooks.h
+--- a/src/ft/ftremix/ftremixkirbyhooks.h
++++ b/src/ft/ftremix/ftremixkirbyhooks.h
+@@ -33,6 +33,7 @@
+  * @param spawn_copy_kind Copy id of the spawn description.
+  */
+ void ftRemixKirbyPowerInitFighter(FTStruct *fp, s32 spawn_copy_kind);
++void rmxKirbyHatSelect(u32 index, FTStruct *fp); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0011) */
+ 
+ /**
+  * Begin routine Kirby runs for a copied Slippy or Dragon King neutral special (SlippyNSP.kirby_*_begin_initial,

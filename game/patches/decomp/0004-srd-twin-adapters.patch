@@ -1,0 +1,772 @@
+--- a/src/ef/efmanager.c
++++ b/src/ef/efmanager.c
+@@ -4263,6 +4263,23 @@
+ GObj* efManagerFoxReflectorMakeEffect(GObj *fighter_gobj);
+ #endif /* SRD_OVERRIDE_efManagerFoxReflectorMakeEffect */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps Wolf's and Slippy's reflector EFDescs (Wolf.wolf_reflect_graphic_struct, slippy_reflect_graphic_struct)
++ * and the twin reads them by raw address; BSR builds the descriptor per call (ftRemixReflectorDesc). The adapter gives
++ * the twin BSR's descriptor for this fighter through both homes (srdAdaptReflectorDesc, RMX_RA ranges); Fox's own
++ * desc stays the vanilla global (RMX_VS). No side state follows the make. */
++static EFDesc sSRDAdaptReflectorDesc;
++void *srdAdaptReflectorDesc(void) { return &sSRDAdaptReflectorDesc; }
++#ifdef SRD_OVERRIDE_efManagerFoxReflectorMakeEffect
++GObj* srd_twin_efManagerFoxReflectorMakeEffect(GObj *fighter_gobj);
++GObj* efManagerFoxReflectorMakeEffect(GObj *fighter_gobj)
++{
++    sSRDAdaptReflectorDesc = *ftRemixReflectorDesc(ftGetStruct(fighter_gobj), &dEFManagerFoxReflectorEffectDesc);
++
++    return srd_twin_efManagerFoxReflectorMakeEffect(fighter_gobj);
++}
++#endif
++
+ // 0x80101008
+ void efManagerShieldProcUpdate(GObj *effect_gobj)
+ {
+@@ -4366,6 +4383,21 @@
+ #else
+ void efManagerYoshiShieldProcDisplay(GObj *effect_gobj);
+ #endif /* SRD_OVERRIDE_efManagerYoshiShieldProcDisplay */
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * A "before" adapter: BSR's ProcDisplay runs ftRemixSizeScaleYoshiShield and then ftRemixPartImageYoshiEggShieldApply
++ * (Size.yoshi_egg.adjust_size_egg_shield_) ahead of the draw. The twin does the scale (it is the parent's own hook) but not the
++ * egg palette/MObj patch, which is a separate Remix module. The patch edits only the effect's DObj palettes and MObj palette id,
++ * independent of the env colour and the scale the twin sets, so running it first is the same as running it between them. */
++#ifdef SRD_OVERRIDE_efManagerYoshiShieldProcDisplay
++void srd_twin_efManagerYoshiShieldProcDisplay(GObj *effect_gobj);
++void efManagerYoshiShieldProcDisplay(GObj *effect_gobj)
++{
++    EFStruct *ep = efGetStruct(effect_gobj);
++
++    ftRemixPartImageYoshiEggShieldApply(effect_gobj, ftGetStruct(ep->fighter_gobj));
++    srd_twin_efManagerYoshiShieldProcDisplay(effect_gobj);
++}
++#endif
+ 
+ // 0x80101374
+ GObj* efManagerYoshiShieldMakeEffect(GObj *fighter_gobj)
+@@ -4904,6 +4936,22 @@
+ GObj* efManagerSamusGrappleBeamGlowMakeEffect(GObj *fighter_gobj);
+ #endif /* SRD_OVERRIDE_efManagerSamusGrappleBeamGlowMakeEffect */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps Dark Samus's own grapple glow EFDesc (SamusShared.dsamus_grapple_anim_gfx_struct); BSR builds it per
++ * call (ftRemixSamusSharedGrappleBeamDesc). The adapter gives the twin BSR's descriptor for this fighter through the
++ * Dark Samus home (srdAdaptDSamusGrappleDesc). No side state follows the make. */
++static EFDesc sSRDAdaptDSamusGrappleDesc;
++void *srdAdaptDSamusGrappleDesc(void) { return &sSRDAdaptDSamusGrappleDesc; }
++#ifdef SRD_OVERRIDE_efManagerSamusGrappleBeamGlowMakeEffect
++GObj* srd_twin_efManagerSamusGrappleBeamGlowMakeEffect(GObj *fighter_gobj);
++GObj* efManagerSamusGrappleBeamGlowMakeEffect(GObj *fighter_gobj)
++{
++    sSRDAdaptDSamusGrappleDesc = *ftRemixSamusSharedGrappleBeamDesc(fighter_gobj, &dEFManagerSamusGrappleBeamEffectDesc);
++
++    return srd_twin_efManagerSamusGrappleBeamGlowMakeEffect(fighter_gobj);
++}
++#endif
++
+ // 0x80101ED8
+ GObj* efManagerCaptainFalconKickMakeEffect(GObj *fighter_gobj)
+ {
+@@ -5382,6 +5430,22 @@
+ GObj* efManagerNessPKThunderTrailMakeEffect(GObj *fighter_gobj);
+ #endif /* SRD_OVERRIDE_efManagerNessPKThunderTrailMakeEffect */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one PK Thunder trail EFDesc per Ness clone (J Ness, Lucas); BSR builds it per call
++ * (ftRemixNessPKThunderTrailDesc). The adapter gives the twin BSR's descriptor for this fighter through both homes
++ * (srdAdaptNessTrailDesc). No side state follows the make. */
++static EFDesc sSRDAdaptNessTrailDesc;
++void *srdAdaptNessTrailDesc(void) { return &sSRDAdaptNessTrailDesc; }
++#ifdef SRD_OVERRIDE_efManagerNessPKThunderTrailMakeEffect
++GObj* srd_twin_efManagerNessPKThunderTrailMakeEffect(GObj *fighter_gobj);
++GObj* efManagerNessPKThunderTrailMakeEffect(GObj *fighter_gobj)
++{
++    sSRDAdaptNessTrailDesc = *ftRemixNessPKThunderTrailDesc(ftGetStruct(fighter_gobj), &dEFManagerNessPKThunderTrailEffectDesc);
++
++    return srd_twin_efManagerNessPKThunderTrailMakeEffect(fighter_gobj);
++}
++#endif
++
+ // 0x801028C0
+ void efManagerNessPKReflectTrailProcUpdate(GObj *effect_gobj)
+ {
+@@ -6596,6 +6660,21 @@
+ #else
+ void efManagerKirbyInhaleWindProcUpdate(GObj *effect_gobj);
+ #endif /* SRD_OVERRIDE_efManagerKirbyInhaleWindProcUpdate */
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * BSR runs two Remix hooks in this function: the size transform (Size.kirby.nsp.adjust_suck_gfx_, the twin's parent) and
++ * ftRemixDededeInhaleWindOffset, Dedede's wider wind, which Remix applies outside this function. The twin holds only its
++ * parent, so the override runs the twin, then BSR's Dedede offset on the same transform, in BSR's order
++ * (hook_coverage.py found the drop; full-573 run6 Dedede cluster). */
++#ifdef SRD_OVERRIDE_efManagerKirbyInhaleWindProcUpdate
++void srd_twin_efManagerKirbyInhaleWindProcUpdate(GObj *effect_gobj);
++void efManagerKirbyInhaleWindProcUpdate(GObj *effect_gobj)
++{
++    EFStruct *ep = efGetStruct(effect_gobj);
++
++    srd_twin_efManagerKirbyInhaleWindProcUpdate(effect_gobj);
++    ftRemixDededeInhaleWindOffset(ep->xf, ep->fighter_gobj);
++}
++#endif
+ 
+ // 0x801042B4
+ #ifndef SRD_OVERRIDE_efManagerKirbyInhaleWindMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+--- a/src/ft/ftchar/ftness/ftnessspeciallw.c
++++ b/src/ft/ftchar/ftness/ftnessspeciallw.c
+@@ -278,6 +278,23 @@
+ void ftNessSpecialLwInitVars(GObj *fighter_gobj);
+ #endif /* SRD_OVERRIDE_ftNessSpecialLwInitVars */
+ 
++/* The verified parent selects Lucas's own collision or the Ness file offset.
++ * On PC, J Ness and N Lucas can load that offset from a different motion file. */
++#ifdef SRD_OVERRIDE_ftNessSpecialLwInitVars
++#include "remix/remix_roster_data.h"
++void srd_twin_ftNessSpecialLwInitVars(GObj *fighter_gobj);
++void ftNessSpecialLwInitVars(GObj *fighter_gobj)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++
++    srd_twin_ftNessSpecialLwInitVars(fighter_gobj);
++    if ((fp->fkind == REMIX_ID_JNESS) || (fp->fkind == REMIX_ID_NLUCAS))
++    {
++        fp->special_coll = ftRemixNessSharedPsiMagnetColl(fp);
++    }
++}
++#endif
++
+ // 0x80155750
+ void ftNessSpecialLwHoldSetStatus(GObj *fighter_gobj)
+ {
+--- a/src/ft/ftcommon/ftcommondownwaitbounce.c
++++ b/src/ft/ftcommon/ftcommondownwaitbounce.c
+@@ -66,6 +66,16 @@
+ void ftCommonDownWaitProcInterrupt(GObj *fighter_gobj);
+ #endif /* SRD_OVERRIDE_ftCommonDownWaitProcInterrupt */
+ 
++/* Stamina.asm:1104 reads percent_damage from a2. The verified parent
++ * models that live register as its third argument and never reads a1. */
++#ifdef SRD_OVERRIDE_ftCommonDownWaitProcInterrupt
++void srd_twin_ftCommonDownWaitProcInterrupt(GObj *fighter_gobj, FTStruct *unused, FTStruct *fp);
++void ftCommonDownWaitProcInterrupt(GObj *fighter_gobj)
++{
++    srd_twin_ftCommonDownWaitProcInterrupt(fighter_gobj, NULL, ftGetStruct(fighter_gobj));
++}
++#endif
++
+ // 0x80144294
+ void ftCommonDownWaitSetStatus(GObj *fighter_gobj)
+ {
+--- a/src/ft/ftcommon/ftcommonthrown2.c
++++ b/src/ft/ftcommon/ftcommonthrown2.c
+@@ -256,6 +256,20 @@
+ void ftCommonThrownReleaseThrownUpdateStats(GObj *fighter_gobj, s32 lr, s32 script_id, sb32 is_proc_status);
+ #endif /* SRD_OVERRIDE_ftCommonThrownReleaseThrownUpdateStats */
+ 
++/* The PC host handles interrupted grabs and moves without SetThrow. */
++#ifdef SRD_OVERRIDE_ftCommonThrownReleaseThrownUpdateStats
++FTThrowHitDesc *srdBsrThrowDesc(FTStruct *fp) { return ftCommonThrownGetThrowDesc(fp, 0); }
++void srd_twin_ftCommonThrownReleaseThrownUpdateStats(GObj *, s32, s32, sb32);
++void ftCommonThrownReleaseThrownUpdateStats(GObj *fighter_gobj, s32 lr, s32 script_id, sb32 is_proc_status)
++{
++    if (fighter_gobj == NULL || ftGetStruct(fighter_gobj)->capture_gobj == NULL)
++    {
++        return;
++    }
++    srd_twin_ftCommonThrownReleaseThrownUpdateStats(fighter_gobj, lr, script_id, is_proc_status);
++}
++#endif
++
+ // 0x8014B2AC
+ void ftCommonThrownUpdateDamageStats(FTStruct *this_fp)
+ {
+--- a/src/ft/ftdisplaymain.c
++++ b/src/ft/ftdisplaymain.c
+@@ -633,6 +633,59 @@
+ void ftDisplayMainDrawAfterImage(FTStruct *fp);
+ #endif /* SRD_OVERRIDE_ftDisplayMainDrawAfterImage */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps SwordTrail.sword_trail_table: per trail id a pointer to a 0x14-byte entry {u16 character; u8 model_part;
++ * u8 axis; RGBA colour_1; RGBA colour_2; f32 start_pos; f32 end_pos}. BSR keeps its own table (s32 fkind first, so other
++ * offsets) behind ftRemixSwordTrailGetDraw. The adapter builds the Remix-shaped view from BSR's draw values, which are the
++ * only fields the twin reads (start, end and both colours), and srdAdaptSwordTrailTable is the home of
++ * rmxSwordTrailTable. Entries 0 and 1 (the vanilla ids) stay NULL, as no Remix table entry backs them. The override
++ * itself passes straight to the twin; the view is read-only, rebuilt on each read. */
++typedef struct SRDAdaptSwordTrail
++{
++    u16 character;
++    u8 model_part;
++    u8 axis;
++    SYColorRGBA colour_1;
++    SYColorRGBA colour_2;
++    f32 start_pos;
++    f32 end_pos;
++
++} SRDAdaptSwordTrail;
++
++#define SRD_ADAPT_SWORD_TRAILS 23       /* SwordTrail.new_trail_count (21) + the two vanilla ids */
++
++static SRDAdaptSwordTrail sSRDAdaptSwordTrails[SRD_ADAPT_SWORD_TRAILS];
++static SRDAdaptSwordTrail *sSRDAdaptSwordTrailTable[SRD_ADAPT_SWORD_TRAILS];
++
++void *srdAdaptSwordTrailTable(void)
++{
++    FTRemixSwordTrailDraw draw;
++    s32 i;
++
++    for (i = 0; i < SRD_ADAPT_SWORD_TRAILS; i++)
++    {
++        sSRDAdaptSwordTrailTable[i] = NULL;
++
++        if (ftRemixSwordTrailGetDraw(i, &draw))
++        {
++            sSRDAdaptSwordTrails[i].colour_1 = draw.colour_1;
++            sSRDAdaptSwordTrails[i].colour_2 = draw.colour_2;
++            sSRDAdaptSwordTrails[i].start_pos = draw.start_dist;
++            sSRDAdaptSwordTrails[i].end_pos = draw.end_dist;
++            sSRDAdaptSwordTrailTable[i] = &sSRDAdaptSwordTrails[i];
++        }
++    }
++    return sSRDAdaptSwordTrailTable;
++}
++
++#ifdef SRD_OVERRIDE_ftDisplayMainDrawAfterImage
++void srd_twin_ftDisplayMainDrawAfterImage(FTStruct *fp);
++void ftDisplayMainDrawAfterImage(FTStruct *fp)
++{
++    srd_twin_ftDisplayMainDrawAfterImage(fp);
++}
++#endif
++
+ // 0x800F17E8
+ void ftDisplayMainCalcFogColor(FTStruct *fp)
+ {
+--- a/src/if/ifcommon.c
++++ b/src/if/ifcommon.c
+@@ -1258,6 +1258,18 @@
+ #else
+ void ifCommonPlayerDamageInitInterface(void);
+ #endif /* SRD_OVERRIDE_ifCommonPlayerDamageInitInterface */
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * BSR ends this function with ifRemixInputDisplayMake (Remix's input display HUD, made elsewhere in Remix); the twin
++ * holds only its parent (DragonKingHUD.hide_series_logo_), so the override runs the twin, then BSR's call, as BSR does
++ * (hook_coverage.py). Display only. */
++#ifdef SRD_OVERRIDE_ifCommonPlayerDamageInitInterface
++void srd_twin_ifCommonPlayerDamageInitInterface(void);
++void ifCommonPlayerDamageInitInterface(void)
++{
++    srd_twin_ifCommonPlayerDamageInitInterface();
++    ifRemixInputDisplayMake();
++}
++#endif
+ 
+ // 0x8010F76C
+ void ifCommonPlayerDamageStartBreakAnim(FTStruct *fp)
+--- a/src/it/itmanager.c
++++ b/src/it/itmanager.c
+@@ -550,6 +550,34 @@
+ GObj* itManagerMakeItemSetupCommon(GObj *parent_gobj, s32 index, Vec3f *pos, Vec3f *vel, u32 spawn_flags);
+ #endif /* SRD_OVERRIDE_itManagerMakeItemSetupCommon */
+ 
++#ifdef SRD_OVERRIDE_itManagerMakeItemSetupCommon
++GObj *srd_twin_itManagerMakeItemSetupCommon(GObj *, s32, Vec3f *, Vec3f *, u32);
++GObj *itManagerMakeItemSetupCommon(GObj *parent_gobj, s32 index, Vec3f *pos, Vec3f *vel, u32 spawn_flags)
++{
++    s32 forced = remix_debug_force_item_kind();
++
++    if (forced >= 0)
++    {
++        index = forced;
++    }
++    if (index < 0)
++    {
++        return NULL;
++    }
++    if (itRemixIsCustomKind(index))
++    {
++        const ITRemixItemDesc *desc = itRemixGetItemDesc(index);
++
++        if (desc == NULL || desc->proc_make == NULL)
++        {
++            return NULL;
++        }
++        itRemixLogEvent("spawn", index);
++    }
++    return srd_twin_itManagerMakeItemSetupCommon(parent_gobj, index, pos, vel, spawn_flags);
++}
++#endif
++
+ // 0x8016EB00
+ ITStruct* itManagerGetCurrentAlloc(void)
+ {
+--- a/src/mp/mpcommon.c
++++ b/src/mp/mpcommon.c
+@@ -485,6 +485,15 @@
+ void mpCommonSetFighterLandingParams(GObj *fighter_gobj);
+ #endif /* SRD_OVERRIDE_mpCommonSetFighterLandingParams */
+ 
++/* LedgeTrump reads v0 on N64. The PC collision caller already has the fighter. */
++#ifdef SRD_OVERRIDE_mpCommonSetFighterLandingParams
++FTStruct *srd_twin_mpCommonSetFighterLandingParams(GObj *fighter_gobj);
++void mpCommonSetFighterLandingParams(GObj *fighter_gobj)
++{
++    (void)srd_twin_mpCommonSetFighterLandingParams(fighter_gobj);
++}
++#endif
++
+ // 0x800DE45C
+ #ifndef SRD_OVERRIDE_mpCommonRunFighterSpecialCollisions /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 mpCommonRunFighterSpecialCollisions(MPCollData *coll_data, GObj *fighter_gobj, u32 flags)
+--- a/src/sys/objman.c
++++ b/src/sys/objman.c
+@@ -1944,6 +1944,39 @@
+ #else
+ void gcEjectGObj(GObj *gobj);
+ #endif /* SRD_OVERRIDE_gcEjectGObj */
++/* A scheduled removal must leave the object and its target pointers live.
++ * Real removal clears stale targets before any process callbacks run. */
++#ifdef SRD_OVERRIDE_gcEjectGObj
++void srd_twin_gcEjectGObj(GObj *gobj);
++void ftRemixSonicNSPForgetTarget(GObj *destroyed_gobj);
++void srdEjectEndProcessAll(GObj *gobj)
++{
++    /* Only the twin's call here uses this alias. Active Sonic slots were
++     * handled by its N64 code. The port keeps additional inactive slots. */
++    ftRemixSonicNSPForgetTarget(gobj);
++    gcEndProcessAll(gobj);
++}
++
++void gcEjectGObj(GObj *gobj)
++{
++    if (gobj == NULL || gobj == gGCCurrentCommon)
++    {
++        srd_twin_gcEjectGObj(NULL);
++        return;
++    }
++    if (gobj->obj_kind == GOBJ_PORT_EJECTED_SENTINEL)
++    {
++        port_log("SSB64: gcEjectGObj DOUBLE-EJECT DETECTED gobj=%p id=%u\n", (void *)gobj, gobj->id);
++        return;
++    }
++
++    port_trace("SSB64: gcEjectGObj ENTER gobj=%p id=%u kind=%u\n",
++               (void *)gobj, gobj->id, (unsigned)gobj->obj_kind);
++    srd_twin_gcEjectGObj(gobj);
++    gobj->obj_kind = GOBJ_PORT_EJECTED_SENTINEL;
++    port_trace("SSB64: gcEjectGObj EXIT gobj=%p\n", (void *)gobj);
++}
++#endif
+ 
+ // 0x80009B48
+ void gcMoveGObjCommon(s32 sw, GObj *this_gobj, u8 link, u32 priority, GObj *other_gobj)
+--- a/src/wp/wpkirby/wpkirbycutter.c
++++ b/src/wp/wpkirby/wpkirbycutter.c
+@@ -175,3 +175,19 @@
+ #else
+ GObj* wpKirbyCutterMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
+ #endif /* SRD_OVERRIDE_wpKirbyCutterMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps J Kirby's own cutter WPDesc (JigglypuffKirbyShared.upspecial_struct_jkirby); BSR builds it per call
++ * (ftRemixKirbyCutterWeaponDesc: the vanilla desc with J Kirby's main file). The adapter gives the twin BSR's
++ * descriptor for this fighter through the J Kirby home (srdAdaptKirbyCutterDesc). No side state follows the make. */
++static WPDesc sSRDAdaptKirbyCutterDesc;
++void *srdAdaptKirbyCutterDesc(void) { return &sSRDAdaptKirbyCutterDesc; }
++#ifdef SRD_OVERRIDE_wpKirbyCutterMakeWeapon
++GObj* srd_twin_wpKirbyCutterMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++GObj* wpKirbyCutterMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
++{
++    sSRDAdaptKirbyCutterDesc = *ftRemixKirbyCutterWeaponDesc(ftGetStruct(fighter_gobj), &dWPKirbyCutterWeaponDesc);
++
++    return srd_twin_wpKirbyCutterMakeWeapon(fighter_gobj, pos);
++}
++#endif
+--- a/src/wp/wplink/wplinkboomerang.c
++++ b/src/wp/wplink/wplinkboomerang.c
+@@ -652,3 +652,21 @@
+ #else
+ GObj* wpLinkBoomerangMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
+ #endif /* SRD_OVERRIDE_wpLinkBoomerangMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one boomerang WPDesc per Link clone (E Link, J Link, Young Link); BSR builds it per call
++ * (ftRemixLinkSharedBoomerangWeapon: the clone's own file). The adapter gives the twin BSR's descriptor for this
++ * fighter through the three homes (srdAdaptLinkBoomerangDesc). No side state follows the make (the Young Link
++ * velocities are the twin's own Remix code). */
++static WPDesc sSRDAdaptLinkBoomerangDesc;
++void *srdAdaptLinkBoomerangDesc(void) { return &sSRDAdaptLinkBoomerangDesc; }
++#ifdef SRD_OVERRIDE_wpLinkBoomerangMakeWeapon
++GObj* srd_twin_wpLinkBoomerangMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++GObj* wpLinkBoomerangMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
++{
++    sSRDAdaptLinkBoomerangDesc = dWPLinkBoomerangWeaponDesc;
++    ftRemixLinkSharedBoomerangWeapon(ftGetStruct(fighter_gobj), &sSRDAdaptLinkBoomerangDesc);
++
++    return srd_twin_wpLinkBoomerangMakeWeapon(fighter_gobj, pos);
++}
++#endif
+--- a/src/wp/wplink/wplinkspinattack.c
++++ b/src/wp/wplink/wplinkspinattack.c
+@@ -166,3 +166,20 @@
+ #else
+ GObj* wpLinkSpinAttackMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
+ #endif /* SRD_OVERRIDE_wpLinkSpinAttackMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one spin attack WPDesc per Link clone (E Link, J Link, Young Link); BSR builds it per call
++ * (ftRemixLinkSharedUpSpecialWeapon: the clone's own file). The adapter gives the twin BSR's descriptor for this
++ * fighter through the three homes (srdAdaptLinkSpinAttackDesc). No side state follows the make. */
++static WPDesc sSRDAdaptLinkSpinAttackDesc;
++void *srdAdaptLinkSpinAttackDesc(void) { return &sSRDAdaptLinkSpinAttackDesc; }
++#ifdef SRD_OVERRIDE_wpLinkSpinAttackMakeWeapon
++GObj* srd_twin_wpLinkSpinAttackMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++GObj* wpLinkSpinAttackMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
++{
++    sSRDAdaptLinkSpinAttackDesc = dWPLinkSpinAttackWeaponDesc;
++    ftRemixLinkSharedUpSpecialWeapon(ftGetStruct(fighter_gobj), &sSRDAdaptLinkSpinAttackDesc);
++
++    return srd_twin_wpLinkSpinAttackMakeWeapon(fighter_gobj, pos);
++}
++#endif
+--- a/src/wp/wpmario/wpmariofireball.c
++++ b/src/wp/wpmario/wpmariofireball.c
+@@ -212,6 +212,38 @@
+ #else
+ sb32 wpMarioFireballProcHit(GObj *weapon_gobj);
+ #endif /* SRD_OVERRIDE_wpMarioFireballProcHit */
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix picks a capsule hit's GFX id from a flag at projectile+0x2A0 that fireball.asm sets at spawn (Dr. Luigi's capsule, or a
++ * Kirby copy of him). BSR sets no such flag: wpRemixMarioFireballCapsuleGfxId derives it from the owner at hit time. The twin
++ * reads the flag, so the adapter sets it from the same owner rule for the call and restores the word, which on BSR belongs to
++ * the weapon_vars union. */
++#ifdef SRD_OVERRIDE_wpMarioFireballProcHit
++sb32 srd_twin_wpMarioFireballProcHit(GObj *weapon_gobj);
++sb32 wpMarioFireballProcHit(GObj *weapon_gobj)
++{
++    WPStruct *wp = wpGetStruct(weapon_gobj);
++    s32 saved = wp->weapon_vars.charge_shot.is_full_charge;
++    s32 is_drl = FALSE;
++    sb32 ret;
++
++    if (wp->owner_gobj != NULL)
++    {
++        FTStruct *owner_fp = ftGetStruct(wp->owner_gobj);
++        s32 char_id = owner_fp->fkind;
++
++        if ((char_id == REMIX_ID_KIRBY) || (char_id == REMIX_ID_JKIRBY))
++        {
++            char_id = owner_fp->passive_vars.kirby.copy_id;
++        }
++        is_drl = (char_id == REMIX_ID_DRL);
++    }
++    wp->weapon_vars.charge_shot.is_full_charge = is_drl;
++    ret = srd_twin_wpMarioFireballProcHit(weapon_gobj);
++    wp->weapon_vars.charge_shot.is_full_charge = saved;
++
++    return ret;
++}
++#endif
+ 
+ // 0x801686F8
+ sb32 wpMarioFireballProcHop(GObj *weapon_gobj)
+--- a/src/wp/wpness/wpnesspkfire.c
++++ b/src/wp/wpness/wpnesspkfire.c
+@@ -182,3 +182,30 @@
+ #else
+ GObj* wpNessPKFireMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel, f32 angle);
+ #endif /* SRD_OVERRIDE_wpNessPKFireMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one WPDesc per PK Fire clone (NessShared.pkfire1_struct, pkfire1_struct_lucas) and the clone's power kind
++ * in the weapon; BSR builds the descriptor per call (ftRemixNessSharedPKFireWeaponDesc) and keeps the kind in
++ * weapon_vars. The adapter gives the twin BSR's descriptor for this fighter through the J Ness / Lucas homes
++ * (srdAdaptPKFireDesc) and applies BSR's kind after the twin made the weapon. */
++static WPDesc sSRDAdaptPKFireDesc;
++void *srdAdaptPKFireDesc(void) { return &sSRDAdaptPKFireDesc; }
++#ifdef SRD_OVERRIDE_wpNessPKFireMakeWeapon
++GObj* srd_twin_wpNessPKFireMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel, f32 angle);
++GObj* wpNessPKFireMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel, f32 angle)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++    GObj *weapon_gobj;
++
++    sSRDAdaptPKFireDesc = dWPNessPKFireWeaponDesc;
++    ftRemixNessSharedPKFireWeaponDesc(fp, &sSRDAdaptPKFireDesc);
++
++    weapon_gobj = srd_twin_wpNessPKFireMakeWeapon(fighter_gobj, pos, vel, angle);
++
++    if (weapon_gobj != NULL)
++    {
++        ftRemixNessSharedPKFireSetKind(wpGetStruct(weapon_gobj), fp);
++    }
++    return weapon_gobj;
++}
++#endif
+--- a/src/wp/wpness/wpnesspkthunder.c
++++ b/src/wp/wpness/wpnesspkthunder.c
+@@ -386,6 +386,31 @@
+ GObj* wpNessPKThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
+ #endif /* SRD_OVERRIDE_wpNessPKThunderHeadMakeWeapon */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one PK Thunder head WPDesc per Ness clone (NessShared.pkthunder_special_struct1, _lucas); BSR builds it
++ * per call (ftRemixNessSharedPKThunderHeadDesc). The adapter gives the twin BSR's descriptor for this fighter through
++ * both homes (srdAdaptPKThunderHeadDesc), then keeps BSR's Lucas state: ftRemixLucasUSPInitHead gives a Lucas head
++ * its own group id, which the trail (twin or BSR) copies. The owner word the twin writes at wp+0x1B4 is RMX_SH side
++ * storage. */
++static WPDesc sSRDAdaptPKThunderHeadDesc;
++void *srdAdaptPKThunderHeadDesc(void) { return &sSRDAdaptPKThunderHeadDesc; }
++#ifdef SRD_OVERRIDE_wpNessPKThunderHeadMakeWeapon
++GObj* srd_twin_wpNessPKThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
++GObj* wpNessPKThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
++{
++    GObj *weapon_gobj;
++
++    sSRDAdaptPKThunderHeadDesc = dWPNessPKThunderHeadWeaponDesc;
++    ftRemixNessSharedPKThunderHeadDesc(ftGetStruct(fighter_gobj), &sSRDAdaptPKThunderHeadDesc);
++
++    weapon_gobj = srd_twin_wpNessPKThunderHeadMakeWeapon(fighter_gobj, pos, vel);
++
++    /* No ftRemixLucasUSPInitHead here: the twin already gives a Lucas head its group id (wpManagerGetGroupID once), and a
++     * second call would advance BSR's group counter twice. */
++    return weapon_gobj;
++}
++#endif
++
+ // 0x8016B398
+ sb32 wpNessPKThunderTrailProcUpdate(GObj *weapon_gobj)
+ {
+@@ -512,6 +537,32 @@
+ GObj* wpNessPKThunderTrailMakeWeapon(GObj *head_gobj, Vec3f *pos, s32 trail_id);
+ #endif /* SRD_OVERRIDE_wpNessPKThunderTrailMakeWeapon */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one PK Thunder trail WPDesc per Ness clone (NessShared.pkthunder_special_struct2, _lucas); BSR builds it
++ * per call from the head's owner (ftRemixNessSharedPKThunderTrailDesc). The adapter gives the twin BSR's descriptor
++ * through both homes (srdAdaptPKThunderTrailDesc). The twin picks the Lucas group id itself (the head's, set by
++ * ftRemixLucasUSPInitHead); no side state follows the make. */
++void *srdSideSlot(void *obj, unsigned int n64_off, unsigned int size);   /* sys/srdside.h, pc-m6 m6-0022 */
++static WPDesc sSRDAdaptPKThunderTrailDesc;
++void *srdAdaptPKThunderTrailDesc(void) { return &sSRDAdaptPKThunderTrailDesc; }
++#ifdef SRD_OVERRIDE_wpNessPKThunderTrailMakeWeapon
++GObj* srd_twin_wpNessPKThunderTrailMakeWeapon(GObj *head_gobj, Vec3f *pos, s32 trail_id);
++GObj* wpNessPKThunderTrailMakeWeapon(GObj *head_gobj, Vec3f *pos, s32 trail_id)
++{
++    FTStruct *owner_fp = ftGetStruct(wpGetStruct(head_gobj)->owner_gobj);
++
++    sSRDAdaptPKThunderTrailDesc = dWPNessPKThunderTrailWeaponDesc;
++    ftRemixNessSharedPKThunderTrailDesc(owner_fp, &sSRDAdaptPKThunderTrailDesc);
++
++    /* The twin reads the owner FTStruct* at head_wp+0x1B4 (RMX_SH side storage). The head twin writes it, but each
++     * trail makes the next trail with itself as head_gobj (wpNessPKThunderTrailProcUpdate), and nothing writes a
++     * trail's slot: give every parent the owner BSR uses (owner_gobj, the same fighter for the whole chain). */
++    *(FTStruct **)srdSideSlot(wpGetStruct(head_gobj), 0x1B4, sizeof(FTStruct *)) = owner_fp;
++
++    return srd_twin_wpNessPKThunderTrailMakeWeapon(head_gobj, pos, trail_id);
++}
++#endif
++
+ // 0x8016B65C
+ void wpNessPKReflectHeadMakeTrail(GObj *weapon_gobj, s32 trail_id)
+ {
+--- a/src/wp/wppikachu/wppikachuthunder.c
++++ b/src/wp/wppikachu/wppikachuthunder.c
+@@ -210,6 +210,24 @@
+ GObj* wpPikachuThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
+ #endif /* SRD_OVERRIDE_wpPikachuThunderHeadMakeWeapon */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps the Thunder head WPDesc per clone (PikaShared.thunder_special_struct_1 for fkind 0x2D,
++ * thunder_special_struct_1_jpika for J Pikachu) and the twin reads them by raw address; BSR builds the descriptor per
++ * call (ftRemixPikaSharedThunderDesc: the clone's main file). The adapter gives the twin BSR's descriptor for this
++ * fighter through both homes (srdAdaptPikaThunderDesc, RMX_RA ranges). No side state follows the make. */
++static WPDesc sSRDAdaptPikaThunderDesc;
++void *srdAdaptPikaThunderDesc(void) { return &sSRDAdaptPikaThunderDesc; }
++#ifdef SRD_OVERRIDE_wpPikachuThunderHeadMakeWeapon
++GObj* srd_twin_wpPikachuThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
++GObj* wpPikachuThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
++{
++    sSRDAdaptPikaThunderDesc = dWPPikachuThunderHeadWeaponDesc;
++    ftRemixPikaSharedThunderDesc(ftGetStruct(fighter_gobj), &sSRDAdaptPikaThunderDesc);
++
++    return srd_twin_wpPikachuThunderHeadMakeWeapon(fighter_gobj, pos, vel);
++}
++#endif
++
+ // 0x8016A8D8
+ sb32 wpPikachuThunderTrailProcUpdate(GObj *weapon_gobj)
+ {
+--- a/src/wp/wppikachu/wppikachuthunderjolt.c
++++ b/src/wp/wppikachu/wppikachuthunderjolt.c
+@@ -205,6 +205,38 @@
+ GObj* wpPikachuThunderJoltAirMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
+ #endif /* SRD_OVERRIDE_wpPikachuThunderJoltAirMakeWeapon */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps J Pikachu's own air Thunder Jolt WPDesc (PikaShared.thunder_jolt_special_struct_1_jpika, read by raw
++ * address); BSR builds it per call (ftRemixPikaSharedThunderJoltDesc) and keeps the clone's power kind in
++ * weapon_vars (ftRemixPikaSharedThunderJoltSetKind), which the ground jolt reads. The adapter gives the twin BSR's
++ * descriptor for this fighter (srdAdaptPikaJoltAirDesc) and sets BSR's kind after the twin made the weapon. */
++static WPDesc sSRDAdaptPikaJoltAirDesc;
++void *srdAdaptPikaJoltAirDesc(void) { return &sSRDAdaptPikaJoltAirDesc; }
++#ifdef SRD_OVERRIDE_wpPikachuThunderJoltAirMakeWeapon
++/* The PikaShared thunder owner seam (pc-m6): M6 defines srdRmxPikaThunderSetOwner before this point to set
++ * the owner slot too; by default it is BSR's own kind setter. */
++#ifndef srdRmxPikaThunderSetOwner
++#define srdRmxPikaThunderSetOwner(wp, fighter_gobj, fp) ftRemixPikaSharedThunderJoltSetKind((wp), (fp))
++#endif
++GObj* srd_twin_wpPikachuThunderJoltAirMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
++GObj* wpPikachuThunderJoltAirMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++    GObj *weapon_gobj;
++
++    sSRDAdaptPikaJoltAirDesc = dWPPikachuThunderJoltAirWeaponDesc;
++    ftRemixPikaSharedThunderJoltDesc(fp, &sSRDAdaptPikaJoltAirDesc);
++
++    weapon_gobj = srd_twin_wpPikachuThunderJoltAirMakeWeapon(fighter_gobj, pos, vel);
++
++    if (weapon_gobj != NULL)
++    {
++        srdRmxPikaThunderSetOwner(wpGetStruct(weapon_gobj), fighter_gobj, fp);
++    }
++    return weapon_gobj;
++}
++#endif
++
+ // 0x80169654
+ void wpPikachuThunderJoltGroundAddAnim(GObj *weapon_gobj)
+ {
+@@ -811,3 +843,30 @@
+ #else
+ GObj* wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type);
+ #endif /* SRD_OVERRIDE_wpPikachuThunderJoltGroundMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps J Pikachu's own ground Thunder Jolt WPDesc (PikaShared.thunder_jolt_special_struct_2_jpika, read by raw
++ * address) and picks it from the previous jolt's kind word; BSR builds it from the previous weapon's power kind
++ * (ftRemixPikaSharedThunderJoltGroundDesc) and passes the kind on (ftRemixPikaSharedThunderJoltInheritKind). The
++ * adapter gives the twin BSR's descriptor (srdAdaptPikaJoltGroundDesc) and passes the kind on after the make. */
++static WPDesc sSRDAdaptPikaJoltGroundDesc;
++void *srdAdaptPikaJoltGroundDesc(void) { return &sSRDAdaptPikaJoltGroundDesc; }
++#ifdef SRD_OVERRIDE_wpPikachuThunderJoltGroundMakeWeapon
++GObj* srd_twin_wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type);
++GObj* wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type)
++{
++    WPStruct *prev_wp = wpGetStruct(prev_gobj);
++    GObj *new_gobj;
++
++    sSRDAdaptPikaJoltGroundDesc = dWPPikachuThunderJoltGroundWeaponDesc;
++    ftRemixPikaSharedThunderJoltGroundDesc(prev_wp, &sSRDAdaptPikaJoltGroundDesc);
++
++    new_gobj = srd_twin_wpPikachuThunderJoltGroundMakeWeapon(prev_gobj, pos, coll_type);
++
++    if (new_gobj != NULL)
++    {
++        ftRemixPikaSharedThunderJoltInheritKind(wpGetStruct(new_gobj), prev_wp);
++    }
++    return new_gobj;
++}
++#endif
+--- a/src/wp/wpsamus/wpsamusbomb.c
++++ b/src/wp/wpsamus/wpsamusbomb.c
+@@ -247,3 +247,20 @@
+ #else
+ GObj* wpSamusBombMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
+ #endif /* SRD_OVERRIDE_wpSamusBombMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one bomb WPDesc per Samus clone (Dark, J, E Samus); BSR builds it per call (the vanilla desc with
++ * ftRemixSamusSharedBombFile: the clone's own file). The adapter gives the twin BSR's descriptor for this fighter
++ * through the three homes (srdAdaptSamusBombDesc). No side state follows the make. */
++static WPDesc sSRDAdaptSamusBombDesc;
++void *srdAdaptSamusBombDesc(void) { return &sSRDAdaptSamusBombDesc; }
++#ifdef SRD_OVERRIDE_wpSamusBombMakeWeapon
++GObj* srd_twin_wpSamusBombMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++GObj* wpSamusBombMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
++{
++    sSRDAdaptSamusBombDesc = dWPSamusBombWeaponDesc;
++    sSRDAdaptSamusBombDesc.p_weapon = ftRemixSamusSharedBombFile(ftGetStruct(fighter_gobj), sSRDAdaptSamusBombDesc.p_weapon);
++
++    return srd_twin_wpSamusBombMakeWeapon(fighter_gobj, pos);
++}
++#endif
+--- a/src/wp/wpsamus/wpsamuschargeshot.c
++++ b/src/wp/wpsamus/wpsamuschargeshot.c
+@@ -337,3 +337,22 @@
+ #else
+ GObj* wpSamusChargeShotMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 charge_level, sb32 is_release);
+ #endif /* SRD_OVERRIDE_wpSamusChargeShotMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one charge shot WPDesc per Samus clone (SamusShared.charge_anim_struct, _jsamus, _esamus) and Mewtwo's
++ * (MewtwoNSP.projectile_struct); BSR builds it per call (ftRemixSamusSharedChargeShotFile: the clone's special2 file).
++ * The adapter gives the twin BSR's descriptor for this fighter through those homes (srdAdaptChargeShotDesc). BSR's
++ * Mewtwo never makes a charge shot (its Shadow Ball is ftremixmewtwonsp.c), so the Mewtwo branch is unreachable here.
++ * No side state follows the make. */
++static WPDesc sSRDAdaptChargeShotDesc;
++void *srdAdaptChargeShotDesc(void) { return &sSRDAdaptChargeShotDesc; }
++#ifdef SRD_OVERRIDE_wpSamusChargeShotMakeWeapon
++GObj* srd_twin_wpSamusChargeShotMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 charge_level, sb32 is_release);
++GObj* wpSamusChargeShotMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 charge_level, sb32 is_release)
++{
++    sSRDAdaptChargeShotDesc = dWPSamusChargeShotWeaponDesc;
++    sSRDAdaptChargeShotDesc.p_weapon = ftRemixSamusSharedChargeShotFile(ftGetStruct(fighter_gobj), sSRDAdaptChargeShotDesc.p_weapon);
++
++    return srd_twin_wpSamusChargeShotMakeWeapon(fighter_gobj, pos, charge_level, is_release);
++}
++#endif
+--- a/src/wp/wpyoshi/wpyoshieggthrow.c
++++ b/src/wp/wpyoshi/wpyoshieggthrow.c
+@@ -302,3 +302,19 @@
+ #else
+ GObj* wpYoshiEggThrowMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
+ #endif /* SRD_OVERRIDE_wpYoshiEggThrowMakeWeapon */
++
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps J Yoshi's own egg throw WPDesc (YoshiShared.upspecial_struct_jyoshi); BSR builds it per call
++ * (ftRemixYoshiEggWeaponDesc). The adapter gives the twin BSR's descriptor for this fighter through the J Yoshi home
++ * (srdAdaptYoshiEggDesc). No side state follows the make. */
++static WPDesc sSRDAdaptYoshiEggDesc;
++void *srdAdaptYoshiEggDesc(void) { return &sSRDAdaptYoshiEggDesc; }
++#ifdef SRD_OVERRIDE_wpYoshiEggThrowMakeWeapon
++GObj* srd_twin_wpYoshiEggThrowMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++GObj* wpYoshiEggThrowMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
++{
++    sSRDAdaptYoshiEggDesc = *ftRemixYoshiEggWeaponDesc(ftGetStruct(fighter_gobj), &dWPYoshiEggThrowWeaponDesc);
++
++    return srd_twin_wpYoshiEggThrowMakeWeapon(fighter_gobj, pos);
++}
++#endif
+--- a/src/wp/wpyoshi/wpyoshistar.c
++++ b/src/wp/wpyoshi/wpyoshistar.c
+@@ -213,6 +213,26 @@
+ #endif
+ #endif /* SRD_OVERRIDE_wpYoshiStarMakeWeapon */
+ 
++/* Sloppi64 twin adapter (pc/bind/adapters.csv; make_adapters.py puts this after the override guard).
++ * Remix keeps one star WPDesc per clone (YoshiShared.downspecial_struct_jyoshi, downspecial_struct_dedede); BSR builds
++ * it per call (ftRemixYoshiStarWeaponDesc: the clone's own file). The adapter gives the twin BSR's descriptor for this
++ * fighter through the J Yoshi / Dedede homes (srdAdaptYoshiStarDesc). No side state follows the make.
++ * The verified source returns no value (as the N64 original): the adapter never reads it, and BSR's only callers
++ * (wpYoshiStarMakeStars) ignore the result, so it returns NULL. */
++static WPDesc sSRDAdaptYoshiStarDesc;
++void *srdAdaptYoshiStarDesc(void) { return &sSRDAdaptYoshiStarDesc; }
++#if defined(SRD_OVERRIDE_wpYoshiStarMakeWeapon) && !defined(DAIRANTOU_OPT0)
++GObj* srd_twin_wpYoshiStarMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 lr);
++GObj* wpYoshiStarMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 lr)
++{
++    sSRDAdaptYoshiStarDesc = *ftRemixYoshiStarWeaponDesc(ftGetStruct(fighter_gobj), &dWPYoshiStarWeaponDesc);
++
++    srd_twin_wpYoshiStarMakeWeapon(fighter_gobj, pos, lr);
++
++    return NULL;
++}
++#endif
++
+ // 0x8016C954
+ GObj* wpYoshiStarMakeStars(GObj *fighter_gobj, Vec3f *pos)
+ {

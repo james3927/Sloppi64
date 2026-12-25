@@ -1,0 +1,13 @@
+diff --git a/src/ft/ftremix/sonic/ftremixsonicnsp.c b/src/ft/ftremix/sonic/ftremixsonicnsp.c
+--- a/src/ft/ftremix/sonic/ftremixsonicnsp.c
++++ b/src/ft/ftremix/sonic/ftremixsonicnsp.c
+@@ -88,5 +88,8 @@
+ /* Target object per player (SonicNSP target word 0x0B18); NULL when none. */
+ static GObj *sFTRemixSonicNSPTarget[MAXCONTROLLERS];
+-
++
++/* N64 fighter word 0x0B18 for Sonic NSP is a native GObj pointer in this table. */
++void *srdBsrSonicNSPTarget(void) { return sFTRemixSonicNSPTarget; }
++
+ static sb32 ftRemixSonicNSPIsKirby(FTStruct *fp)
+ {

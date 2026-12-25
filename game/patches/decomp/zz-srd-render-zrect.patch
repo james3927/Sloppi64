@@ -1,0 +1,17 @@
+diff --git a/src/if/ifremixrectlayout.c b/src/if/ifremixrectlayout.c
+new file mode 100644
+--- /dev/null
++++ b/src/if/ifremixrectlayout.c
+@@ -0,0 +1,12 @@
++/* Compute the exclusive lower-right corner before the layer clips it. */
++#include "remix/remix_render_rect.h"
++
++#ifndef SRD_OVERRIDE_srdRenderRectBounds /* Sloppi64 seam twin replaces this (pc/bind/overrides-m6.csv) */
++void srdRenderRectBounds(int x, int y, int width, int height, RemixHudLayerPixelRect *pixels)
++{
++    pixels->ulx = x;
++    pixels->uly = y;
++    pixels->lrx = x + width;
++    pixels->lry = y + height;
++}
++#endif

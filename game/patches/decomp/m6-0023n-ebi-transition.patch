@@ -1,0 +1,21 @@
+diff --git a/src/ft/ftremix/ebi/ftremixebinsp.c b/src/ft/ftremix/ebi/ftremixebinsp.c
+--- a/src/ft/ftremix/ebi/ftremixebinsp.c
++++ b/src/ft/ftremix/ebi/ftremixebinsp.c
+@@ -353,6 +353,17 @@
+ /* ground_transition_ and kirby_ground_transition_: changes the walk status, keeping the cycle position. */
+ static void ftRemixEbiNSPGroundTransition(GObj *fighter_gobj, s32 target, s32 wait_status)
+ {
++#ifdef SRD_OVERRIDE_rmxEbiNSPGroundTransition
++    if (wait_status == nFTRemixEbiStatusNSPGroundWait)
++    {
++        extern void rmxEbiNSPGroundTransition(GObj *, s32, s32);
++
++        /* Match the host's target == wait test through the verified a2 comparison.
++         * Passing wait_status here would reset every change of walk speed. */
++        rmxEbiNSPGroundTransition(fighter_gobj, target, target);
++        return;
++    }
++#endif
+     f32 start_frame = ftRemixEbiNSPCycleStartFrame(fighter_gobj, target, wait_status);
+ 
+     ftMainSetStatus(fighter_gobj, target, start_frame, 1.0F, EBI_NSP_WALK_TRANSITION_FLAGS);

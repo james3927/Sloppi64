@@ -1,0 +1,23 @@
+--- a/src/ft/ftcommon/ftcommonthrow.c
++++ b/src/ft/ftcommon/ftcommonthrow.c
+@@ -1,4 +1,7 @@
+ #include <ft/fighter.h>
++#ifdef PORT
++#include "fighter_registry.h"
++#endif
+ #ifdef REGION_REMIX
+ #include "remix/remix_roster_data.h"
+ #include "ft/ftremix/ftremixhooks.h"
+@@ -109,7 +112,10 @@
+      * normal victim's thrown reaction is the COMMON thrown statuses, which the
+      * synth plays with its OWN thrown figatrees (no parent visuals). */
+-    s32 catch_vk = ((s32)catch_fp->fkind >= (s32)nFTKindEnumCount)
+-                   ? (s32)nFTKindMario : (s32)catch_fp->fkind;
++    s32 catch_vk = port_fighter_parent_fkind((s32)catch_fp->fkind);
++    if (catch_vk >= (s32)nFTKindEnumCount)
++    {
++        catch_vk = (s32)nFTKindMario;
++    }
+ #endif
+ 
+     if ((is_throwf != FALSE) || ((this_fp->input.pl.stick_range.x * this_fp->lr) >= 0))

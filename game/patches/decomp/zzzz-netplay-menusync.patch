@@ -1,0 +1,142 @@
+diff --git a/src/lb/lbbackup.c b/src/lb/lbbackup.c
+index 80873df..e3dae64 100644
+--- a/src/lb/lbbackup.c
++++ b/src/lb/lbbackup.c
+@@ -41,11 +41,30 @@ sb32 lbBackupIsChecksumValid(void)
+ }
+ 
+ // 0x800D45F4
++#ifdef PORT
++/* Online lockstep (netgekko.c, netplay work) unlocks every fighter and feature for the session so both machines build
++ * the same CSS; the player's own masks go to the save, never the session's. */
++extern sb32 syNetGekkoOnlineSaveMasks(u16 *fighter_mask, u8 *unlock_mask);
++#endif
++
+ void lbBackupWrite(void)
+ {
++#ifdef PORT
++    u16 session_fighter_mask = gSCManagerBackupData.fighter_mask;
++    u8 session_unlock_mask = gSCManagerBackupData.unlock_mask;
++    sb32 swapped = syNetGekkoOnlineSaveMasks(&gSCManagerBackupData.fighter_mask, &gSCManagerBackupData.unlock_mask);
++#endif
+     gSCManagerBackupData.checksum = lbBackupCreateChecksum(&gSCManagerBackupData);
+     syDmaWriteSram(&gSCManagerBackupData, ALIGN(sizeof(LBBackupData),  0x0), sizeof(LBBackupData));
+     syDmaWriteSram(&gSCManagerBackupData, ALIGN(sizeof(LBBackupData), 0x10), sizeof(LBBackupData));
++#ifdef PORT
++    if (swapped != FALSE)
++    {
++        gSCManagerBackupData.fighter_mask = session_fighter_mask;
++        gSCManagerBackupData.unlock_mask = session_unlock_mask;
++        gSCManagerBackupData.checksum = lbBackupCreateChecksum(&gSCManagerBackupData);
++    }
++#endif
+ }
+ 
+ // 0x800D4644
+diff --git a/src/sys/netinput.c b/src/sys/netinput.c
+index 428a63b..15cd6a0 100644
+--- a/src/sys/netinput.c
++++ b/src/sys/netinput.c
+@@ -558,6 +558,9 @@ void syNetInputFuncRead(void)
+ 		syNetReplayRollbackTickBoundary();
+ 		syNetGekkoTickBoundary();
+ 		syControllerFuncRead();
++#ifdef PORT
++		syNetGekkoOnlineFixControllers(); /* online session (N2b): the session's players are the connected ports */
++#endif
+ 		if (port_latency_enabled() != FALSE)
+ 		{
+ 			/* SSB64_LATENCY_PULSE: a scripted press on the local pad, before netplay sees it. */
+diff --git a/src/sys/taskman.c b/src/sys/taskman.c
+index bd02a15..e2ce2d7 100644
+--- a/src/sys/taskman.c
++++ b/src/sys/taskman.c
+@@ -1308,9 +1308,37 @@ void syTaskmanRunTask(SYTaskFunction *tfunc)
+ }
+ 
+ // 0x800062B4
++#ifdef PORT
++/* Online menus in input lockstep (netgekko.c, netplay work): while a lockstep session is in a menu phase, every menu
++ * scene reads its pads through netinput (the synced inputs of both players) instead of its own controller function,
++ * and a held tick (the other player's input not here yet) runs nothing, as the VS battle's own gate does. */
++extern sb32 syNetGekkoMenuSyncActive(void);
++extern sb32 syNetGekkoIsStalled(void);
++extern void syNetInputFuncRead(void);
++
++static sb32 syTaskmanMenuSyncRead(void)
++{
++	if (syNetGekkoMenuSyncActive() == FALSE)
++	{
++		sSYTaskmanFuncController();
++		return TRUE;
++	}
++	syNetInputFuncRead();
++
++	return (syNetGekkoIsStalled() != FALSE) ? FALSE : TRUE;
++}
++#endif
++
+ void func_800062B4(SYTaskFunction *tfunc)
+ {
++#ifdef PORT
++	if (syTaskmanMenuSyncRead() == FALSE)
++	{
++		return;
++	}
++#else
+ 	sSYTaskmanFuncController();
++#endif
+ 	tfunc->scene_update();
+ }
+ 
+@@ -1330,7 +1358,14 @@ void func_800062EC(SYTaskFunction *tfunc)
+ // 0x80006350
+ void syTaskmanCommonTaskUpdate(SYTaskFunction *tfunc)
+ {
++#ifdef PORT
++	if (syTaskmanMenuSyncRead() == FALSE)
++	{
++		return;
++	}
++#else
+ 	sSYTaskmanFuncController();
++#endif
+ 	tfunc->scene_update();
+ 
+ 	if (syTaskmanCheckBreakLoop() != FALSE)
+diff --git a/src/sys/utils.c b/src/sys/utils.c
+index 7061bee..3d6a703 100644
+--- a/src/sys/utils.c
++++ b/src/sys/utils.c
+@@ -222,19 +222,28 @@ s32 syUtilsRandIntRange(s32 range)
+ #endif
+ }
+ 
++#ifdef PORT
++/* Online lockstep (netgekko.c, netplay work): the clock differs between the two machines, so while a lockstep session
++ * is up these draw from the synced seed instead. */
++extern sb32 syNetGekkoOnlineActive(void);
++#define SYUTILS_TIME_BYTE() ((syNetGekkoOnlineActive() != FALSE) ? ((u32)syUtilsRandUShort() & 0xFFU) : (u32)osGetTime())
++#else
++#define SYUTILS_TIME_BYTE() ((u32)osGetTime())
++#endif
++
+ u8 syUtilsRandTimeUChar(void)
+ {
+-    return osGetTime();
++    return SYUTILS_TIME_BYTE();
+ }
+ 
+ f32 syUtilsRandTimeFloat(void)
+ {
+-    return (osGetTime() & 0xFF) / 256.0F;
++    return (SYUTILS_TIME_BYTE() & 0xFF) / 256.0F;
+ }
+ 
+ s32 syUtilsRandTimeUCharRange(s32 range)
+ {
+-    return ((s32)(osGetTime() & 0xFF) * range) / 256.0F;
++    return ((s32)(SYUTILS_TIME_BYTE() & 0xFF) * range) / 256.0F;
+ }
+ 
+ void syUtilsSwapMem(u8 *buf1, u8 *buf2, s32 len)

@@ -1,0 +1,291 @@
+{
+ "currentUser": {
+  "id": 1001,
+  "player": {
+   "gamerTag": "Foxy"
+  }
+ },
+ "event": {
+  "id": 101,
+  "slug": "tournament/remix-weekly/event/singles",
+  "name": "Remix Weekly #2",
+  "tournament": {
+   "id": 10,
+   "admins": [
+    {
+     "id": 1000
+    },
+    {
+     "id": 1001
+    }
+   ]
+  },
+  "sets": {
+   "nodes": [
+    {
+     "id": "s1",
+     "state": 1,
+     "fullRoundText": "Winners Round 1",
+     "round": 1,
+     "identifier": "B",
+     "phaseGroup": {
+      "id": 11,
+      "displayIdentifier": "A1",
+      "phase": {
+       "id": 1,
+       "name": "Pools",
+       "phaseOrder": 1
+      }
+     },
+     "slots": [
+      {
+       "entrant": {
+        "id": 201,
+        "name": "Alpha",
+        "participants": [
+         {
+          "user": {
+           "id": 1001
+          },
+          "player": {
+           "gamerTag": "Alpha"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "entrant": {
+        "id": 202,
+        "name": "Beta",
+        "participants": [
+         {
+          "user": {
+           "id": 1002
+          },
+          "player": {
+           "gamerTag": "Beta"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "s2",
+     "state": 3,
+     "fullRoundText": "Winners Round 1",
+     "round": 1,
+     "identifier": "A",
+     "winnerId": 203,
+     "phaseGroup": {
+      "id": 11,
+      "displayIdentifier": "A1",
+      "phase": {
+       "id": 1,
+       "name": "Pools",
+       "phaseOrder": 1
+      }
+     },
+     "slots": [
+      {
+       "entrant": {
+        "id": 203,
+        "name": "Cosmo",
+        "participants": [
+         {
+          "user": {
+           "id": 3003
+          },
+          "player": {
+           "gamerTag": "Cosmo"
+          }
+         }
+        ]
+       },
+       "standing": {
+        "stats": {
+         "score": {
+          "value": 2
+         }
+        }
+       }
+      },
+      {
+       "entrant": {
+        "id": 204,
+        "name": "Dandy",
+        "participants": [
+         {
+          "user": {
+           "id": 3004
+          },
+          "player": {
+           "gamerTag": "Dandy"
+          }
+         }
+        ]
+       },
+       "standing": {
+        "stats": {
+         "score": {
+          "value": 1
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "id": "s3",
+     "state": 1,
+     "fullRoundText": "Winners Final",
+     "round": 2,
+     "identifier": "C",
+     "phaseGroup": {
+      "id": 11,
+      "displayIdentifier": "A1",
+      "phase": {
+       "id": 1,
+       "name": "Pools",
+       "phaseOrder": 1
+      }
+     },
+     "slots": [
+      {
+       "entrant": {
+        "id": 203,
+        "name": "Cosmo",
+        "participants": [
+         {
+          "user": {
+           "id": 3003
+          },
+          "player": {
+           "gamerTag": "Cosmo"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "entrant": null
+      }
+     ]
+    },
+    {
+     "id": "s4",
+     "state": 1,
+     "fullRoundText": "Losers Round 1",
+     "round": -1,
+     "identifier": "D",
+     "phaseGroup": {
+      "id": 11,
+      "displayIdentifier": "A1",
+      "phase": {
+       "id": 1,
+       "name": "Pools",
+       "phaseOrder": 1
+      }
+     },
+     "slots": [
+      {
+       "entrant": {
+        "id": 204,
+        "name": "Dandy",
+        "participants": [
+         {
+          "user": {
+           "id": 3004
+          },
+          "player": {
+           "gamerTag": "Dandy"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "entrant": null
+      }
+     ]
+    },
+    {
+     "id": "s5",
+     "state": 2,
+     "fullRoundText": "Winners Round 1",
+     "round": 1,
+     "identifier": "A",
+     "phaseGroup": {
+      "id": 12,
+      "displayIdentifier": "A2",
+      "phase": {
+       "id": 1,
+       "name": "Pools",
+       "phaseOrder": 1
+      }
+     },
+     "slots": [
+      {
+       "entrant": {
+        "id": 205,
+        "name": "Echo",
+        "participants": [
+         {
+          "user": {
+           "id": 3005
+          },
+          "player": {
+           "gamerTag": "Echo"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "entrant": {
+        "id": 206,
+        "name": "Fable",
+        "participants": [
+         {
+          "user": {
+           "id": 3006
+          },
+          "player": {
+           "gamerTag": "Fable"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "s6",
+     "state": 1,
+     "fullRoundText": "Grand Final",
+     "round": 3,
+     "identifier": "G",
+     "phaseGroup": {
+      "id": 21,
+      "displayIdentifier": "1",
+      "phase": {
+       "id": 2,
+       "name": "Top 8",
+       "phaseOrder": 2
+      }
+     },
+     "slots": [
+      {
+       "entrant": null
+      },
+      {
+       "entrant": null
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

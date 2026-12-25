@@ -1,0 +1,24 @@
+--- a/src/if/ifremixcombometer.c
++++ b/src/if/ifremixcombometer.c
+@@ -552,6 +552,7 @@
+  * Hides the meter of a port that shows a SCORE +/-1 sprite (asm ComboMeter.hide_for_score_sprite_): clears the frame
+  * buffer of its slot in a VS battle.
+  */
++#ifndef SRD_OVERRIDE_ifRemixComboMeterHideForScore /* Sloppi64 twin replaces this score hook */
+ void ifRemixComboMeterHideForScore(s32 port)
+ {
+     IFRemixComboMeter *meter = sIFRemixComboSlots[port];
+@@ -565,6 +566,13 @@
+         meter->frame_buffer = 0;
+     }
+ }
++#else
++extern void ifRemixComboMeterHideForScore(s32 port);
++IFRemixComboMeter *srdBsrScoreMeter(s32 port)
++{
++    return sIFRemixComboSlots[port];
++}
++#endif
+
+ /**
+  * Meter of a port with its combo records (max hits and damage taken, highest combo dealt to each port). The VS stats page

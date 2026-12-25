@@ -1,0 +1,9 @@
+# What the server needs. requirements.txt is the tested, exact set with hashes, made from this file: install that one.
+fastapi>=0.115,<1.0
+pydantic>=2,<3
+uvicorn[standard]>=0.30,<1.0
+argon2-cffi>=23.1,<26.0
+python-multipart>=0.0.9,<1.0
+cryptography>=43
+httpx>=0.27,<1.0
+tzdata>=2024.1  # zoneinfo for the Discord summary time on slim images

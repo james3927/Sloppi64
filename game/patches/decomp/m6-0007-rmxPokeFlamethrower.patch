@@ -1,0 +1,116 @@
+diff --git a/src/if/ifremixannouncer.c b/src/if/ifremixannouncer.c
+--- a/src/if/ifremixannouncer.c
++++ b/src/if/ifremixannouncer.c
+@@ -227,6 +227,71 @@
+     return ifRemixAnnouncerPlayEntry(ifRemixAnnouncerRulesPickStandard(table, ifRemixAnnouncerDraw));
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0007): PokemonAnnouncer.flamethrower_announcement_, split out of the
++ * two flame weapon makers (Fire Flower, which Bowser's neutral special uses too, and Charizard) so that a twin can
++ * replace exactly it. The twin is the N64-verified C with its shim contract: a frame of
++ * saved registers (an srd scratch here), the saved-register image rmxShimRegs_rmxShim_PokeFlamethrower (the twin reads
++ * $v1 from it after announcer_main_) and three context thunks: toggle_announcer_ (nonzero = silent), announcer_main_
++ * (pick and mark a clip of the call in this context, $v0 = 0 and the FGM in $v1 on success; BSR's PlayCall without
++ * its final play) and func_800269C0 (play the FGM, a scalar argument). */
++u32 rmxShimRegs_rmxShim_PokeFlamethrower[32];
++u8 rmxPokeFlamethrowerCall[4];
++
++void rmxPokeFlamethrower(u32 *frame);
++
++s32 rmxPokeFlameToggle(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    return !ifRemixAnnouncerIsActive();
++}
++
++s32 rmxPokeFlameMain(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    IFRemixAnnouncerTable *table;
++    IFRemixAnnouncement *entry;
++
++    if (!ifRemixAnnouncerIsGlobalReady())
++    {
++        return 1;
++    }
++    table = ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallFlamethrower);
++    if (ifRemixAnnouncerRulesIsSpent(table))
++    {
++        return 1;
++    }
++    entry = ifRemixAnnouncerRulesPickStandard(table, ifRemixAnnouncerDraw);
++    if (entry == NULL)
++    {
++        return 1;
++    }
++    entry->timer = entry->duration;
++    entry->used = TRUE;
++    sIFRemixAnnouncerGlobalTimer = IFREMIX_ANNOUNCER_GLOBAL_TIMER;
++    rmxShimRegs_rmxShim_PokeFlamethrower[2] = entry->fgm_id; /* $v1 (make_shim.GPRS order: at v0 v1 ...) */
++    return 0;
++}
++
++void rmxPokeFlamePlay(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    syAudioPlayFGM(a0);
++}
++
++#ifndef SRD_OVERRIDE_rmxPokeFlamethrower /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxPokeFlamethrower(u32 *frame)
++{
++    if (ifRemixAnnouncerIsActive())
++    {
++        ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallFlamethrower);
++    }
++}
++#endif /* SRD_OVERRIDE_rmxPokeFlamethrower */
++
++void srdRmxPokeFlamethrower(void)
++{
++    u32 frame[32] = { 0 };
++
++    rmxPokeFlamethrower(frame);
++}
++
+ sb32 ifRemixAnnouncerPlayName(s32 item_kind)
+ {
+     if (!ifRemixAnnouncerIsGlobalReady())
+diff --git a/src/if/ifremixannouncer.h b/src/if/ifremixannouncer.h
+--- a/src/if/ifremixannouncer.h
++++ b/src/if/ifremixannouncer.h
+@@ -26,6 +26,7 @@
+  * Plays a clip of the table of the call (asm announcer_main_ STANDARD). Returns TRUE when a clip played.
+  */
+ sb32 ifRemixAnnouncerPlayCall(IFRemixAnnouncerCall call);
++void srdRmxPokeFlamethrower(void); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0007) */
+ 
+ /**
+  * Plays the Pokemon name clip of a pokemon item kind (asm announcer_main_ NAME). Returns TRUE when a clip played.
+diff --git a/src/it/itmonster/itlizardon.c b/src/it/itmonster/itlizardon.c
+--- a/src/it/itmonster/itlizardon.c
++++ b/src/it/itmonster/itlizardon.c
+@@ -435,10 +435,7 @@
+     WPStruct *ip;
+ 
+ #ifdef REGION_REMIX
+-    if (ifRemixAnnouncerIsActive())
+-    {
+-        ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallFlamethrower);
+-    }
++    srdRmxPokeFlamethrower(); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0007): PokemonAnnouncer.flamethrower_announcement_ */
+ #endif
+ 
+     if (weapon_gobj == NULL)
+diff --git a/src/it/itcommon/itfflower.c b/src/it/itcommon/itfflower.c
+--- a/src/it/itcommon/itfflower.c
++++ b/src/it/itcommon/itfflower.c
+@@ -330,10 +330,7 @@
+     WPStruct *wp;
+ 
+ #ifdef REGION_REMIX
+-    if (ifRemixAnnouncerIsActive())
+-    {
+-        ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallFlamethrower);
+-    }
++    srdRmxPokeFlamethrower(); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0007): PokemonAnnouncer.flamethrower_announcement_ */
+ #endif
+ 
+     if (weapon_gobj == NULL)

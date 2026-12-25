@@ -1,0 +1,29 @@
+--- a/src/ft/ftremix/ftremixblastzone.c
++++ b/src/ft/ftremix/ftremixblastzone.c
+@@ -63,7 +63,7 @@
+  * Releases the grab of the player, or the capture of the player that holds it, and then the ledge
+  * (Blastzone.asm grab_release_check_).
+  */
+-static void ftRemixBlastZoneGrabReleaseCheck(FTStruct *fp)
++void ftRemixBlastZoneGrabReleaseCheck(FTStruct *fp)
+ {
+     if (fp->catch_gobj != NULL)
+     {
+@@ -79,7 +79,7 @@
+ }
+ 
+ /** Runs the player collision routine (FTStruct.proc_map) to make a grounded player aerial (Blastzone.asm set_aerial_from_grounded). */
+-static void ftRemixBlastZoneSetAerialFromGrounded(GObj *fighter_gobj)
++void ftRemixBlastZoneSetAerialFromGrounded(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ 
+@@ -105,7 +105,7 @@
+  * Keeps the active hitboxes active, so they do not interpolate across the screen during the warp
+  * (Blastzone.asm reset_hitbox_interpolation).
+  */
+-static void ftRemixBlastZoneResetHitboxInterpolation(GObj *fighter_gobj)
++void ftRemixBlastZoneResetHitboxInterpolation(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     s32 i;

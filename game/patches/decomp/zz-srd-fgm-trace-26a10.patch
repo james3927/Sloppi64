@@ -1,0 +1,12 @@
+diff --git a/src/libultra/n_audio/n_env.c b/src/libultra/n_audio/n_env.c
+--- a/src/libultra/n_audio/n_env.c
++++ b/src/libultra/n_audio/n_env.c
+@@ -5345,6 +5345,8 @@ ALWhatever8009EDD0_siz34* func_80026A10_27610(u16 id)
+ #endif
+   g_port_current_is_voice = (id >= 0x135) ? 1 : 0; // LUS: Tag the thread!
+ 
++  extern void syNetSyncNoteFgm(unsigned int kind, unsigned int fgm_id);
++  syNetSyncNoteFgm(3, id); /* Sloppi64: per-tick fgm column for positional FGM */
+   if (id >= D_8009EDD0_406D0.fgm_ucode_count)
+   {
+     return NULL;

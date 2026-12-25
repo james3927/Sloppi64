@@ -1,0 +1,27 @@
+diff --git a/src/ft/ftremix/falco/ftremixfalco.c b/src/ft/ftremix/falco/ftremixfalco.c
+--- a/src/ft/ftremix/falco/ftremixfalco.c
++++ b/src/ft/ftremix/falco/ftremixfalco.c
+@@ -19,5 +19,5 @@
+ #define PHANTASM_Y_SPEED_INITIAL 50.0F
+ #define PHANTASM_SLOW_FALL_ACCEL 1.6015625F    /* 0x3FCD0000 */
+-#define PHANTASM_LANDING_LAG 0.349609375F      /* 0x3EB30000 */
++#define PHANTASM_LANDING_LAG 0.3503125011920929F /* 0x3EB35C29 after ori at 0x8053F65C */
+ 
+ enum
+diff --git a/src/ft/ftremix/mewtwo/ftremixmewtwousp.c b/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
+--- a/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
++++ b/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
+@@ -23,5 +23,6 @@
+ #define MTWO_USP_MOVE_SPEED 128.0F
+ #define MTWO_USP_DEFAULT_ANGLE 1.5707964F      /* 0x3FC90FDB, pi / 2 */
+ #define MTWO_USP_LANDING_LAG 1.2307693F        /* 0x3F9D89D9 */
++#define MTWO_USP_COLLISION_LAG 1.2229567766189575F /* 0x3F9C89D9 after signed addiu at 0x8055AB40 */
+ #define MTWO_USP_MOVE_TICS 12
+ #define MTWO_USP_MIN_STICK_MAGNITUDE 11
+@@ -346,5 +347,5 @@
+     {
+         ftCommonCliffCatchSetStatus(fighter_gobj);
+     }
+-    else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, MTWO_USP_LANDING_LAG);
++    else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, MTWO_USP_COLLISION_LAG);
+ }

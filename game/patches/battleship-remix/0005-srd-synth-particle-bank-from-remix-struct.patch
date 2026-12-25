@@ -1,0 +1,37 @@
+diff --git a/port/remix/remix_roster.cpp b/port/remix/remix_roster.cpp
+index bf4ca53..eb82cda 100644
+--- a/port/remix/remix_roster.cpp
++++ b/port/remix/remix_roster.cpp
+@@ -325,7 +325,16 @@ SynthFighterPtr buildSynthFighter(const std::vector<uint8_t> &bytes, int remixId
+         return nullptr;
+     }
+ 
+-    const PortSynthFtSpec spec = makeSpec(record, mainmotion, submotion);
++    PortSynthFtSpec spec = makeSpec(record, mainmotion, submotion);
++    /* Remix character struct 0x4C..0x5C (Character.asm define_character, copy_gfx_parameters). */
++    const RemixVariantType variant = kRemixRoster[index].variant_type;
++    if (remixId == REMIX_ID_DEDEDE) {
++        spec.gfx_source_fkind = 8; /* copy_gfx_parameters(DEDEDE, KIRBY) */
++    } else if (variant == REMIX_VARIANT_J || variant == REMIX_VARIANT_E) {
++        spec.gfx_source_fkind = parentFkind;
++    } else {
++        spec.gfx_source_fkind = -1;
++    }
+     auto synth = std::make_unique<SynthFighter>();
+     synth->remix_id = remixId;
+     synth->ft_data.reset(port_fighter_synth_ft_create(parentFkind, &spec));
+diff --git a/port/remix/remix_synth_ft.h b/port/remix/remix_synth_ft.h
+index 186f1af..b565907 100644
+--- a/port/remix/remix_synth_ft.h
++++ b/port/remix/remix_synth_ft.h
+@@ -37,6 +37,10 @@ typedef struct PortSynthFtSpec {
+     uint32_t mainmotion_count;
+     const PortSynthMotion *submotion;
+     uint32_t submotion_count;
++    /* Sloppi64: whose particle bank the fighter loads at match setup (Remix character struct 0x4C..0x5C):
++     * -1 none (the struct's ROM range is 0, as for every define_character clone), else a vanilla fkind whose
++     * p_particle global and ROM range are used (J/E variants: the parent's; Dedede: Kirby's, copy_gfx_parameters). */
++    int32_t gfx_source_fkind;
+ } PortSynthFtSpec;
+ 
+ /* Builds an FTData that clones parent_fkind's FTData, overridden by spec.

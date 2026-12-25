@@ -1,0 +1,17 @@
+--- a/src/ft/ftremix/ftremixentry.c
++++ b/src/ft/ftremix/ftremixentry.c
+@@ -394,6 +394,14 @@
+     FTRemixEntryEffect effect = ((fp->fkind == REMIX_ID_SONIC) && (fp->status_vars.common.entry.lr == +1)) ?
+                                  nFTRemixEntryEffectDonkeyBarrelRight : nFTRemixEntryEffectDonkeyBarrel;
+ 
++    /* The Sonic barrel branch reads lr, then clears it in the delay slot
++     * at 0x8053BE2C on both paths, before allocation. Keep the saved
++     * entry direction for the common appear update to restore. */
++    if (fp->fkind == REMIX_ID_SONIC)
++    {
++        fp->lr = 0;
++    }
++
+     if (ftRemixEntryBeginEffect(fp, &dEFManagerDonkeyEntryTaruEffectDesc, nFTKindDonkey, effect, &saved) != FALSE)
+     {
+         ftRemixSizeEntryTopJoint(efManagerDonkeyEntryTaruMakeEffect(&fp->entry_pos), fp);

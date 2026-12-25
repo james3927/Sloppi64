@@ -1,0 +1,81 @@
+diff --git a/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c b/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
+index 03ed722..f08063d 100644
+--- a/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
++++ b/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
+@@ -270,24 +270,35 @@ void ftKirbyCopySamusSpecialNEndProcUpdate(GObj *fighter_gobj)
+             {
+                 f32 recoil_base = FTKIRBY_COPYSAMUS_CHARGE_RECOIL_BASE;
+                 f32 recoil_y_step = -FTKIRBY_COPYSAMUS_CHARGE_RECOIL_BASE;
++                s32 recoil_count = fp->passive_vars.kirby.copysamus_charge_recoil;
+ 
+-                ftRemixKirbyMewtwoNGetShootRecoil(fp, &recoil_base, &recoil_y_step);
++                ftRemixKirbyMewtwoNGetShootRecoil(fp, &recoil_base, &recoil_y_step, &recoil_count);
+ 
+                 fp->physics.vel_air.x = ((FTKIRBY_COPYSAMUS_CHARGE_RECOIL_MUL * charge_recoil_x) + recoil_base) * -fp->lr;
+ 
+-                charge_recoil_y = charge_recoil_x + FTKIRBY_COPYSAMUS_CHARGE_RECOIL_ADD + (fp->passive_vars.kirby.copysamus_charge_recoil * recoil_y_step);
++                charge_recoil_y = charge_recoil_x + FTKIRBY_COPYSAMUS_CHARGE_RECOIL_ADD + (recoil_count * recoil_y_step);
++
++                /* 0x80157448 bc1fl: when the y speed is kept, the delay slot stores the v0 the hook loaded, plus 1; when it is
++                 * replaced, v0 is reloaded from 0x0AE4 first. Vanilla v0 is the count either way. */
++                if (fp->physics.vel_air.y < charge_recoil_y)
++                {
++                    fp->physics.vel_air.y = charge_recoil_y;
++                    fp->passive_vars.kirby.copysamus_charge_recoil++;
++                }
++                else fp->passive_vars.kirby.copysamus_charge_recoil = recoil_count + 1;
+             }
+-#else
++#endif
++#ifndef REGION_REMIX
+             fp->physics.vel_air.x = ((FTKIRBY_COPYSAMUS_CHARGE_RECOIL_MUL * charge_recoil_x) + FTKIRBY_COPYSAMUS_CHARGE_RECOIL_BASE) * -fp->lr;
+ 
+             charge_recoil_y = charge_recoil_x + FTKIRBY_COPYSAMUS_CHARGE_RECOIL_ADD + (fp->passive_vars.kirby.copysamus_charge_recoil * -FTKIRBY_COPYSAMUS_CHARGE_RECOIL_BASE);
+-#endif
+ 
+             if (fp->physics.vel_air.y < charge_recoil_y)
+             {
+                 fp->physics.vel_air.y = charge_recoil_y;
+             }
+             fp->passive_vars.kirby.copysamus_charge_recoil++;
++#endif
+         }
+         else fp->physics.vel_ground.x = -((FTKIRBY_COPYSAMUS_CHARGE_RECOIL_MUL * (fp->passive_vars.kirby.copysamus_charge_level + 1)) + FTKIRBY_COPYSAMUS_CHARGE_RECOIL_BASE);
+         
+diff --git a/src/ft/ftremix/ftremixkirbyhooks.h b/src/ft/ftremix/ftremixkirbyhooks.h
+index 2ee11d3..63e71dd 100644
+--- a/src/ft/ftremix/ftremixkirbyhooks.h
++++ b/src/ft/ftremix/ftremixkirbyhooks.h
+@@ -89,7 +89,7 @@ sb32 ftRemixKirbyMewtwoNGetBallPosition(FTStruct *fp, Vec3f *pos);
+  * @param recoil_base In: vanilla base. Out: base for the Mewtwo power.
+  * @param recoil_y_step In: vanilla y step. Out: step for the Mewtwo power.
+  */
+-void ftRemixKirbyMewtwoNGetShootRecoil(FTStruct *fp, f32 *recoil_base, f32 *recoil_y_step);
++void ftRemixKirbyMewtwoNGetShootRecoil(FTStruct *fp, f32 *recoil_base, f32 *recoil_y_step, s32 *recoil_count);
+ 
+ #endif
+ 
+diff --git a/src/ft/ftremix/ftremixkirbysamus.c b/src/ft/ftremix/ftremixkirbysamus.c
+index b7c5afa..9a09e56 100644
+--- a/src/ft/ftremix/ftremixkirbysamus.c
++++ b/src/ft/ftremix/ftremixkirbysamus.c
+@@ -85,7 +85,7 @@ sb32 ftRemixKirbyMewtwoNGetBallPosition(FTStruct *fp, Vec3f *pos)
+     return TRUE;
+ }
+ 
+-void ftRemixKirbyMewtwoNGetShootRecoil(FTStruct *fp, f32 *recoil_base, f32 *recoil_y_step)
++void ftRemixKirbyMewtwoNGetShootRecoil(FTStruct *fp, f32 *recoil_base, f32 *recoil_y_step, s32 *recoil_count)
+ {
+     if (fp->passive_vars.kirby.copy_id != REMIX_ID_MTWO)
+     {
+@@ -93,6 +93,10 @@ void ftRemixKirbyMewtwoNGetShootRecoil(FTStruct *fp, f32 *recoil_base, f32 *reco
+     }
+     *recoil_base += FTREMIX_KIRBYSAMUS_MEWTWO_RECOIL_PER_LEVEL * fp->passive_vars.kirby.copysamus_charge_level;
+     *recoil_y_step = FTREMIX_KIRBYSAMUS_MEWTWO_RECOIL_Y_STEP;
++    /* Sloppi64: kirby_shoot_velocity_patch_ replays "lw v0, 0x0AE0(s0)" as the original line, copied from the
++     * Mewtwo hook where 0x0AE0 is the shot count. For Kirby 0x0AE0 is the charge level (the count is 0x0AE4), so the y
++     * recoil steps by the charge level (M3 group mtwo-vy5: N64 vy 5 or 10 lower). */
++    *recoil_count = fp->passive_vars.kirby.copysamus_charge_level;
+ }
+ 
+ #endif

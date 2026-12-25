@@ -1,0 +1,133 @@
+diff --git a/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c b/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c
+index 4287706..85911c8 100644
+--- a/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c
++++ b/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c
+@@ -92,6 +92,10 @@ void ftKirbyCopyMarioSpecialAirNProcMap(GObj *fighter_gobj)
+     mpCommonProcFighterLanding(fighter_gobj, ftKirbyCopyMarioSpecialAirNSwitchStatusGround);
+ }
+ 
++#if defined(PORT) && defined(REGION_REMIX)
++extern void wpRemixMarioFireballSetCapsuleArmed(FTStruct *fp, sb32 is_armed);
++#endif
++
+ // 0x80156ABC
+ void ftKirbyCopyMarioSpecialAirNSwitchStatusGround(GObj *fighter_gobj)
+ {
+@@ -102,6 +106,9 @@ void ftKirbyCopyMarioSpecialAirNSwitchStatusGround(GObj *fighter_gobj)
+     ftMainSetStatus(fighter_gobj, FTKIRBY_COPYMARIO_FIREBALL_CHECK_FTKIND(fp, nFTKirbyStatusCopyMarioSpecialN, nFTKirbyStatusCopyLuigiSpecialN), fighter_gobj->anim_frame, 1.0F, FTSTATUS_PRESERVE_COLANIM);
+ 
+     fp->proc_accessory = ftKirbyCopyMarioSpecialNProcAccessory;
++#if defined(PORT) && defined(REGION_REMIX)
++    wpRemixMarioFireballSetCapsuleArmed(fp, FALSE);
++#endif
+ }
+ 
+ // 0x80156B38
+@@ -116,6 +123,9 @@ void ftKirbyCopyMarioSpecialNSwitchStatusAir(GObj *fighter_gobj)
+     ftPhysicsClampAirVelXMax(fp);
+ 
+     fp->proc_accessory = ftKirbyCopyMarioSpecialNProcAccessory;
++#if defined(PORT) && defined(REGION_REMIX)
++    wpRemixMarioFireballSetCapsuleArmed(fp, FALSE);
++#endif
+ }
+ 
+ // 0x80156BB8
+@@ -125,4 +135,7 @@ void ftKirbyCopyMarioSpecialNInitStatusVars(GObj *fighter_gobj)
+ 
+     fp->motion_vars.flags.flag0 = 0;
+     fp->proc_accessory = ftKirbyCopyMarioSpecialNProcAccessory;
++#if defined(PORT) && defined(REGION_REMIX)
++    wpRemixMarioFireballSetCapsuleArmed(fp, TRUE);
++#endif
+ }
+diff --git a/src/ft/ftchar/ftmario/ftmariospecialn.c b/src/ft/ftchar/ftmario/ftmariospecialn.c
+index 0e3b02a..94affb5 100644
+--- a/src/ft/ftchar/ftmario/ftmariospecialn.c
++++ b/src/ft/ftchar/ftmario/ftmariospecialn.c
+@@ -83,6 +83,10 @@ void ftMarioSpecialAirNProcMap(GObj *fighter_gobj)
+     mpCommonProcFighterLanding(fighter_gobj, ftMarioSpecialAirNSwitchStatusGround);
+ }
+ 
++#if defined(PORT) && defined(REGION_REMIX)
++extern void wpRemixMarioFireballSetCapsuleArmed(FTStruct *fp, sb32 is_armed);
++#endif
++
+ // 0x80155F4C
+ void ftMarioSpecialAirNSwitchStatusGround(GObj *fighter_gobj)
+ {
+@@ -93,6 +97,9 @@ void ftMarioSpecialAirNSwitchStatusGround(GObj *fighter_gobj)
+     ftMainSetStatus(fighter_gobj, nFTMarioStatusSpecialN, fighter_gobj->anim_frame, 1.0F, FTSTATUS_PRESERVE_COLANIM);
+ 
+     fp->proc_accessory = ftMarioSpecialNProcAccessory;
++#if defined(PORT) && defined(REGION_REMIX)
++    wpRemixMarioFireballSetCapsuleArmed(fp, FALSE);
++#endif
+ }
+ 
+ // 0x80155FA0
+@@ -105,6 +112,9 @@ void ftMarioSpecialNSwitchStatusAir(GObj *fighter_gobj)
+     ftPhysicsClampAirVelXMax(fp);
+ 
+     fp->proc_accessory = ftMarioSpecialNProcAccessory;
++#if defined(PORT) && defined(REGION_REMIX)
++    wpRemixMarioFireballSetCapsuleArmed(fp, FALSE);
++#endif
+ }
+ 
+ // 0x80155FFC
+@@ -114,4 +124,7 @@ void ftMarioSpecialNInitStatusVars(GObj *fighter_gobj)
+ 
+     fp->motion_vars.flags.flag0 = FALSE;
+     fp->proc_accessory = ftMarioSpecialNProcAccessory;
++#if defined(PORT) && defined(REGION_REMIX)
++    wpRemixMarioFireballSetCapsuleArmed(fp, TRUE);
++#endif
+ }
+diff --git a/src/wp/wpmario/wpmarioremixfireball.c b/src/wp/wpmario/wpmarioremixfireball.c
+index 4858489..7aab2ad 100644
+--- a/src/wp/wpmario/wpmarioremixfireball.c
++++ b/src/wp/wpmario/wpmarioremixfireball.c
+@@ -59,16 +59,41 @@ void **wpRemixMarioFireballFile(s32 file_fkind)
+     return port_fighter_data(file_fkind)->p_file_special1;
+ }
+ 
++/*
++ * fireball.asm load_capsule_subroutine_ hooks only the special N init (0x80156000 in ftMarioSpecialNInitStatusVars;
++ * Kirby 0x80156BBC): it installs capsule_subroutine_, which rolls the palette into struct_capsule / struct_drl +0x2C
++ * before the fireball is made. The air/ground switch functions put the vanilla accessory back, so a capsule thrown after
++ * a switch rolls nothing and keeps the palette of the last roll into that struct (krec2-260628-91-m2 tick 721,
++ * p3-drm 1809). Armed per port by the init, disarmed by the switches; the last palette per struct starts at the asm's 0.
++ */
++static sb32 sWPRemixMarioFireballCapsuleArmed[MAXCONTROLLERS];
++static s32 sWPRemixMarioFireballLastPalette[2]; /* struct_capsule (base 0), struct_drl (base 3) */
++
++void wpRemixMarioFireballSetCapsuleArmed(FTStruct *fp, sb32 is_armed)
++{
++    if (fp->player < MAXCONTROLLERS)
++    {
++        sWPRemixMarioFireballCapsuleArmed[fp->player] = is_armed;
++    }
++}
++
+ /* Capsule palette: random index in [palette_base, palette_base + palette_range). Kirby uses its hat instead of the entry. */
+ s32 wpRemixMarioFireballPaletteId(FTStruct *fp, s32 palette_base, s32 palette_range)
+ {
+     s32 base = palette_base;
++    s32 slot;
+ 
+     if ((fp->fkind == REMIX_ID_KIRBY) || (fp->fkind == REMIX_ID_JKIRBY))
+     {
+         base = (*ftRemixFighterKirbyHat(fp) == WP_REMIX_KIRBY_DRM_HAT) ? 0 : 3;
+     }
+-    return base + syUtilsRandIntRange(palette_range);
++    slot = (base == 0) ? 0 : 1;
++
++    if ((fp->player < MAXCONTROLLERS) && (sWPRemixMarioFireballCapsuleArmed[fp->player] != FALSE))
++    {
++        sWPRemixMarioFireballLastPalette[slot] = base + syUtilsRandIntRange(palette_range);
++    }
++    return sWPRemixMarioFireballLastPalette[slot];
+ }
+ 
+ /* Banjo's egg does not die on bounce: 20.0 when it is free of map contact, -1280.0 (never dies) otherwise. */

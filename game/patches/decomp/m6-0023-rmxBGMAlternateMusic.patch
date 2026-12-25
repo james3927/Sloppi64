@@ -1,0 +1,124 @@
+diff --git a/src/gr/grremix/grremixstagebgm.c b/src/gr/grremix/grremixstagebgm.c
+--- a/src/gr/grremix/grremixstagebgm.c
++++ b/src/gr/grremix/grremixstagebgm.c
+@@ -102,25 +102,56 @@
+     return sGRRemixStageBgmPreviousPick;
+ }
+ 
+-u32 grRemixGetStageBGM(s32 gkind, u32 file_bgm)
++/*
++ * Sloppi64 M6 seam (pc/patches/decomp/m6-0023): BGM.alternate_music_ as a boundary. The twin (pc/twins/rmxBGMAlternateMusic.c) keeps the
++ * N64 shape: it reads the stage file word +0x7C (here a native image holding the scene's song), the stage tables as
++ * native s16 images (only this stage's entries are filled), the Salty toggle as a word image, and makes its five calls
++ * (four C-button checks on every controller, the 0..99 roll) through the functions below with a register image. It
++ * writes BGM.default_track, BGM.current_track (BSR's previous pick, read again by a Salty Runback), the song and
++ * BGM.random_disabled (its frame word 7). Default: BSR's own rules, on the same images.
++ */
++#define SRD_BGM_STAGES 256
++s16 gSRDBgmDefaultMusicImage[SRD_BGM_STAGES];
++s16 gSRDBgmAltMusicImage[SRD_BGM_STAGES][4];
++u8 gSRDBgmStageFileImage[0x80];
++s32 gSRDBgmDefaultTrack;
++s32 gSRDBgmRandomDisabled;
++u32 gSRDBgmPreserveSaltyImage[2];
++s32 gSRDBgmIsSaltyRunback;
++u32 rmxShimRegs_rmxShim_BGMAlternateMusic[32];
++
++void rmxBGMAlternateMusic(u32 *frame);
++
++static s32 srdBgmHeld(u32 mask)
+ {
+-    sb32 salty_runback = gmRemixGameEndIsSaltyRunback();
++    return (grRemixStageBgmReadHeldButtons() & mask) != 0;
++}
++s32 rmxBGMCheckButtons8(u32 a0, u32 a1, u32 a2, u32 a3) { return srdBgmHeld(a0); }
++s32 rmxBGMCheckButtons2(u32 a0, u32 a1, u32 a2, u32 a3) { return srdBgmHeld(a0); }
++s32 rmxBGMCheckButtons1(u32 a0, u32 a1, u32 a2, u32 a3) { return srdBgmHeld(a0); }
++s32 rmxBGMCheckButtons4(u32 a0, u32 a1, u32 a2, u32 a3) { return srdBgmHeld(a0); }
++s32 rmxBGMRandom(u32 a0, u32 a1, u32 a2, u32 a3) { return syUtilsRandIntRange((s32)a0); }
++
++void *srdBsrBgmDefaultMusic(void) { return gSRDBgmDefaultMusicImage; }
++void *srdBsrBgmAltMusic(void) { return gSRDBgmAltMusicImage; }
++void *srdBsrBgmStageFile(void) { static u8 *p = gSRDBgmStageFileImage; return &p; }
++void *srdBsrBgmDefaultTrack(void) { return &gSRDBgmDefaultTrack; }
++void *srdBsrBgmCurrentTrack(void) { return &sGRRemixStageBgmPreviousPick; }
++void *srdBsrBgmRandomDisabled(void) { return &gSRDBgmRandomDisabled; }
++void *srdBsrBgmPreserveSalty(void) { return gSRDBgmPreserveSaltyImage; }
++void *srdBsrBgmIsSaltyRunback(void) { return &gSRDBgmIsSaltyRunback; }
++
++#ifndef SRD_OVERRIDE_rmxBGMAlternateMusic /* the twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxBGMAlternateMusic(u32 *frame)
++{
++    s32 gkind = gSCManagerBattleState->gkind;
+     s32 alternates[GMREMIX_BGM_ALT_SLOTS];
+     s32 forced_slot = gmRemixBgmStageRulesCButtonSlot(grRemixStageBgmReadHeldButtons());
+-    s32 preserved_track = grRemixStageBgmGetPreservedTrack(salty_runback);
+-    u32 default_track;
++    s32 preserved_track = grRemixStageBgmGetPreservedTrack(gSRDBgmIsSaltyRunback);
++    u32 default_track = grRemixGetStageDefaultTrack(gkind, *(u32*)(gSRDBgmStageFileImage + 0x7C));
+     s32 roll = 0;
+     GMRemixBgmStagePick pick;
+ 
+-    if (grRemixStageBgmAppliesToScene() == FALSE)
+-    {
+-        return file_bgm;
+-    }
+-    if (gSCManagerSceneData.scene_curr == nSCKindAutoDemo)
+-    {
+-        file_bgm = gmRemixBgmStageRulesDemoTrack(file_bgm);
+-    }
+-    default_track = grRemixGetStageDefaultTrack(gkind, file_bgm);
+     grRemixGetStageAlternateTracks(gkind, alternates);
+ 
+     if (gmRemixBgmStageRulesNeedsRoll(forced_slot, preserved_track))
+@@ -129,6 +160,50 @@
+     }
+     pick = gmRemixBgmStageRulesPick(default_track, alternates, forced_slot, preserved_track, roll);
+     sGRRemixStageBgmPreviousPick = pick.track;
++    gSRDBgmDefaultTrack = default_track;
++    *(s32*)(gSRDBgmStageFileImage + 0x7C) = pick.track;
++    gSRDBgmRandomDisabled = pick.random_disabled;
++}
++#endif /* SRD_OVERRIDE_rmxBGMAlternateMusic */
++
++static void srdBsrBgmAlternateMusic(s32 gkind, u32 file_bgm, sb32 salty_runback, u32 *default_track, GMRemixBgmStagePick *pick)
++{
++    u32 frame[8] = { 0 };
++    s32 alternates[GMREMIX_BGM_ALT_SLOTS];
++    s32 slot;
++
++    gSRDBgmDefaultMusicImage[gkind & (SRD_BGM_STAGES - 1)] = (s16)grRemixGetDefaultMusicTrack(gkind);
++    grRemixGetStageAlternateTracks(gkind, alternates);
++    for (slot = 0; slot < 4; slot++)
++    {
++        gSRDBgmAltMusicImage[gkind & (SRD_BGM_STAGES - 1)][slot] = (slot < GMREMIX_BGM_ALT_SLOTS) ? (s16)alternates[slot] : -1;
++    }
++    *(u32*)(gSRDBgmStageFileImage + 0x7C) = file_bgm;
++    gSRDBgmPreserveSaltyImage[1] = gmRemixToggle(preserve_salty_song);
++    gSRDBgmIsSaltyRunback = salty_runback;
++
++    rmxBGMAlternateMusic(frame);
++
++    *default_track = gSRDBgmDefaultTrack;
++    pick->track = *(s32*)(gSRDBgmStageFileImage + 0x7C);
++    pick->random_disabled = gSRDBgmRandomDisabled;
++}
++
++u32 grRemixGetStageBGM(s32 gkind, u32 file_bgm)
++{
++    sb32 salty_runback = gmRemixGameEndIsSaltyRunback();
++    u32 default_track;
++    GMRemixBgmStagePick pick;
++
++    if (grRemixStageBgmAppliesToScene() == FALSE)
++    {
++        return file_bgm;
++    }
++    if (gSCManagerSceneData.scene_curr == nSCKindAutoDemo)
++    {
++        file_bgm = gmRemixBgmStageRulesDemoTrack(file_bgm);
++    }
++    srdBsrBgmAlternateMusic(gkind, file_bgm, salty_runback, &default_track, &pick); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0023) */
+ 
+     if (pick.random_disabled == 0)
+     {

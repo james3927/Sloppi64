@@ -1,0 +1,15 @@
+diff --git a/internal/ws/version.go b/internal/ws/version.go
+index 69f19b7..5660719 100644
+--- a/internal/ws/version.go
++++ b/internal/ws/version.go
+@@ -17,6 +17,10 @@ func isSupportedClientVersion(raw string, min config.ReleaseVersion) bool {
+ 	if strings.HasPrefix(version, "vdev-") {
+ 		return true
+ 	}
++	// Sloppi64 clients name themselves "sloppi64..." and ship with the server they talk to.
++	if strings.HasPrefix(version, "sloppi64") {
++		return true
++	}
+ 	v, ok := config.ParseReleaseVersion(version)
+ 	return ok && !v.Less(min)
+ }

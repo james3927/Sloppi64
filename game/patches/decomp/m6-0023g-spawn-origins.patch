@@ -1,0 +1,59 @@
+--- a/src/ft/ftremix/wolf/ftremixwolf.c
++++ b/src/ft/ftremix/wolf/ftremixwolf.c
+@@ -237,6 +237,24 @@
+     wpMainVelSetModelPitch(blaster_gobj);
+ }
+
++#ifdef SRD_OVERRIDE_ftRemixWolfSpecialNProcUpdate
++/* The verified WolfNSP.main already resolved the hand joint. Use that position once. */
++void srdBsrWolfNSPProjectileStageSetting(GObj *fighter_gobj, Vec3f *origin)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++    WPDesc blaster_desc;
++    GObj *blaster_gobj;
++
++    ftRemixWolfSpecialNFillBlasterDesc(&blaster_desc, fp);
++    blaster_gobj = wpManagerMakeWeapon(fighter_gobj, &blaster_desc, origin, WEAPON_FLAG_COLLPROJECT);
++    if (blaster_gobj == NULL)
++    {
++        return;
++    }
++    ftRemixWolfBlasterInit(blaster_gobj, fp);
++}
++#endif
++
+ /* WolfNSP.projectile_stage_setting: spawns one blaster at the hand joint. */
+ static void ftRemixWolfSpecialNCreateBlaster(GObj *fighter_gobj, FTStruct *fp)
+ {
+--- a/src/ft/ftremix/banjo/ftremixbanjonsp.c
++++ b/src/ft/ftremix/banjo/ftremixbanjonsp.c
+@@ -417,6 +417,29 @@
+     ftRemixBanjoNSPInitEgg(egg_gobj, fp, props);
+ }
+
++/* The verified shoot callbacks already applied the head offset and cleared Z. */
++#ifdef SRD_OVERRIDE_ftRemixBanjoNSPShootForwardProcUpdate
++void srdBsrBanjoNSPForwardEgg(GObj *fighter_gobj, Vec3f *origin)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++    WPDesc egg_desc;
++
++    ftRemixBanjoNSPFillEggDesc(&egg_desc, fp, ftRemixBanjoNSPForwardEggProcUpdate, itLGunWeaponAmmoProcMap);
++    ftRemixBanjoNSPCreateEgg(fighter_gobj, fp, origin, &egg_desc, &sFTRemixBanjoForwardEggProps);
++}
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixBanjoNSPShootBackwardProcUpdate
++void srdBsrBanjoNSPBackwardEgg(GObj *fighter_gobj, Vec3f *origin)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++    WPDesc egg_desc;
++
++    ftRemixBanjoNSPFillEggDesc(&egg_desc, fp, ftRemixBanjoNSPBackwardEggProcUpdate, wpMarioFireballProcMap);
++    ftRemixBanjoNSPCreateEgg(fighter_gobj, fp, origin, &egg_desc, &sFTRemixBanjoBackwardEggProps);
++}
++#endif
++
+ /* Forward egg spawn: starts at Kazooie's head, offset left by 40 units, and lower by 160 units for non-Banjo fighters. */
+ static void ftRemixBanjoNSPSpawnForwardEgg(GObj *fighter_gobj, FTStruct *fp)
+ {

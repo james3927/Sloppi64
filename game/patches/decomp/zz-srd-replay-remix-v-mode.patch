@@ -1,0 +1,24 @@
+diff --git a/src/sys/netreplay.c b/src/sys/netreplay.c
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -495,6 +495,7 @@
+ #define SYNETREPLAY_REMIX_SETTINGS_MAX 4096U
+ 
+ extern void ftRemixSonicSetClassic(s32 player, sb32 is_classic);
++extern s32 gMNVSModeRemixMode;
+ extern void remix_toggle_set_runtime(u32 entry_addr, s32 value);
+ extern s32 remix_toggle_get_runtime(u32 entry_addr, s32 *value);
+ #define SYNETREPLAY_EXT_TAG_REMIX_PANEL 3U
+@@ -553,6 +554,12 @@
+ 			applied++;
+ 			continue;
+ 		}
++		if (pair[0] == 0x804F7568U)
++		{
++			gMNVSModeRemixMode = (s32)pair[1];
++			applied++;
++			continue;
++		}
+ 		if (remix_toggle_get_runtime(pair[0], &held) != 0)
+ 		{
+ 			env_kept++;

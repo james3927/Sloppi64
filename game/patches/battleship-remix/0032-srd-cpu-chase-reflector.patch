@@ -1,0 +1,25 @@
+diff --git a/tests/remix/test_ai_reflect_rules.c b/tests/remix/test_ai_reflect_rules.c
+--- a/tests/remix/test_ai_reflect_rules.c
++++ b/tests/remix/test_ai_reflect_rules.c
+@@ -96,11 +96,11 @@
+     CHECK_EQ(0, ftRemixAiReflectRulesIsAbsorbAction(FTREMIX_AI_REFLECT_KIND_FOX, 0x0FE));
+ }
+
+-static void testNspCandidateYieldsOnlyForChaseAgainstReflectors(void)
++static void testReflectorFlagBypassesChaseVeto(void)
+ {
+-    CHECK_TRUE(ftRemixAiReflectRulesSkipsNspCandidate(1, 1));
++    CHECK_EQ(0, ftRemixAiReflectRulesSkipsNspCandidate(1, 1));
+     CHECK_EQ(0, ftRemixAiReflectRulesSkipsNspCandidate(1, 0));
+-    CHECK_EQ(0, ftRemixAiReflectRulesSkipsNspCandidate(0, 1));
++    CHECK_TRUE(ftRemixAiReflectRulesSkipsNspCandidate(0, 1));
+     CHECK_EQ(0, ftRemixAiReflectRulesSkipsNspCandidate(0, 0));
+ }
+
+@@ -117,5 +117,5 @@
+     RUN_TEST(testMaintainKindMapsTheRemixReflectors);
+     RUN_TEST(testApplyKindSkipsNLucasLikeTheAsm);
+     RUN_TEST(testAbsorbActionRanges);
+-    RUN_TEST(testNspCandidateYieldsOnlyForChaseAgainstReflectors);
++    RUN_TEST(testReflectorFlagBypassesChaseVeto);
+ }

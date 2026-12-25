@@ -1,0 +1,28 @@
+diff --git a/src/it/itremix/itremixbasketball.c b/src/it/itremix/itremixbasketball.c
+--- a/src/it/itremix/itremixbasketball.c
++++ b/src/it/itremix/itremixbasketball.c
+@@ -288,5 +288,23 @@
+     return &slot->vars;
+ }
+-
++
++#if defined(SRD_OVERRIDE_itMapCheckCollideAllRebound) || defined(SRD_OVERRIDE_itProcessProcHitCollisions)
++/* Both twins and the port's fire, restore and sound paths share these four words. */
++void *srdBsrBasketballWord(void *item, unsigned int n64_off)
++{
++    GObj *gobj = item;
++
++    if (gobj == NULL || itGetStruct(gobj)->kind != ITREMIX_BASKETBALL_KIND) return NULL;
++    switch (n64_off)
++    {
++    case 0x1D4: return &itRemixBasketballGetVars(gobj)->is_fire;
++    case 0x1DC: return &itRemixBasketballGetVars(gobj)->bounce_x_offset;
++    case 0x1E0: return &itRemixBasketballGetVars(gobj)->bounce_y_offset;
++    case 0x1E4: return &itRemixBasketballGetVars(gobj)->is_bounce_scaled;
++    default: return NULL;
++    }
++}
++#endif
++
+ /**
+  * Smashketball.type read: TRUE when the mode is soccer.

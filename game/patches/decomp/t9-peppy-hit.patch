@@ -1,0 +1,14 @@
+diff --git a/src/ft/ftremix/peppy/ftremixpeppynsp.c b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+--- a/src/ft/ftremix/peppy/ftremixpeppynsp.c
++++ b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+@@ -583,5 +583,10 @@
+ static sb32 ftRemixPeppyNSPLaserProcHit(GObj *weapon_gobj)
+ {
++#ifdef SRD_OVERRIDE_rmxPeppyNSPCreateOrangeBlastGfx
++    extern s32 rmxPeppyNSPBlasterProjectileCollision(GObj *);
++    return rmxPeppyNSPBlasterProjectileCollision(weapon_gobj);
++#else
+     ftRemixPeppyNSPCreateBlastGfx(&DObjGetStruct(weapon_gobj)->translate.vec.f);
+     return TRUE;
++#endif
+ }

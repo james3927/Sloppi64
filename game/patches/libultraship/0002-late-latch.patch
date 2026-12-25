@@ -1,0 +1,83 @@
+diff --git a/src/fast/backends/gfx_dxgi.cpp b/src/fast/backends/gfx_dxgi.cpp
+index dc6d937..2c44c61 100644
+--- a/src/fast/backends/gfx_dxgi.cpp
++++ b/src/fast/backends/gfx_dxgi.cpp
+@@ -72,6 +72,30 @@ void GfxWindowBackendDXGI::LoadDxgi() {
+     *(FARPROC*)&CreateDXGIFactory2 = GetProcAddress(dxgi_module, "CreateDXGIFactory2");
+ }
+ 
++// Sloppi64 netplay work (on by default, SSB64_LATE_LATCH=0 off): the port's frame loop paces itself before the pad read, so
++// this backend presents at once (no sleep before Present), keeps one frame in flight, and leaves the frame-latency
++// wait to the port (lus_dxgi_wait_frame_latency, at the top of the next frame).
++static bool LateLatchEnabled() {
++    static int sEnabled = -1;
++    if (sEnabled < 0) {
++        const char* v = getenv("SSB64_LATE_LATCH");
++        sEnabled = (v == nullptr || v[0] == '\0' || v[0] != '0') ? 1 : 0;
++    }
++    return sEnabled != 0;
++}
++static HANDLE sLateLatchWaitable = nullptr;
++
++extern "C" int lus_dxgi_late_latch(void) {
++    return LateLatchEnabled() ? 1 : 0;
++}
++
++// Blocks until the swap chain can take another frame (at most 50 ms), so a frame never queues behind another.
++extern "C" void lus_dxgi_wait_frame_latency(void) {
++    if (LateLatchEnabled() && sLateLatchWaitable != nullptr) {
++        WaitForSingleObject(sLateLatchWaitable, 50);
++    }
++}
++
+ void GfxWindowBackendDXGI::ApplyMaxFrameLatency(bool first) {
+     DXGI_SWAP_CHAIN_DESC swap_desc = {};
+     swap_chain->GetDesc(&swap_desc);
+@@ -82,6 +106,7 @@ void GfxWindowBackendDXGI::ApplyMaxFrameLatency(bool first) {
+         ThrowIfFailed(swap_chain2->SetMaximumFrameLatency(mMaxFrameLatency));
+         if (first) {
+             mWaitableObject = swap_chain2->GetFrameLatencyWaitableObject();
++            sLateLatchWaitable = mWaitableObject;
+             WaitForSingleObject(mWaitableObject, INFINITE);
+         }
+     } else {
+@@ -560,7 +585,7 @@ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name,
+     qpc_freq = lqpc_freq.QuadPart;
+ 
+     mTargetFps = 60;
+-    mMaxFrameLatency = 2;
++    mMaxFrameLatency = LateLatchEnabled() ? 1 : 2;
+ 
+     // Use high-resolution mTimer by default on Windows 10 (so that NtSetTimerResolution (...) hacks are not needed)
+     mTimer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+@@ -844,6 +869,11 @@ bool GfxWindowBackendDXGI::IsFrameReady() {
+ 
+     mFrameTimeStamp += FRAME_INTERVAL_NS_NUMERATOR;
+ 
++    if (LateLatchEnabled()) {
++        mDroppedFrame = false; // the port paces; every frame is drawn and presented
++        return true;
++    }
++
+     if (mFrameStats.size() >= 2) {
+         DXGI_FRAME_STATISTICS* first = &mFrameStats.begin()->second;
+         DXGI_FRAME_STATISTICS* last = &mFrameStats.rbegin()->second;
+@@ -953,6 +983,9 @@ void GfxWindowBackendDXGI::SwapBuffersBegin() {
+     QueryPerformanceCounter(&t);
+     int64_t next = qpc_to_100ns(mPreviousPresentTime.QuadPart) +
+                    FRAME_INTERVAL_NS_NUMERATOR / (FRAME_INTERVAL_NS_DENOMINATOR * 100);
++    if (LateLatchEnabled()) {
++        next = 0; // present at once: the port waited before the pad read
++    }
+     int64_t left = next - qpc_to_100ns(t.QuadPart) - 15000UL;
+     if (left > 0) {
+         LARGE_INTEGER li;
+@@ -1009,7 +1042,7 @@ void GfxWindowBackendDXGI::SwapBuffersEnd() {
+         ApplyMaxFrameLatency(false);
+     }
+ 
+-    if (!mDroppedFrame) {
++    if (!mDroppedFrame && !LateLatchEnabled()) {
+         if (mWaitableObject != nullptr) {
+             WaitForSingleObject(mWaitableObject, INFINITE);
+         }

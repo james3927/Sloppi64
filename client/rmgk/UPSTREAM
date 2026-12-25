@@ -1,0 +1,40 @@
+repo   https://github.com/Jay-Day/RMG-K
+commit 721b0e418ca41abbbe90f10c5c4eb35d490a402e
+licence GPL-3.0-only (LICENSE; per-file headers kept); GekkoNet-main/ is BSD-2 (its LICENSE), zpp MIT
+
+files (upstream path, sha256, why):
+  LICENSE  bfde1fd94c3b17b89fbbfa6321660c8284f631bf126db1e0a32c897944a842db  # GPL-3.0 text, kept beside the copies
+  Source/RMG-Core/rmgk_gekko.hpp  5711f743b78e3cb9cae05d7f27a841adad4400e9317b475b7ed566daf30138c0  # their GekkoNet session: time sync, live delay change, spectator broadcast
+  Source/RMG-Core/rmgk_gekko.cpp  50c52dcc466f4c2adcec83351130406c84a81a7c14e9dfdfbcf0bb5da4dbeb7c  # as above
+  Source/RMG-Core/RollbackNetcode.hpp  e02a576fb77aca8523311f9de8aa5eb0e8419cd43a2681f96ed7176e15166554  # rollback driver the session sits on
+  Source/RMG-Core/RollbackNetcode.cpp  9f2999a56826096ca516264cf88049ca12ab8370c0b3ac86833467c965821223  # as above
+  Source/RMG-Core/LobbyIce.hpp  b22b736cc95cb92cb11fe25704ae7f8093202a5df51f511d55f11e56e6cba1fa  # ICE (libjuice) transport over the lobby's ICE_SIGNAL, for NAT traversal
+  Source/RMG-Core/LobbyIce.cpp  99856125f192e900c076241b6aa97f94eaa1713a578ce8151c773adf2072b3fd  # as above
+  GekkoNet-main/LICENSE  d2c74ceecb6b0c9b40f658faf48e1db90b5d733cecabc671658f2797eb511e13  # BSD-2 text of the GekkoNet fork
+  GekkoNet-main/GekkoLib/CMakeLists.txt  8f630ab35d9b7ebfe6c0e740a1d56e2f9dd6451faa90cc8cda245d734b161ded  # fork build (reference; our CMake hunk builds the sources below)
+  GekkoNet-main/GekkoLib/include/backend.h  e051bc839ef1525f05ba0e217a58f500de5a51fd8fc17e94b4082f9d762b60d1  # fork headers
+  GekkoNet-main/GekkoLib/include/compression.h  f824caba1c94c5e79053da2c4b93975e6eabcc64ef52687b6d2d1471e45e40c8  # fork headers
+  GekkoNet-main/GekkoLib/include/event.h  51720ecbb209c41033922732d4b99ef5c506f84fce388881448440ef52f7652d  # fork headers
+  GekkoNet-main/GekkoLib/include/gekko_types.h  77a1139f6597df3221795624c26ad17323ee9e9b15ecbf2346ee4af06e368530  # fork headers
+  GekkoNet-main/GekkoLib/include/gekkonet.h  0c730f15d66194291600e1bbbf3db74d81add863c0ccbbf7fa30d398ced65f79  # fork headers
+  GekkoNet-main/GekkoLib/include/input.h  1273469c874810d974c422df1cfe6086f0df740f97307d1361b0c33e0b8167ca  # fork headers
+  GekkoNet-main/GekkoLib/include/net.h  6949ef235e29095c5bfd3f915043d3d4a89db4672093173e8139c87b89637876  # fork headers
+  GekkoNet-main/GekkoLib/include/session.h  42cf5dd6c32761d9283ed4045eb5fd027a044ab383f6644a7871e7363fc0bdc4  # fork headers
+  GekkoNet-main/GekkoLib/include/storage.h  6db6c4fad9ca676e551dd1b63106770b6bb1a2c96b2fd147eb0aa2dc6456255a  # fork headers
+  GekkoNet-main/GekkoLib/include/sync.h  90d7c04f333eaf8b58874606414ef9f43ade64f676287c5f5434f239e47fd10d  # fork headers
+  GekkoNet-main/GekkoLib/src/backend.cpp  c1b2da6558b8fb7617b169a3f7b095ab6ffb370ec445f35c8719c6fb3187eccd  # fork sources
+  GekkoNet-main/GekkoLib/src/event.cpp  1164ccfeaf5f8471289f1bc61da406c44b160fbf9d4352c8d9ee2ee85e22564a  # fork sources
+  GekkoNet-main/GekkoLib/src/game_session.cpp  ee2895baf4fdcf624e7d697ef166b738d1fa0e51b11b7cb3874e2a8bdea21882  # fork sources
+  GekkoNet-main/GekkoLib/src/gekkonet.cpp  abe83dcf9d396f069cbef8166c9d48f8f9d8ec05e9cfd70c83ca961bf70929e5  # fork sources
+  GekkoNet-main/GekkoLib/src/input.cpp  406f2734e9a44855eb3f984f00779797617611577c68d1e884e65adccf86c5ce  # fork sources
+  GekkoNet-main/GekkoLib/src/net.cpp  76a8cc4020a919cf2646971044a07d061c77c229dac42ee64768beb6d07a0a0c  # fork sources
+  GekkoNet-main/GekkoLib/src/player.cpp  55ce7631c6214835d616b8bc2c54545d13c6df2e06082c494b287e8f0e5a2eb8  # fork sources
+  GekkoNet-main/GekkoLib/src/spectator_session.cpp  b681189dd04edeb03ec77e90f6f33cd61bee1494f47183cf3f4f31478d1a32ac  # fork sources
+  GekkoNet-main/GekkoLib/src/storage.cpp  361888b499e3d8c5bf5ad8fc8ab8554ca3361606a8a946053d0e8227515bb959  # fork sources
+  GekkoNet-main/GekkoLib/src/stress_session.cpp  80c278c78feb50450f7e907e03efa4762ead210ce4f4adfa621aa39c9b43b960  # fork sources
+  GekkoNet-main/GekkoLib/src/sync.cpp  5e71ed9d21f33a1368e934e4be0de9fa6080590b11f5e65444833805a2937d7c  # fork sources
+  GekkoNet-main/GekkoLib/thirdparty/zpp/LICENSE  0535e705d91322aa144bef4ec6d745deee201fae45c48331527276c29b70ecfe  # MIT text of the zpp serializer
+  GekkoNet-main/GekkoLib/thirdparty/zpp/serializer.h  ce15f3ebd02e843779ffeb991fb3a1e919931565df846413e52cb10443ded7e2  # the fork's packet serializer
+
+To update: copy these paths from a newer RMG-K checkout, record its commit and hashes here, and review the diff.
+scripts/test_check_public.py checks these hashes.

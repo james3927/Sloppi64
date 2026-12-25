@@ -1,0 +1,372 @@
+diff --git a/src/it/itremix/itremixflashbang.c b/src/it/itremix/itremixflashbang.c
+--- a/src/it/itremix/itremixflashbang.c
++++ b/src/it/itremix/itremixflashbang.c
+@@ -191,6 +191,7 @@
+     return (ITRemixFlashbangVars*)&ip->item_vars;
+ }
+ 
++#if !defined(SRD_OVERRIDE_rmxItemFlashbangMain) || !defined(SRD_OVERRIDE_rmxItemFlashbangHurtboxCollision)
+ /* Current speed magnitude; the asm sqrt(x*x + y*y). */
+ static f32 itRemixFlashbangGetAbsSpeed(ITStruct *ip)
+ {
+@@ -200,6 +201,9 @@
+     return sqrtf((x * x) + (y * y));
+ }
+ 
++#endif
++
++#ifndef SRD_OVERRIDE_rmxItemFlashbangMain
+ /* Ground drag; the hitbox turns off once the flashbang has nearly stopped. */
+ static void itRemixFlashbangDragGround(ITStruct *ip)
+ {
+@@ -296,10 +300,12 @@
+     smoke_pos.z = joint->translate.vec.f.z;
+     efManagerFlameRandgcMakeEffect(&smoke_pos);
+ }
++#endif
+ 
+ /* flashbang_main_ */
+ static sb32 itRemixFlashbangProcUpdate(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangMain /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixFlashbangVars *vars = itRemixFlashbangGetVars(ip);
+     f32 abs_speed;
+@@ -332,11 +338,16 @@
+ 
+     vars->is_hit_collide = FALSE;
+     return FALSE;
++#else
++    extern sb32 rmxItemFlashbangMain(GObj *item_gobj);
++    return rmxItemFlashbangMain(item_gobj);
++#endif
+ }
+ 
+ /* flashbang_collision_: map collision, bounce, and resting on the floor once it is slow. */
+ static sb32 itRemixFlashbangProcMap(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangCollision /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+     sb32 is_collided;
+ 
+@@ -356,18 +367,28 @@
+         itRemixFlashbangSetResting(item_gobj);
+     }
+     return FALSE;
++#else
++    extern sb32 rmxItemFlashbangCollision(GObj *item_gobj);
++    return rmxItemFlashbangCollision(item_gobj);
++#endif
+ }
+ 
+ /* flashbang_resting_collision_ */
+ static sb32 itRemixFlashbangProcMapResting(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangFlashbangRestingCollision /* Sloppi64 twin replaces this site */
+     itMapCheckLRWallProcNoFloor(item_gobj, itRemixFlashbangSetAir);
+     return FALSE;
++#else
++    extern sb32 rmxItemFlashbangFlashbangRestingCollision(GObj *item_gobj);
++    return rmxItemFlashbangFlashbangRestingCollision(item_gobj);
++#endif
+ }
+ 
+ /* flashbang_exploding_main_ */
+ static sb32 itRemixFlashbangProcExploding(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangExplodingMain /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     itRemixFlashbangExplosionAttackEvent(item_gobj);
+@@ -378,8 +399,13 @@
+     }
+     itRemixFlashbangSetActive(itRemixFlashbangGetVars(ip)->fp, NULL);
+     return TRUE;
+-}
+-
++#else
++    extern sb32 rmxItemFlashbangExplodingMain(GObj *item_gobj);
++    return rmxItemFlashbangExplodingMain(item_gobj);
++#endif
++}
++
++#ifndef SRD_OVERRIDE_rmxItemFlashbangHurtboxCollision
+ /* Shortens the fuse by about 1.5 frames per unit of speed, never below HURT_MIN_DURATION. */
+ static void itRemixFlashbangShortenFuseOnHurt(ITStruct *ip, f32 abs_speed)
+ {
+@@ -393,10 +419,12 @@
+         ip->lifetime = ITREMIX_FLASHBANG_HURT_MIN_DURATION;
+     }
+ }
++#endif
+ 
+ /* flashbang_hurtbox_collision_: a hurtbox hit returns the flashbang to the aerial state and bounces it up. */
+ static sb32 itRemixFlashbangProcHurtbox(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangHurtboxCollision /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixFlashbangVars *vars = itRemixFlashbangGetVars(ip);
+     f32 abs_speed;
+@@ -414,8 +442,13 @@
+     vars->hitbox_refresh_timer = 0;
+     itRemixFlashbangShortenFuseOnHurt(ip, abs_speed);
+     return FALSE;
+-}
+-
++#else
++    extern sb32 rmxItemFlashbangHurtboxCollision(GObj *item_gobj);
++    return rmxItemFlashbangHurtboxCollision(item_gobj);
++#endif
++}
++
++#ifndef SRD_OVERRIDE_rmxItemFlashbangHitboxCollision
+ /* The attacker becomes the owner. Combo ownership uses its port, or NO_COMBO_PORT when it is not a fighter. */
+ static void itRemixFlashbangSetOwnerFromAttacker(ITStruct *ip)
+ {
+@@ -443,10 +476,12 @@
+     ip->physics.vel_air.x = (knockback * __cosf(knockback_angle)) * (f32)ip->lr;
+     ip->physics.vel_air.y = knockback * __sinf(knockback_angle);
+ }
++#endif
+ 
+ /* flashbang_hitbox_collision_: a hitbox launches the flashbang and makes the attacker its owner. */
+ static sb32 itRemixFlashbangProcDamage(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangHitboxCollision /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixFlashbangVars *vars = itRemixFlashbangGetVars(ip);
+ 
+@@ -462,18 +497,28 @@
+         ip->lifetime = ITREMIX_FLASHBANG_DAMAGE_FUSE_TIME;
+     }
+     return FALSE;
++#else
++    extern sb32 rmxItemFlashbangHitboxCollision(GObj *item_gobj);
++    return rmxItemFlashbangHitboxCollision(item_gobj);
++#endif
+ }
+ 
+ /* Blast zone (ITStruct proc_dead, Remix slot 0x0398): frees the owner's slot so another flashbang can be thrown. */
+ static sb32 itRemixFlashbangProcDead(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangBlastZone /* Sloppi64 twin replaces this site */
+     itRemixFlashbangSetActive(itRemixFlashbangGetVars(itGetStruct(item_gobj))->fp, NULL);
+     return TRUE;
++#else
++    extern sb32 rmxItemFlashbangBlastZone(GObj *item_gobj);
++    return rmxItemFlashbangBlastZone(item_gobj);
++#endif
+ }
+ 
+ /* flashbang_detect_collision_: vanilla itMapTestAllCollisionFlag (0x801737B8) without its floor-edge and FGM block. */
+ static sb32 itRemixFlashbangDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangDetectCollision /* Sloppi64 twin replaces this site */
+     if (mpProcessCheckTestLWallCollisionAdjNew(coll_data) != FALSE)
+     {
+         mpProcessRunLWallCollisionAdjNew(coll_data);
+@@ -495,6 +540,10 @@
+         mpProcessSetLandingFloor(coll_data);
+     }
+     return (coll_data->mask_curr & coll_flags) != 0;
++#else
++    extern sb32 rmxItemFlashbangDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags);
++    return rmxItemFlashbangDetectCollision(coll_data, item_gobj, coll_flags);
++#endif
+ }
+ 
+ /* Applies the explosion attack event whose timer matches the current frame, read from the owner's file (vanilla itLinkBombExplodeUpdateAttackEvent). */
+@@ -529,17 +578,23 @@
+ /* flashbang_begin_main_ */
+ static void itRemixFlashbangSetAir(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangBeginMain /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     itMapSetAir(ip);
+     ip->attack_coll.attack_state = ITREMIX_FLASHBANG_HITBOX_ON;
+     itLinkBombCommonSetHitStatusNormal(item_gobj);
+     itMainSetStatus(item_gobj, sITRemixFlashbangStatusDescs, nITRemixFlashbangStatusAerial);
++#else
++    extern void rmxItemFlashbangBeginMain(GObj *item_gobj);
++    rmxItemFlashbangBeginMain(item_gobj);
++#endif
+ }
+ 
+ /* flashbang_begin_resting_ */
+ static void itRemixFlashbangSetResting(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangBeginResting /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     ip->times_landed = 0;
+@@ -548,11 +603,16 @@
+     itMapSetGround(ip);
+     itLinkBombCommonSetHitStatusNormal(item_gobj);
+     itMainSetStatus(item_gobj, sITRemixFlashbangStatusDescs, nITRemixFlashbangStatusResting);
++#else
++    extern void rmxItemFlashbangBeginResting(GObj *item_gobj);
++    rmxItemFlashbangBeginResting(item_gobj);
++#endif
+ }
+ 
+ /* flashbang_explosion_: stops the flashbang, then starts the explosion state and its sound. */
+ static void itRemixFlashbangExplode(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangExplosion /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     ip->physics.vel_air.x = 0.0F;
+@@ -571,11 +631,16 @@
+     itRemixFlashbangSetExplosion(item_gobj);
+     func_800269C0_275C0(ITREMIX_FLASHBANG_FGM);
+     itRemixBlueShellHitGfx(item_gobj);
++#else
++    extern void rmxItemFlashbangExplosion(GObj *item_gobj);
++    rmxItemFlashbangExplosion(item_gobj);
++#endif
+ }
+ 
+ /* flashbang_begin_explosion_ */
+ static void itRemixFlashbangSetExplosion(GObj *item_gobj)
+ {
++#ifndef SRD_OVERRIDE_rmxItemFlashbangBeginExplosion /* Sloppi64 twin replaces this site */
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+     ip->event_id = 0;
+@@ -590,6 +655,10 @@
+     ip->attack_coll.element = ITREMIX_FLASHBANG_DAMAGE_TYPE;
+     ip->attack_coll.size = ITREMIX_FLASHBANG_EXPLODE_SIZE;
+     ip->attack_coll.damage = ITREMIX_FLASHBANG_EXPLODE_DAMAGE;
++#else
++    extern void rmxItemFlashbangBeginExplosion(GObj *item_gobj);
++    rmxItemFlashbangBeginExplosion(item_gobj);
++#endif
+ }
+ 
+ /*
+@@ -644,6 +713,7 @@
+     return slot_gobj;
+ }
+ 
++#ifndef SRD_OVERRIDE_rmxItemFlashbangStageSetting
+ /* Sets the joints' render routines, as the vanilla item does for its DObjs. */
+ static void itRemixFlashbangSetupRender(GObj *item_gobj)
+ {
+@@ -698,6 +768,7 @@
+     ip->physics.vel_air.y = speed * sin_angle;
+     ip->physics.vel_air.z = 0.0F;
+ }
++#endif
+ 
+ /**
+  * Spawns a flashbang thrown by parent_gobj from pos. vel is passed through to
+@@ -709,10 +780,13 @@
+ {
+     FTStruct *fp = ftGetStruct(parent_gobj);
+     ITDesc item_desc = sITRemixFlashbangItemDesc;
++#ifndef SRD_OVERRIDE_rmxItemFlashbangStageSetting
+     GObj *item_gobj;
++#endif
+ 
+     (void)flags;
+     item_desc.p_file = ftRemixPowerData(fp)->p_file_special1;
++#ifndef SRD_OVERRIDE_rmxItemFlashbangStageSetting /* Sloppi64 twin replaces this site */
+     item_gobj = itManagerMakeItem(parent_gobj, &item_desc, pos, vel, FALSE);
+     if (item_gobj == NULL)
+     {
+@@ -725,7 +799,77 @@
+     itRemixFlashbangSetActive(fp, item_gobj);
+     mpCommonRunItemCollisionDefault(item_gobj, fp->coll_data.p_translate, &fp->coll_data);
+     return item_gobj;
+-}
++#else
++    extern GObj *rmxItemFlashbangStageSetting(GObj *, void *, Vec3f *, Vec3f *);
++    return rmxItemFlashbangStageSetting(parent_gobj, &item_desc, pos, vel);
++#endif
++}
++
++/* T9-4. Keep the overlay private, including the Blue Shell padding, and
++ * use the existing owner table for both the throw and the two exit paths. */
++#if defined(SRD_OVERRIDE_rmxItemFlashbangStageSetting) || defined(SRD_OVERRIDE_rmxItemFlashbangMain) || \
++    defined(SRD_OVERRIDE_rmxItemFlashbangExplodingMain) || defined(SRD_OVERRIDE_rmxItemFlashbangBlastZone) || \
++    defined(SRD_OVERRIDE_rmxItemFlashbangHurtboxCollision) || defined(SRD_OVERRIDE_rmxItemFlashbangHitboxCollision)
++#include <stdlib.h>
++void *srdBsrFlashbangVar(ITStruct *ip, unsigned int off)
++{
++    ITRemixFlashbangVars *vars = itRemixFlashbangGetVars(ip);
++    switch (off)
++    {
++    case 0x1C4: return &vars->fp;
++    case 0x1C8: return &vars->max_speed;
++    case 0x1CC: return &vars->rotation_direction;
++    case 0x1D0: return &vars->hitbox_refresh_timer;
++    case 0x1D4: return &vars->is_hit_collide;
++    case 0x354: return &vars->unk_0x354;
++    default: abort();
++    }
++}
++#endif
++
++#ifdef SRD_OVERRIDE_rmxItemFlashbangStageSetting
++void srdBsrFlashbangActivate(FTStruct *fp, ITStruct *ip)
++{
++    itRemixFlashbangGetVars(ip)->p_file = ftRemixPowerData(fp)->p_file_special1;
++    itRemixFlashbangSetActive(fp, ip->item_gobj);
++}
++
++void srdBsrFlashbangInstallDead(ITStruct *ip)
++{
++    ip->proc_dead = itRemixFlashbangProcDead;
++}
++#endif
++
++#if defined(SRD_OVERRIDE_rmxItemFlashbangExplodingMain) || defined(SRD_OVERRIDE_rmxItemFlashbangBlastZone)
++void srdBsrFlashbangClear(FTStruct *fp) { itRemixFlashbangSetActive(fp, NULL); }
++#endif
++
++/* Keep individual swaps callable. Each edge dispatches through the host
++ * callback so a separately selected callee also runs exactly once. */
++#if (defined(SRD_OVERRIDE_rmxItemFlashbangHurtboxCollision) || defined(SRD_OVERRIDE_rmxItemFlashbangHitboxCollision)) && \
++    !defined(SRD_OVERRIDE_rmxItemFlashbangBeginMain)
++void rmxItemFlashbangBeginMain(GObj *g) { itRemixFlashbangSetAir(g); }
++#endif
++#ifdef SRD_OVERRIDE_rmxItemFlashbangFlashbangRestingCollision
++void srdBsrFlashbangSetAir(GObj *g) { itRemixFlashbangSetAir(g); }
++#endif
++#ifdef SRD_OVERRIDE_rmxItemFlashbangCollision
++sb32 srdBsrFlashbangDetectCollision(MPCollData *coll, GObj *g, u32 flags)
++{
++    return itRemixFlashbangDetectCollision(coll, g, flags);
++}
++void srdBsrFlashbangSetResting(GObj *g) { itRemixFlashbangSetResting(g); }
++#endif
++#ifdef SRD_OVERRIDE_rmxItemFlashbangMain
++void srdBsrFlashbangExplode(GObj *g) { itRemixFlashbangExplode(g); }
++#endif
++#if defined(SRD_OVERRIDE_rmxItemFlashbangExplodingMain) || defined(SRD_OVERRIDE_rmxItemFlashbangBeginExplosion)
++void srdBsrFlashbangExplosionHitboxes(GObj *g) { itRemixFlashbangExplosionAttackEvent(g); }
++#endif
++#ifdef SRD_OVERRIDE_rmxItemFlashbangExplosion
++void srdBsrFlashbangSetExplosion(GObj *g) { itRemixFlashbangSetExplosion(g); }
++void srdBsrFlashbangHitGfx(s32 unused, GObj *g) { (void)unused; itRemixBlueShellHitGfx(g); }
++#endif
+ 
+ const ITRemixItemDesc dITRemixFlashbangItemDesc =
+ {
+diff --git a/src/it/itremix/itremixscreenflash.c b/src/it/itremix/itremixscreenflash.c
+--- a/src/it/itremix/itremixscreenflash.c
++++ b/src/it/itremix/itremixscreenflash.c
+@@ -47,6 +47,12 @@
+     colanim->length = ITREMIX_SCREEN_FLASH_LENGTH;
+ }
+ 
++#ifdef SRD_OVERRIDE_rmxItemFlashbangExplosion
++int srdBsrFlashbangGuard(void) { return ITREMIX_FLASH_GUARD_ON; }
++/* The twin already tested the toggle. Use the port's complete animation reset. */
++void srdBsrFlashbangPlay(u32 *script) { itRemixScreenFlashPlay(script); }
++#endif
++
+ /** Flashbang screen flash, skipped while the flash guard is on. */
+ void itRemixScreenFlashFlashbang(void)
+ {

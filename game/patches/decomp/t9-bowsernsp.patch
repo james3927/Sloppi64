@@ -1,0 +1,189 @@
+diff --git a/src/ft/ftremix/bowser/ftremixbowser.c b/src/ft/ftremix/bowser/ftremixbowser.c
+--- a/src/ft/ftremix/bowser/ftremixbowser.c
++++ b/src/ft/ftremix/bowser/ftremixbowser.c
+@@ -214,6 +214,7 @@
+ 
+ /* Grounded NSP reached from the aerial NSP. The ROM picks the Kirby action for
+  * Kirby and J Kirby, and 0xE4 for everyone else. */
++#ifndef SRD_OVERRIDE_ftRemixBowserNSPAirToGround /* Sloppi64 twin replaces this (T9-6) */
+ static void ftRemixBowserNSPAirToGround(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -222,9 +223,13 @@
+     mpCommonSetFighterGround(fp);
+     ftMainSetStatus(fighter_gobj, action, fighter_gobj->anim_frame, DObjGetStruct(fighter_gobj)->anim_speed, FTSTATUS_PRESERVE_NONE);
+ }
++#else
++extern void ftRemixBowserNSPAirToGround(GObj *fighter_gobj);
++#endif
+ 
+ /* G-Bowser's landing into air_to_ground_flame_cancel: the grounded NSP at
+  * max(anim_frame, 16), with no Kirby branch. */
++#ifndef SRD_OVERRIDE_ftRemixBowserGBowserNSPAirToGround /* Sloppi64 twin replaces this (T9-6) */
+ static void ftRemixBowserGBowserNSPAirToGround(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -237,6 +242,9 @@
+     mpCommonSetFighterGround(fp);
+     ftMainSetStatus(fighter_gobj, nFTRemixBowserStatusFireBreath, frame, DObjGetStruct(fighter_gobj)->anim_speed, FTSTATUS_PRESERVE_NONE);
+ }
++#else
++extern void ftRemixBowserGBowserNSPAirToGround(GObj *fighter_gobj);
++#endif
+ 
+ /* Shared body of BowserNSP.air_collision_ and BowserNSP.gbowser_air_collision_:
+  * lands as proc_cancel when the animation is before frame 20 or B is held;
+@@ -362,6 +370,15 @@
+     return (u16) *ammo;
+ }
+ 
++/* A partial build can still need the common Fire Flower shooter. */
++#if defined(SRD_OVERRIDE_ftRemixBowserNSPProjectileSpawn) || defined(SRD_OVERRIDE_ftRemixGBowserNSPProjectileSpawn)
++#define SRD_BOWSER_SPLIT_SHOT
++#endif
++#if defined(SRD_OVERRIDE_ftRemixBowserNSPProjectileSpawn) && defined(SRD_OVERRIDE_ftRemixGBowserNSPProjectileSpawn)
++#define SRD_BOWSER_BOTH_SHOTS
++#endif
++
++#ifndef SRD_BOWSER_BOTH_SHOTS
+ /* Subtracts `amount` from the halfword ammo (`sh`): the upper halfword, the recharge timer of ftremixbowserammo.c, is kept.
+  * G-Bowser's ammo is never subtracted (the ROM skips it). */
+ static void ftRemixBowserAmmoSub(FTStruct *fp, s32 amount)
+@@ -370,12 +387,17 @@
+ 
+     *ammo_word = (s32)(((u32)*ammo_word & ~0xFFFFu) | (u16) (ftRemixBowserAmmo(fp) - amount));
+ }
++#endif
+ 
+ /* BowserNSP.idletransition_: returns to the wait or fall status when the animation ends. */
++#ifndef SRD_OVERRIDE_ftRemixBowserNSPIdleTransition /* Sloppi64 twin replaces this (T9-6) */
+ static void ftRemixBowserNSPIdleTransition(GObj *fighter_gobj)
+ {
+     ftAnimEndCheckSetStatus(fighter_gobj, mpCommonSetFighterWaitOrFall);
+ }
++#else
++extern void ftRemixBowserNSPIdleTransition(GObj *fighter_gobj);
++#endif
+ 
+ /* BowserNSP.main_ button part: a B release starts the wind-down, and the counter runs
+  * for BOWSER_NSP_RELEASE_FRAMES frames after the release. */
+@@ -448,6 +470,7 @@
+     ftRemixBowserNSPMakeSmokeHaveAmmo(fighter_gobj, fp);
+ }
+ 
++#ifndef SRD_BOWSER_BOTH_SHOTS
+ /* Flame angle for `index`, from the Fire Flower angle table in the item's loaded file. */
+ static f32 ftRemixBowserNSPFlameAngle(s32 index)
+ {
+@@ -455,17 +478,40 @@
+ 
+     return angles[index];
+ }
++#endif
+ 
+ /* Hitbox step of the Remix flame: moves the spawn point in front of Bowser, then makes the Fire Flower flame. */
++#ifndef SRD_OVERRIDE_ftRemixBowserNSPMakeFlame /* Sloppi64 twin replaces this (T9-6) */
++#ifdef SRD_BOWSER_SPLIT_SHOT
++GObj *srd_twin_ftRemixBowserNSPMakeFlame(GObj *fighter_gobj, Vec3f *flame_pos, Vec3f *flame_vel)
++#else
+ static void ftRemixBowserNSPMakeFlame(GObj *fighter_gobj, Vec3f *flame_pos, Vec3f *flame_vel)
++#endif
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ 
+     flame_pos->x += (f32) fp->lr * BOWSER_NSP_FLAME_SPAWN_X_OFFSET;
+     flame_pos->y += BOWSER_NSP_FLAME_SPAWN_Y_OFFSET;
++#ifdef SRD_BOWSER_SPLIT_SHOT
++    return itFFlowerWeaponFlameMakeWeapon(fighter_gobj, flame_pos, flame_vel);
++#else
+     itFFlowerWeaponFlameMakeWeapon(fighter_gobj, flame_pos, flame_vel);
+-}
+-
++#endif
++}
++#else
++extern GObj *srd_twin_ftRemixBowserNSPMakeFlame(GObj *fighter_gobj, Vec3f *flame_pos, Vec3f *flame_vel);
++#endif
++
++/* BSR's shooter discards the result. The two verified callers use the
++ * GObj-returning prototype, including when only a shooter is selected. */
++#if defined(SRD_BOWSER_SPLIT_SHOT) || defined(SRD_OVERRIDE_ftRemixBowserNSPMakeFlame)
++static inline void ftRemixBowserNSPMakeFlame(GObj *fighter_gobj, Vec3f *flame_pos, Vec3f *flame_vel)
++{
++    (void)srd_twin_ftRemixBowserNSPMakeFlame(fighter_gobj, flame_pos, flame_vel);
++}
++#endif
++
++#ifndef SRD_BOWSER_BOTH_SHOTS
+ /* BowserNSP.projectile_spawn_ and gbowser_projectile_spawn: launches one flame for `index`. G-Bowser
+  * uses a fixed sine (-0.5 rad) and does not spend ammo. */
+ static void ftRemixBowserNSPShootFlame(GObj *fighter_gobj, Vec3f *flame_pos, s32 index, s32 ammo_sub)
+@@ -485,7 +531,34 @@
+         ftRemixBowserAmmoSub(fp, ammo_sub);
+     }
+ }
+-
++#endif
++
++/* A separately compiled Part2 needs an external entry for each arm.
++ * Otherwise the original shooter is local to this translation unit. */
++#ifndef SRD_OVERRIDE_ftRemixBowserNSPProjectileSpawn /* Sloppi64 twin replaces this (T9-6) */
++#if !defined(SRD_OVERRIDE_ftRemixBowserNSPPart2)
++static inline
++#endif
++void ftRemixBowserNSPProjectileSpawn(GObj *fighter_gobj, Vec3f *pos, s32 index, s32 ammo_sub)
++{
++    ftRemixBowserNSPShootFlame(fighter_gobj, pos, index, ammo_sub);
++}
++#else
++extern void ftRemixBowserNSPProjectileSpawn(GObj *fighter_gobj, Vec3f *pos, s32 index, s32 ammo_sub);
++#endif
++#ifndef SRD_OVERRIDE_ftRemixGBowserNSPProjectileSpawn /* Sloppi64 twin replaces this (T9-6) */
++#if !defined(SRD_OVERRIDE_ftRemixBowserNSPPart2)
++static inline
++#endif
++void ftRemixGBowserNSPProjectileSpawn(GObj *fighter_gobj, Vec3f *pos, s32 index, s32 ammo_sub)
++{
++    ftRemixBowserNSPShootFlame(fighter_gobj, pos, index, ammo_sub);
++}
++#else
++extern void ftRemixGBowserNSPProjectileSpawn(GObj *fighter_gobj, Vec3f *pos, s32 index, s32 ammo_sub);
++#endif
++
++#ifndef SRD_OVERRIDE_ftRemixBowserNSPPart2 /* Sloppi64 twin replaces this (T9-6) */
+ /* Flame origin: the Fire Flower make_flame_offset scaled by 1 / size (2 / size for Kirby). The z
+  * component comes from the ROM, not the table. */
+ static void ftRemixBowserNSPSetFlameOrigin(FTStruct *fp, Vec3f *flame_pos)
+@@ -515,7 +588,18 @@
+     {
+         index = BOWSER_NSP_FLAME_INDEX_MAX - index;
+     }
++#ifdef SRD_BOWSER_SPLIT_SHOT
++    if (fp->fkind == REMIX_ID_GBOWSER)
++    {
++        ftRemixGBowserNSPProjectileSpawn(fighter_gobj, &flame_pos, index, ammo_sub);
++    }
++    else
++    {
++        ftRemixBowserNSPProjectileSpawn(fighter_gobj, &flame_pos, index, ammo_sub);
++    }
++#else
+     ftRemixBowserNSPShootFlame(fighter_gobj, &flame_pos, index, ammo_sub);
++#endif
+     ftParamMakeRumble(fp, BOWSER_NSP_RUMBLE_ID, 0);
+ }
+ 
+@@ -551,6 +635,13 @@
+     }
+     ftRemixBowserNSPAdvanceCounters(fp);
+ }
++#else
++extern void srd_twin_ftRemixBowserNSPPart2(FTStruct *fp, s32 ammo_cost);
++static void ftRemixBowserNSPPart2(GObj *fighter_gobj, s32 ammo_sub)
++{
++    srd_twin_ftRemixBowserNSPPart2(ftGetStruct(fighter_gobj), ammo_sub);
++}
++#endif
+ 
+ /* BowserNSP.main_ loop step: counts down the step, and on the wrap runs BowserNSP.part2_. */
+ static void ftRemixBowserNSPUpdateStep(GObj *fighter_gobj, FTStruct *fp, s32 ammo_sub)

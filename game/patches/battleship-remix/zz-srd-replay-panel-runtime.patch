@@ -1,0 +1,48 @@
+diff --git a/port/remix/remix_player_panel.cpp b/port/remix/remix_player_panel.cpp
+index 913f917..b5dc674 100644
+--- a/port/remix/remix_player_panel.cpp
++++ b/port/remix/remix_player_panel.cpp
+@@ -232,6 +232,26 @@ extern "C" void remix_panel_set(int option, int port, int value) {
+     remix_cvar_set_saved(CVarName(entry, port).c_str(), Clamp(entry, value));
+ }
+ 
++extern "C" void remix_panel_set_runtime(int option, int port, int value) {
++    using namespace remix_panel;
++
++    if (!IsValid(option, port)) {
++        return;
++    }
++    const Option &entry = kOptions[option];
++    sOverrides[option][port] = Clamp(entry, value);
++    sIsOverridden[option][port] = true;
++}
++
++extern "C" int remix_panel_is_overridden(int option, int port) {
++    using namespace remix_panel;
++
++    if (!IsValid(option, port)) {
++        return 0;
++    }
++    return sIsOverridden[option][port] ? 1 : 0;
++}
++
+ extern "C" const char *remix_panel_value_name(int option, int value) {
+     using namespace remix_panel;
+ 
+diff --git a/port/remix/remix_player_panel.h b/port/remix/remix_player_panel.h
+index c50fbfb..884da62 100644
+--- a/port/remix/remix_player_panel.h
++++ b/port/remix/remix_player_panel.h
+@@ -47,6 +47,12 @@ int remix_panel_get(int option, int port);
+ /** Sets `option` for `port`, clamped to the range of the option, and stores it in its CVar. */
+ void remix_panel_set(int option, int port, int value);
+ 
++/** Sets `option` for `port` for the current run only without writing to its CVar. */
++void remix_panel_set_runtime(int option, int port, int value);
++
++/** Returns nonzero when `option` for `port` has an active runtime override (env or replay). */
++int remix_panel_is_overridden(int option, int port);
++
+ /** Sets every option of every port to its default. */
+ void remix_panel_reset(void);
+ 

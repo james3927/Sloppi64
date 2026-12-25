@@ -1,0 +1,44 @@
+--- a/src/ft/ftremix/ftremixstartitem.c
++++ b/src/ft/ftremix/ftremixstartitem.c
+@@ -147,7 +147,7 @@
+ /**
+  * Item on respawn (Item.asm respawn_with_item_, action Revive1): the panel Start With value of the port.
+  */
+-#ifdef SRD_OVERRIDE_rmxItemRespawnWithItem
++#if defined(SRD_OVERRIDE_rmxItemRespawnWithItem) || defined(SRD_OVERRIDE_ftCommonAppealSetStatus)
+ extern void rmxItemRespawnWithItem(GObj *gobj, s32 status_id);
+ 
+ void srdBsrItemCreateAndAssign(GObj *fighter_gobj, s32 kind, s32 skip_spawn_gfx, s32 skip_pickup_sfx)
+@@ -183,6 +183,19 @@
+ }
+ #endif
+ 
++#ifdef SRD_OVERRIDE_ftCommonAppealSetStatus
++u32 srdBsrTauntItemIndex(u32 port) { return gmRemixPanel(TAUNT_ITEM, port); }
++u32 srdBsrTauntItemKind(u32 index) { return ftRemixStartItemKindOfIndex(index); }
++
++/* The O32 tail contains six padding words and another copy of the item ID. */
++void srdBsrTauntGive(GObj *gobj, u32 kind, u32 gfx, u32 sfx,
++                     u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 saved_kind)
++{
++    (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)saved_kind;
++    srdBsrItemCreateAndAssign(gobj, kind, gfx, sfx);
++}
++#endif
++
+ void ftRemixStartItemRespawn(GObj *fighter_gobj)
+ {
+ #ifndef SRD_OVERRIDE_rmxItemRespawnWithItem
+--- a/src/if/ifremixannouncer.c
++++ b/src/if/ifremixannouncer.c
+@@ -236,7 +236,9 @@
+ 
+ void *srdBsrSingTable(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallSing); }
+ 
+-#if defined(SRD_OVERRIDE_efManagerPurinSingMakeEffect)
++void *srdBsrTauntTable(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallTaunt); }
++
++#if defined(SRD_OVERRIDE_efManagerPurinSingMakeEffect) || defined(SRD_OVERRIDE_ftCommonAppealSetStatus)
+ #define SRD_ANNOUNCER_MOVES
+ #endif
+ #if defined(SRD_OVERRIDE_srdAnnounceBodySlam) || \

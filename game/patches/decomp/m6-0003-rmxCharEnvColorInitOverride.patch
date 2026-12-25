@@ -1,0 +1,45 @@
+diff --git a/src/ft/ftremix/ftremixenvcolor.c b/src/ft/ftremix/ftremixenvcolor.c
+--- a/src/ft/ftremix/ftremixenvcolor.c
++++ b/src/ft/ftremix/ftremixenvcolor.c
+@@ -87,6 +87,12 @@
+     ftRemixEnvColorSetOverride(port, ftRemixEnvColorGetStateValue(port));
+ }
+ 
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:, pc/patches/decomp/m6-0003): the override and state
++ * tables the twin rmxCharEnvColorInitOverride reads and writes (u32 and enum per port, as the asm words). */
++void *srdBsrCharEnvColorOverrideTable(void) { return sFTRemixEnvColorOverride; }
++void *srdBsrCharEnvColorMovesetTable(void) { return sFTRemixEnvColorMoveset; }
++void *srdBsrCharEnvColorStateTable(void) { return sFTRemixEnvColorState; }
++
+ void ftRemixEnvColorClearAll(void)
+ {
+     s32 port;
+diff --git a/src/ft/ftremix/ftremixvisibility.c b/src/ft/ftremix/ftremixvisibility.c
+--- a/src/ft/ftremix/ftremixvisibility.c
++++ b/src/ft/ftremix/ftremixvisibility.c
+@@ -47,6 +47,16 @@
+     return (scene == nSCKindExplain) || (scene == nSCKindAutoDemo);
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0003): CharEnvColor.asm initialize_override_table_, the override
++ * store, split out of ftRemixVisibilityInitFighter unchanged so that a twin can replace exactly it. */
++void rmxCharEnvColorInitOverride(FTStruct *fp);
++#ifndef SRD_OVERRIDE_rmxCharEnvColorInitOverride /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxCharEnvColorInitOverride(FTStruct *fp)
++{
++    ftRemixEnvColorRestoreState(fp->player);
++}
++#endif /* SRD_OVERRIDE_rmxCharEnvColorInitOverride */
++
+ /**
+  * Sets the env colour state of the fighter's port from the Visibility panel, then applies that state as the override.
+  * Called from ftManagerInitFighter (asm initialize_override_table_). Moveset overrides are not touched.
+@@ -64,7 +74,7 @@
+         state = ftRemixVisibilityStateOfValue(gmRemixPanel(VISIBILITY, fp->player));
+     }
+     ftRemixEnvColorSetState(fp->player, state);
+-    ftRemixEnvColorRestoreState(fp->player);
++    rmxCharEnvColorInitOverride(fp); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0003) */
+ }
+ 
+ /**

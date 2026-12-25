@@ -1,0 +1,19 @@
+--- a/src/sys/sysremixenvmaprules.c
++++ b/src/sys/sysremixenvmaprules.c
+@@ -13,6 +13,7 @@
+ #define SYSREMIX_ENVMAP_SCREEN_ROOM 0x30
+ #define SYSREMIX_ENVMAP_SCREEN_CONTINUE 0x31
+
++#ifndef SRD_OVERRIDE_sysRemixEnvMapIsLookAtScreen /* Sloppi64 twin replaces this screen rule */
+ int sysRemixEnvMapIsLookAtScreen(int screen_id)
+ {
+     if ((screen_id >= SYSREMIX_ENVMAP_SCREEN_CSS_FIRST) && (screen_id <= SYSREMIX_ENVMAP_SCREEN_CSS_LAST))
+@@ -31,5 +32,8 @@
+         return 0;
+     }
+ }
++#else
++extern int sysRemixEnvMapIsLookAtScreen(int screen_id);
++#endif
+
+ #endif

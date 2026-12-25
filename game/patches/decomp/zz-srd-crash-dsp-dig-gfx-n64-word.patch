@@ -1,0 +1,66 @@
+--- a/src/ft/ftremix/crash/ftremixcrashdsp.c
++++ b/src/ft/ftremix/crash/ftremixcrashdsp.c
+@@ -71,7 +71,8 @@
+ typedef struct FTRemixCrashDSPStatusVars
+ {
+     s32 timer;             /* 0x0B18: DSP timer */
+-    u32 dig_gfx_n64;       /* 0x0B1C: the N64 keeps the Dig GFX pointer here; unused on PC */
++    u32 dig_gfx_n64;       /* 0x0B1C: the N64 word of the Dig GFX pointer (CRASH_DSP_DIG_GFX_N64_WORD), kept for
++                            * the statuses after DSP that read it stale (Squat pass_wait, fuzz 1083) */
+     s32 move_timer_offset; /* 0x0B20: cadence offset of the dig dust and sfx */
+     s32 pad_0x0B24;
+     /* Sloppi64: the 8-byte pointer moved out of 0x0B1C so move_timer_offset stays at status_vars +8, the word
+@@ -80,6 +81,18 @@
+     GObj *dig_gfx;         /* attached Dig GFX object, NULL when none */
+ } FTRemixCrashDSPStatusVars;
+ 
++/* Sloppi64: every N64 store of the Dig GFX object at 0x0B1C, with the host pointer kept in dig_gfx. The N64
++ * word is a kseg0 address (negative as s32) or 0; statuses that follow DSP read it stale. With it left unwritten on PC,
++ * a down tilt ending in SquatWait (pass_wait at +4) counted an old 3 down to a platform drop on solid floor where the
++ * N64 holds the negative pointer and never reaches 0 (fuzz 1083). */
++#define CRASH_DSP_DIG_GFX_N64_WORD(gobj) (((gobj) != NULL) ? 0x80000000u : 0u)
++#define CRASH_DSP_SET_DIG_GFX(vars, gobj)                                     \
++    do                                                                        \
++    {                                                                         \
++        (vars)->dig_gfx = (gobj);                                             \
++        (vars)->dig_gfx_n64 = CRASH_DSP_DIG_GFX_N64_WORD((vars)->dig_gfx);    \
++    } while (0)
++
+ /* Position of the player topjoint captured by DSPEnd (asm end_initial_ copies it to the Dig GFX GObj +0x4C..+0x54),
+  * indexed by player. The smoke puff of dig_gfx_main_ reads it, so the puff stays where the dig ended. */
+ static Vec3f sFTRemixCrashDigEndPos[MAXCONTROLLERS];
+@@ -415,10 +428,10 @@
+ #endif
+ #ifndef SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx
+         ftRemixCrashDSPSetupDigGfx(fp, dig_gfx);
+-        ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++        CRASH_DSP_SET_DIG_GFX(ftRemixCrashDSPVars(fp), dig_gfx);
+ #else
+         /* The verified setup recovers v0 from the store in the jal delay slot. */
+-        ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++        CRASH_DSP_SET_DIG_GFX(ftRemixCrashDSPVars(fp), dig_gfx);
+         ftRemixCrashDSPSetupDigGfx(fp);
+ #endif
+     }
+@@ -588,10 +601,10 @@
+ 
+ #ifndef SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx
+         ftRemixCrashDSPSetupDigGfx(fp, dig_gfx);
+-        ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++        CRASH_DSP_SET_DIG_GFX(ftRemixCrashDSPVars(fp), dig_gfx);
+ #else
+         /* The verified setup recovers v0 from the store in the jal delay slot. */
+-        ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++        CRASH_DSP_SET_DIG_GFX(ftRemixCrashDSPVars(fp), dig_gfx);
+         ftRemixCrashDSPSetupDigGfx(fp);
+ #endif
+         root->child->anim_wait = CRASH_DSP_DIG_ANIM_WAIT;
+@@ -609,7 +622,7 @@
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     FTRemixCrashDSPStatusVars *vars = ftRemixCrashDSPVars(fp);
+ 
+-    vars->dig_gfx = NULL;
++    CRASH_DSP_SET_DIG_GFX(vars, NULL);
+     vars->move_timer_offset = -1;
+     if (fp->coll_data.floor_flags & CRASH_DSP_DROP_THROUGH_FLOOR_FLAG)
+     {

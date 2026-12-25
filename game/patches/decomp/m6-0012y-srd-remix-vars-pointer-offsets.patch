@@ -1,0 +1,266 @@
+diff --git a/src/it/itremix/itremixbasketball.c b/src/it/itremix/itremixbasketball.c
+--- a/src/it/itremix/itremixbasketball.c
++++ b/src/it/itremix/itremixbasketball.c
+@@ -10,6 +10,7 @@
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+ 
++#include <stddef.h>
+ #include "it/itremix/itremix.h"
+ #include "it/itremix/itremixbasketball.h"
+ #include "it/itremix/itremixbasketballrules.h"
+@@ -142,6 +143,10 @@
+     s32 cooldown_timer;        /* asm 0x1F4 */
+ } ITRemixBasketballVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixBasketballVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixBasketballPtrOffsets[] = { (u16)offsetof(ITRemixBasketballVars, barrel_gobj), 0xFFFF };
++
+ extern void* func_800269C0_275C0(u16 id);
+ 
+ /* The asm keeps these fields in each ball's GObj and ITStruct (0x40..0x68, 0x1C8..0x1F4); they do not fit in
+diff --git a/src/it/itremix/itremixcloud.c b/src/it/itremix/itremixcloud.c
+--- a/src/it/itremix/itremixcloud.c
++++ b/src/it/itremix/itremixcloud.c
+@@ -1,5 +1,6 @@
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "it/itremix/itremix.h"
+ #include "it/itremix/itremixcloud.h"
+ #include <it/itmain.h>
+@@ -42,6 +43,10 @@
+     void (*blast_zone_proc)(GObj *item_gobj);   /* N64 0x0398 */
+ } ITRemixCloudVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixCloudVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixCloudPtrOffsets[] = { (u16)offsetof(ITRemixCloudVars, player_gobj), (u16)offsetof(ITRemixCloudVars, blast_zone_proc), 0xFFFF };
++
+ _Static_assert(sizeof(ITRemixCloudVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixCloudVars must fit in ITStruct.item_vars");
+ 
+ extern alSoundEffect* func_800269C0_275C0(u16 sfx_id);
+diff --git a/src/it/itremix/itremixconkergrenade.c b/src/it/itremix/itremixconkergrenade.c
+--- a/src/it/itremix/itremixconkergrenade.c
++++ b/src/it/itremix/itremixconkergrenade.c
+@@ -9,6 +9,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "it/itremix/itremixconkergrenade.h"
+ #include "it/itremix/itremixconkergrenaderules.h"
+ #include <math.h>
+@@ -91,6 +92,10 @@
+     sb32 is_hit_collide;            /* 0x01D4 */
+ } ITRemixConkerGrenadeVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixConkerGrenadeVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixConkerGrenadePtrOffsets[] = { (u16)offsetof(ITRemixConkerGrenadeVars, p_file), (u16)offsetof(ITRemixConkerGrenadeVars, fp), 0xFFFF };
++
+ _Static_assert(sizeof(ITRemixConkerGrenadeVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixConkerGrenadeVars must fit in ITStruct.item_vars");
+ 
+ static sb32 itRemixConkerGrenadeProcUpdate(GObj *item_gobj);
+diff --git a/src/it/itremix/itremixflashbang.c b/src/it/itremix/itremixflashbang.c
+--- a/src/it/itremix/itremixflashbang.c
++++ b/src/it/itremix/itremixflashbang.c
+@@ -9,6 +9,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "it/itremix/itremixflashbang.h"
+ #include "it/itremix/itremix.h"
+ #include "it/itremix/itremixscreenflash.h"
+@@ -102,6 +103,10 @@
+     sb32 is_hit_collide;            /* 0x01D4 */
+ } ITRemixFlashbangVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixFlashbangVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixFlashbangPtrOffsets[] = { (u16)offsetof(ITRemixFlashbangVars, fp), (u16)offsetof(ITRemixFlashbangVars, p_file), 0xFFFF };
++
+ _Static_assert(sizeof(ITRemixFlashbangVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixFlashbangVars must fit in ITStruct.item_vars");
+ 
+ static sb32 itRemixFlashbangProcUpdate(GObj *item_gobj);
+diff --git a/src/it/itremix/itremixgordo.c b/src/it/itremix/itremixgordo.c
+--- a/src/it/itremix/itremixgordo.c
++++ b/src/it/itremix/itremixgordo.c
+@@ -9,6 +9,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "it/itremix/itremixgordo.h"
+ #include "it/itremix/itremixwaddledee.h"
+ #include <math.h>
+@@ -90,6 +91,10 @@
+     sb32 is_hit_collide;                        /* 0x01D4 */
+ } ITRemixGordoVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixGordoVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixGordoPtrOffsets[] = { (u16)offsetof(ITRemixGordoVars, player_gobj), 0xFFFF };
++
+ _Static_assert(offsetof(ITRemixGordoVars, player_gobj) == offsetof(ITRemixWaddleDeeVars, player_gobj), "Gordo must share the Waddle Dee minion layout");
+ 
+ _Static_assert(sizeof(ITRemixGordoVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixGordoVars must fit in ITStruct.item_vars");
+diff --git a/src/it/itremix/itremixwaddledoo.c b/src/it/itremix/itremixwaddledoo.c
+--- a/src/it/itremix/itremixwaddledoo.c
++++ b/src/it/itremix/itremixwaddledoo.c
+@@ -8,6 +8,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "it/itremix/itremixwaddledoo.h"
+ #include "it/itremix/itremixwaddledee.h"
+ #include <math.h>
+@@ -55,6 +56,10 @@
+     GObj *last_star_gobj;                       /* 0x0350: most recent beam star */
+ } ITRemixWaddleDooVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixWaddleDooVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixWaddleDooPtrOffsets[] = { (u16)offsetof(ITRemixWaddleDooVars, last_star_gobj), 0xFFFF };
++
+ /* Remix projectile fields of the beam star, laid over WPStruct.weapon_vars. The first field is the star rod's
+  * wpStarRodWeaponVarsStar.lifetime, which the delegated itStarRodWeaponStarProcUpdate counts down, so nothing else
+  * may share its bytes. */
+@@ -67,6 +72,10 @@
+     s16 startup_timer;                          /* 0x029A: frames of spark gfx before the star moves (N64: just before weapon_vars) */
+ } ITRemixWaddleDooBeamVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixWaddleDooBeamVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixWaddleDooBeamPtrOffsets[] = { (u16)offsetof(ITRemixWaddleDooBeamVars, parent_gobj), 0xFFFF };
++
+ _Static_assert(sizeof(ITRemixWaddleDooVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixWaddleDooVars must fit in ITStruct.item_vars");
+ _Static_assert(sizeof(ITRemixWaddleDooBeamVars) <= sizeof(((WPStruct*)0)->weapon_vars), "ITRemixWaddleDooBeamVars must fit in WPStruct.weapon_vars");
+ _Static_assert(offsetof(ITRemixWaddleDooBeamVars, lifetime) == offsetof(wpStarRodWeaponVarsStar, lifetime), "the beam star lifetime must be weapon_vars.star.lifetime");
+diff --git a/src/it/itremix/itremixwaddledee.c b/src/it/itremix/itremixwaddledee.c
+--- a/src/it/itremix/itremixwaddledee.c
++++ b/src/it/itremix/itremixwaddledee.c
+@@ -9,6 +9,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include <it/item.h>
+ #include <it/itmain.h>
+ #include <it/itmap.h>
+@@ -32,6 +33,10 @@
+ #include "ft/ftremix/ftremixhooks.h"
+ #include "ft/ftremix/ftremix.h"
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixWaddleDeeVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixWaddleDeePtrOffsets[] = { (u16)offsetof(ITRemixWaddleDeeVars, player_gobj), 0xFFFF };
++
+ extern void *func_800269C0_275C0(u16 id);
+ 
+ #define ITREMIX_WADDLEDEE_KIND 0x46 /* Item.WaddleDee.id */
+diff --git a/src/it/itremix/itremixcacodemon.c b/src/it/itremix/itremixcacodemon.c
+--- a/src/it/itremix/itremixcacodemon.c
++++ b/src/it/itremix/itremixcacodemon.c
+@@ -8,6 +8,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "it/itremix/itremix.h"
+ #include "sys/objanim.h"
+ #include "it/itremix/itremixcacodemon.h"
+@@ -17,6 +18,10 @@
+ #include "gr/grremix/grremixthunderball.h"
+ #include "sys/obj.h"
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixCacodemonVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixCacodemonPtrOffsets[] = { (u16)offsetof(ITRemixCacodemonVars, target_gobj), 0xFFFF };
++
+ #define ITREMIX_CACODEMON_FILE_OFFSET 0xE0 /* asm FILE_OFFSET: item footer in the Cacodemon file */
+ #define ITREMIX_CACODEMON_HIT_FGM 0x26 /* asm 0x156 hitbox sound (medium kick) */
+ #define ITREMIX_CACODEMON_SHOOT_FGM 0x55D
+diff --git a/src/ft/ftremix/younglink/ftremixyounglink.c b/src/ft/ftremix/younglink/ftremixyounglink.c
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -10,6 +10,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "ft/ftremix/ftremix.h"
+ #include "remix/remix_symbols.h"
+ #include <ft/fighter.h>
+@@ -86,6 +87,10 @@
+     ITFighterItemVarsLinkBomb linkbomb;
+     void *fgm_handle;
+ } ITRemixYoungLinkBombchuVars;
++
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixYoungLinkBombchuVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixYoungLinkBombchuPtrOffsets[] = { (u16)offsetof(ITRemixYoungLinkBombchuVars, fgm_handle), 0xFFFF };
+ _Static_assert(sizeof(ITRemixYoungLinkBombchuVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixYoungLinkBombchuVars must fit in ITStruct.item_vars");
+ 
+ /* Rolling FGM handle of the Bombchu (Remix item+0x1D0), kept in item_vars after the linkbomb block. */
+diff --git a/src/ft/ftremix/ftremixnessshared.c b/src/ft/ftremix/ftremixnessshared.c
+--- a/src/ft/ftremix/ftremixnessshared.c
++++ b/src/ft/ftremix/ftremixnessshared.c
+@@ -11,6 +11,7 @@
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+ 
++#include <stddef.h>
+ #include "ft/ftremix/ftremixnessshared.h"
+ #include "ft/ftremix/ftremixnessrules.h"
+ #include "ft/ftremix/ftremix.h"
+@@ -43,6 +44,10 @@
+ 
+ } ITRemixNessPKFireVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixNessPKFireVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixNessPKFirePtrOffsets[] = { (u16)offsetof(ITRemixNessPKFireVars, xf), 0xFFFF };
++
+ _Static_assert(sizeof(WPRemixNessPKFireVars) <= sizeof(((WPStruct*)0)->weapon_vars), "WPRemixNessPKFireVars must fit in WPStruct.weapon_vars");
+ _Static_assert(sizeof(ITRemixNessPKFireVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixNessPKFireVars must fit in ITStruct.item_vars");
+ 
+diff --git a/src/ft/ftremix/goemon/ftremixgoemonnsp.c b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+--- a/src/ft/ftremix/goemon/ftremixgoemonnsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+@@ -9,6 +9,7 @@
+ 
+ #ifdef PORT
+ 
++#include <stddef.h>
+ #include "ft/ftremix/ftremix.h"
+ #include "remix/remix_symbols.h"
+ #include <ef/efmanager.h>
+@@ -97,6 +98,10 @@
+     GObj *linked_gobj;
+ } FTRemixGoemonRyoVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in FTRemixGoemonRyoVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixGoemonRyoPtrOffsets[] = { (u16)offsetof(FTRemixGoemonRyoVars, linked_gobj), 0xFFFF };
++
+ typedef struct FTRemixGoemonRyoProperties
+ {
+     s32 duration;
+diff --git a/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c b/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
+--- a/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
++++ b/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c
+@@ -80,6 +80,10 @@
+     s32 is_shield_bounced;  /* 0x2B0 */
+ } MewtwoShadowBallVars;
+ 
++/* Sloppi64 (pc-state-gap): offsets of the host pointers in MewtwoShadowBallVars, so the trace's `vars` hash
++ * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
++const u16 gSYNetSyncRemixMewtwoShadowBallPtrOffsets[] = { (u16)offsetof(MewtwoShadowBallVars, owner_gobj), 0xFFFF };
++
+ _Static_assert(offsetof(MewtwoShadowBallVars, owner_gobj) == offsetof(wpSamusWeaponVarsChargeShot, owner_gobj),
+                "Shadow Ball vars must overlay wpSamusWeaponVarsChargeShot");
+ 

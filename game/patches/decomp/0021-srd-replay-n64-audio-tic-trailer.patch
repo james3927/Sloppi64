@@ -1,0 +1,142 @@
+diff --git a/src/mn/mnplayers/mnremixvariants.c b/src/mn/mnplayers/mnremixvariants.c
+index 72bf1c7..ace336a 100644
+--- a/src/mn/mnplayers/mnremixvariants.c
++++ b/src/mn/mnplayers/mnremixvariants.c
+@@ -98,9 +98,22 @@ s32 mnRemixVariantGetOffset(s32 held_player)
+  * Random int from 0 to range - 1 like Global.get_random_int_safe_ (Global.asm:248-277): the game RNG is advanced 1 to 64
+  * times by the frame counter first, so menu rolls depend on when the player presses.
+  */
++extern sb32 syNetReplayGetN64AudioTic(u32 tick, u32 *out);
++extern u32 syNetInputGetTick(void);
++
+ s32 mnRemixRandomIntSafe(s32 range)
+ {
+-    s32 advances = (dSYAudioCurrentTic & MNREMIX_RANDOM_SAFE_FRAME_MASK) + 1;
++    u32 tic = (u32)dSYAudioCurrentTic;
++    s32 advances;
++
++    /* Sloppi64: on the verification rig, a replay with the N64 audio tic trailer gives the N64's counter for
++     * this tick (it counts from boot, so a PC run cannot reproduce it); normal play keeps its own counter. */
++    /* syNetInputGetTick() has already advanced past the tick being updated (tick T reads T + 1 here). */
++    if (syNetInputGetTick() != 0)
++    {
++        syNetReplayGetN64AudioTic(syNetInputGetTick() - 1, &tic);
++    }
++    advances = (tic & MNREMIX_RANDOM_SAFE_FRAME_MASK) + 1;
+ 
+     while (advances-- > 0)
+     {
+diff --git a/src/sys/netreplay.c b/src/sys/netreplay.c
+index 5c2aec0..1ebfe5a 100644
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -457,6 +457,76 @@ sb32 syNetReplayWriteDebugFile(const char *path)
+ 	return TRUE;
+ }
+ 
++#ifdef PORT
++/* Sloppi64: optional extension trailer after the frames (ssb64r.py): u32 "SRDX", u32 version 1, u32
++ * chunk count, then u32 tag, u32 byte length, payload per chunk. Tag 1 = one u32 per tick, the N64 dSYAudioCurrentTic
++ * that tick reads. Older loaders stop after the frames, so the trailer is invisible to them; a missing, unknown or
++ * malformed trailer is ignored and the replay loads as before. Verification rig only: see syNetReplayGetN64AudioTic. */
++#define SYNETREPLAY_EXT_MAGIC 0x58445253U
++#define SYNETREPLAY_EXT_VERSION 1U
++#define SYNETREPLAY_EXT_TAG_N64_AUDIO_TIC 1U
++
++static u32 *sSYNetReplayLoadedN64AudioTic;
++static u32 sSYNetReplayLoadedN64AudioTicCount;
++
++static void syNetReplayClearExtTrailer(void)
++{
++	free(sSYNetReplayLoadedN64AudioTic);
++	sSYNetReplayLoadedN64AudioTic = NULL;
++	sSYNetReplayLoadedN64AudioTicCount = 0;
++}
++
++static void syNetReplayLoadExtTrailer(FILE *fp, u32 frame_count)
++{
++	u32 ext[3];
++	u32 i;
++
++	if ((fread(ext, sizeof(u32), 3, fp) != 3) || (ext[0] != SYNETREPLAY_EXT_MAGIC) || (ext[1] != SYNETREPLAY_EXT_VERSION))
++	{
++		return;
++	}
++	for (i = 0; i < ext[2]; i++)
++	{
++		u32 chunk[2];
++
++		if (fread(chunk, sizeof(u32), 2, fp) != 2)
++		{
++			return;
++		}
++		if ((chunk[0] == SYNETREPLAY_EXT_TAG_N64_AUDIO_TIC) && (chunk[1] == frame_count * sizeof(u32)))
++		{
++			u32 *tic = malloc(chunk[1]);
++
++			if ((tic == NULL) || (fread(tic, sizeof(u32), frame_count, fp) != frame_count))
++			{
++				free(tic);
++				return;
++			}
++			sSYNetReplayLoadedN64AudioTic = tic;
++			sSYNetReplayLoadedN64AudioTicCount = frame_count;
++			port_log("SSB64 Replay: N64 audio tic trailer ticks=%u first=%u rig=%d\n", frame_count, tic[0], (s32)sSYNetReplayRigExit);
++			return;
++		}
++		if (fseek(fp, (long)chunk[1], SEEK_CUR) != 0)
++		{
++			return;
++		}
++	}
++}
++
++/* The N64 audio tic replay tick `tick` reads, for the food roll (mnRemixRandomIntSafe). Only on the verification rig
++ * (SSB64_RIG_EXIT) and only when the replay carries the trailer; otherwise FALSE and the caller keeps its own counter. */
++sb32 syNetReplayGetN64AudioTic(u32 tick, u32 *out)
++{
++	if ((sSYNetReplayRigExit == FALSE) || (sSYNetReplayLoadedN64AudioTic == NULL) || (tick >= sSYNetReplayLoadedN64AudioTicCount))
++	{
++		return FALSE;
++	}
++	*out = sSYNetReplayLoadedN64AudioTic[tick];
++	return TRUE;
++}
++#endif
++
+ sb32 syNetReplayLoadDebugFile(const char *path)
+ {
+ 	SYNetReplayFileHeader header;
+@@ -464,6 +534,9 @@ sb32 syNetReplayLoadDebugFile(const char *path)
+ 	u32 tick;
+ 	s32 player;
+ 
++#ifdef PORT
++	syNetReplayClearExtTrailer();
++#endif
+ 	if (path == NULL)
+ 	{
+ 		return FALSE;
+@@ -527,6 +600,9 @@ sb32 syNetReplayLoadDebugFile(const char *path)
+ 			}
+ 		}
+ 	}
++#ifdef PORT
++	syNetReplayLoadExtTrailer(fp, header.frame_count);
++#endif
+ 	fclose(fp);
+ 	sSYNetReplayIsPlaybackLoaded = TRUE;
+ 
+diff --git a/src/sys/netreplay.h b/src/sys/netreplay.h
+index 23e7b74..e4d9f01 100644
+--- a/src/sys/netreplay.h
++++ b/src/sys/netreplay.h
+@@ -13,5 +13,8 @@ extern void syNetReplayUpdate(void);
+ extern void syNetReplayFinishVSSession(void);
+ extern sb32 syNetReplayWriteDebugFile(const char *path);
+ extern sb32 syNetReplayLoadDebugFile(const char *path);
++#ifdef PORT
++extern sb32 syNetReplayGetN64AudioTic(u32 tick, u32 *out);
++#endif
+ 
+ #endif /* _SYNETREPLAY_H_ */

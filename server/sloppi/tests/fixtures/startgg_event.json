@@ -1,0 +1,22 @@
+{
+  "currentUser": {"id": 1001, "player": {"gamerTag": "Foxy"}},
+  "event": {
+    "id": 101,
+    "slug": "tournament/remix-weekly/event/singles",
+    "name": "Remix Weekly #1",
+    "tournament": {"id": 10, "admins": [{"id": 1000}, {"id": 1001}]},
+    "sets": {
+      "nodes": [
+        {
+          "id": "s1",
+          "state": 1,
+          "fullRoundText": "Winners Round 1",
+          "slots": [
+            {"entrant": {"id": 201, "participants": [{"user": {"id": 1001}, "player": {"gamerTag": "Foxy"}}]}},
+            {"entrant": {"id": 202, "participants": [{"user": {"id": 1002}, "player": {"gamerTag": "Falco"}}]}}
+          ]
+        }
+      ]
+    }
+  }
+}

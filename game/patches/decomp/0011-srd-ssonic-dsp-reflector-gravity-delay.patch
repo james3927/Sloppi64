@@ -1,0 +1,16 @@
+diff --git a/src/ft/ftremix/ssonic/ftremixssonicdsp.c b/src/ft/ftremix/ssonic/ftremixssonicdsp.c
+index 21dd382..7565547 100644
+--- a/src/ft/ftremix/ssonic/ftremixssonicdsp.c
++++ b/src/ft/ftremix/ssonic/ftremixssonicdsp.c
+@@ -128,7 +128,10 @@ static void ftRemixSSonicDSPResetVars(FTStruct *fp)
+     fp->motion_vars.flags.flag0 = 0;
+     fp->motion_vars.flags.flag1 = 0;
+     fp->motion_vars.flags.flag2 = 0;
+-    *ftRemixFighterWord(fp, SSONIC_DSP_N64_GRAVITY_DELAY) = SSONIC_DSP_GRAVITY_DELAY;
++    /* Sloppi64: N64 0x0B28 is status_vars.fox.speciallw.gravity_delay, read by the Fox reflector statuses this
++     * DSP uses. ftRemixFighterWord maps the N64 byte offset, where the PC field sits elsewhere (8-byte pointers), so the
++     * delay stayed whatever it was (M3 group fk61, same bug as Slippy in patch 0003). */
++    fp->status_vars.fox.speciallw.gravity_delay = SSONIC_DSP_GRAVITY_DELAY;
+ }
+ 
+ /**

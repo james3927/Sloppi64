@@ -1,0 +1,380 @@
+diff --git a/src/ft/ftremix/conker/ftremixconkerdsp.c b/src/ft/ftremix/conker/ftremixconkerdsp.c
+--- a/src/ft/ftremix/conker/ftremixconkerdsp.c
++++ b/src/ft/ftremix/conker/ftremixconkerdsp.c
+@@ -133,11 +133,15 @@ static void ftRemixConkerDSPGroundToAir(GObj *fighter_gobj)
+ }
+ 
+ /* ConkerDSP.air_to_ground_: aerial grenade lands into the grounded toss. */
++#ifndef SRD_OVERRIDE_ftRemixConkerDSPAirToGround /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
+ static void ftRemixConkerDSPAirToGround(GObj *fighter_gobj)
+ {
+     mpCommonSetFighterGround(ftGetStruct(fighter_gobj));
+     ftMainSetStatus(fighter_gobj, nFTRemixConkerStatusGrenadeToss, fighter_gobj->anim_frame, 1.0F, FTSTATUS_PRESERVE_COLANIM);
+ }
++#else
++extern void ftRemixConkerDSPAirToGround(GObj *fighter_gobj);
++#endif
+ 
+ /* ConkerDSP.ground_to_air_fail: grounded fail toss leaves the ground. */
+ static void ftRemixConkerDSPGroundToAirFail(GObj *fighter_gobj)
+@@ -150,11 +154,15 @@ static void ftRemixConkerDSPGroundToAirFail(GObj *fighter_gobj)
+ }
+ 
+ /* ConkerDSP.air_to_ground_fail: aerial fail toss lands into the grounded fail toss. */
++#ifndef SRD_OVERRIDE_ftRemixConkerDSPAirToGroundFail /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
+ static void ftRemixConkerDSPAirToGroundFail(GObj *fighter_gobj)
+ {
+     mpCommonSetFighterGround(ftGetStruct(fighter_gobj));
+     ftMainSetStatus(fighter_gobj, nFTRemixConkerStatusGrenadeTossFail, fighter_gobj->anim_frame, 1.0F, FTSTATUS_PRESERVE_COLANIM);
+ }
++#else
++extern void ftRemixConkerDSPAirToGroundFail(GObj *fighter_gobj);
++#endif
+ 
+ /* ConkerDSP.ground_collision: grounded toss walks off an edge into the aerial toss. */
+ static void ftRemixConkerDSPGroundCollision(GObj *fighter_gobj)
+diff --git a/src/it/itremix/itremixconkergrenadevars.h b/src/it/itremix/itremixconkergrenadevars.h
+new file mode 100644
+--- /dev/null
++++ b/src/it/itremix/itremixconkergrenadevars.h
+@@ -0,0 +1,16 @@
++#ifndef _ITREMIXCONKERGRENADEVARS_H_
++#define _ITREMIXCONKERGRENADEVARS_H_
++
++/* Remix item fields beyond the vanilla ITStruct union. Offsets are the Remix asm ones. */
++typedef struct ITRemixConkerGrenadeVars
++{
++    void **p_file;                  /* Conker file 7 (ftRemixPowerData(fp)->p_file_special2); explosion attack events are read from it */
++    FTStruct *fp;                   /* 0x01C4: owner fighter struct; its active grenade slot is cleared when the grenade ends */
++    s32 unk_0x354;                  /* 0x0354: written as 4 at spawn; meaning unknown */
++    f32 max_speed;                  /* 0x01C8: speed cap; set to the knockback when hit */
++    f32 rotation_direction;         /* 0x01CC */
++    s32 hitbox_refresh_timer;       /* 0x01D0 */
++    sb32 is_hit_collide;            /* 0x01D4 */
++} ITRemixConkerGrenadeVars;
++
++#endif
+diff --git a/src/it/itremix/itremixconkergrenade.c b/src/it/itremix/itremixconkergrenade.c
+--- a/src/it/itremix/itremixconkergrenade.c
++++ b/src/it/itremix/itremixconkergrenade.c
+@@ -80,17 +80,7 @@ enum itRemixConkerGrenadeStatus
+     nITRemixConkerGrenadeStatusEnumCount
+ };
+ 
+-/* Remix item fields beyond the vanilla ITStruct union. Offsets are the Remix asm ones. */
+-typedef struct ITRemixConkerGrenadeVars
+-{
+-    void **p_file;                  /* Conker file 7 (ftRemixPowerData(fp)->p_file_special2); explosion attack events are read from it */
+-    FTStruct *fp;                   /* 0x01C4: owner fighter struct; its active grenade slot is cleared when the grenade ends */
+-    s32 unk_0x354;                  /* 0x0354: written as 4 at spawn; meaning unknown */
+-    f32 max_speed;                  /* 0x01C8: speed cap; set to the knockback when hit */
+-    f32 rotation_direction;         /* 0x01CC */
+-    s32 hitbox_refresh_timer;       /* 0x01D0 */
+-    sb32 is_hit_collide;            /* 0x01D4 */
+-} ITRemixConkerGrenadeVars;
++#include "itremixconkergrenadevars.h"
+ 
+ /* Sloppi64 (pc-state-gap): offsets of the host pointers in ITRemixConkerGrenadeVars, so the trace's `vars` hash
+  * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
+@@ -98,19 +88,38 @@ const u16 gSYNetSyncRemixConkerGrenadePtrOffsets[] = { (u16)offsetof(ITRemixConk
+ 
+ _Static_assert(sizeof(ITRemixConkerGrenadeVars) <= sizeof(((ITStruct*)0)->item_vars), "ITRemixConkerGrenadeVars must fit in ITStruct.item_vars");
+ 
+-static sb32 itRemixConkerGrenadeProcUpdate(GObj *item_gobj);
+-static sb32 itRemixConkerGrenadeProcMap(GObj *item_gobj);
+-static sb32 itRemixConkerGrenadeProcMapResting(GObj *item_gobj);
+-static sb32 itRemixConkerGrenadeProcExploding(GObj *item_gobj);
+-static sb32 itRemixConkerGrenadeProcHurtbox(GObj *item_gobj);
++/* Keep forward declarations and definitions at the same linkage. A twin can
++ * call an item helper even when that helper is still supplied by this file. */
++#if defined(SRD_OVERRIDE_itRemixConkerGrenadeMakeItem) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeProcUpdate) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeProcMap) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeProcMapResting) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeProcExploding) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeSetAir) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeSetResting) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeExplode) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeSetExplosion) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeDetectCollision) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeProcHurtbox) || \
++    defined(SRD_OVERRIDE_itRemixConkerGrenadeProcDead)
++#define GRENADE_LOCAL
++#else
++#define GRENADE_LOCAL static
++#endif
++
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcUpdate(GObj *item_gobj);
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcMap(GObj *item_gobj);
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcMapResting(GObj *item_gobj);
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcExploding(GObj *item_gobj);
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcHurtbox(GObj *item_gobj);
+ static sb32 itRemixConkerGrenadeProcDamage(GObj *item_gobj);
+-static sb32 itRemixConkerGrenadeProcDead(GObj *item_gobj);
+-static sb32 itRemixConkerGrenadeDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags);
+-static void itRemixConkerGrenadeExplosionAttackEvent(GObj *item_gobj);
+-static void itRemixConkerGrenadeSetAir(GObj *item_gobj);
+-static void itRemixConkerGrenadeSetResting(GObj *item_gobj);
+-static void itRemixConkerGrenadeExplode(GObj *item_gobj);
+-static void itRemixConkerGrenadeSetExplosion(GObj *item_gobj);
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcDead(GObj *item_gobj);
++GRENADE_LOCAL sb32 itRemixConkerGrenadeDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags);
++GRENADE_LOCAL void itRemixConkerGrenadeExplosionAttackEvent(GObj *item_gobj);
++GRENADE_LOCAL void itRemixConkerGrenadeSetAir(GObj *item_gobj);
++GRENADE_LOCAL void itRemixConkerGrenadeSetResting(GObj *item_gobj);
++GRENADE_LOCAL void itRemixConkerGrenadeExplode(GObj *item_gobj);
++GRENADE_LOCAL void itRemixConkerGrenadeSetExplosion(GObj *item_gobj);
+ 
+ static ITStatusDesc sITRemixConkerGrenadeStatusDescs[nITRemixConkerGrenadeStatusEnumCount] =
+ {
+@@ -151,6 +160,13 @@ static ITStatusDesc sITRemixConkerGrenadeStatusDescs[nITRemixConkerGrenadeStatus
+     }
+ };
+ 
++#if defined(SRD_OVERRIDE_itRemixConkerGrenadeSetAir) || defined(SRD_OVERRIDE_itRemixConkerGrenadeSetResting) || defined(SRD_OVERRIDE_itRemixConkerGrenadeSetExplosion)
++ITStatusDesc *srdBsrConkerGrenadeStates(void)
++{
++    return sITRemixConkerGrenadeStatusDescs;
++}
++#endif
++
+ /* Same as the aerial status, so a freshly spawned grenade has the same procs the Remix item table gives it. */
+ static ITDesc sITRemixConkerGrenadeItemDesc =
+ {
+@@ -188,6 +204,7 @@ static f32 itRemixConkerGrenadeGetAbsSpeed(ITStruct *ip)
+     return sqrtf((x * x) + (y * y));
+ }
+ 
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeProcUpdate /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
+ /* Ground drag, and the hitbox is off once the grenade is nearly stopped. */
+ static void itRemixConkerGrenadeDragGround(ITStruct *ip)
+ {
+@@ -298,7 +315,7 @@ static void itRemixConkerGrenadeSpawnSmoke(GObj *item_gobj, ITStruct *ip)
+ }
+ 
+ /* grenade_main_ */
+-static sb32 itRemixConkerGrenadeProcUpdate(GObj *item_gobj)
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcUpdate(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixConkerGrenadeVars *vars = itRemixConkerGrenadeGetVars(ip);
+@@ -334,9 +351,13 @@ static sb32 itRemixConkerGrenadeProcUpdate(GObj *item_gobj)
+     vars->is_hit_collide = FALSE;
+     return FALSE;
+ }
++#else
++extern sb32 itRemixConkerGrenadeProcUpdate(GObj *item_gobj);
++#endif
+ 
+ /* grenade_collision_ */
+-static sb32 itRemixConkerGrenadeProcMap(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeProcMap /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcMap(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     sb32 is_collided;
+@@ -358,16 +379,24 @@ static sb32 itRemixConkerGrenadeProcMap(GObj *item_gobj)
+     }
+     return FALSE;
+ }
++#else
++extern sb32 itRemixConkerGrenadeProcMap(GObj *item_gobj);
++#endif
+ 
+ /* grenade_resting_collision_ */
+-static sb32 itRemixConkerGrenadeProcMapResting(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeProcMapResting /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcMapResting(GObj *item_gobj)
+ {
+     itMapCheckLRWallProcNoFloor(item_gobj, itRemixConkerGrenadeSetAir);
+     return FALSE;
+ }
++#else
++extern sb32 itRemixConkerGrenadeProcMapResting(GObj *item_gobj);
++#endif
+ 
+ /* grenade_exploding_main_ */
+-static sb32 itRemixConkerGrenadeProcExploding(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeProcExploding /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcExploding(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+@@ -380,9 +409,13 @@ static sb32 itRemixConkerGrenadeProcExploding(GObj *item_gobj)
+     ftRemixConkerDSPSetActiveGrenade(itRemixConkerGrenadeGetVars(ip)->fp, NULL);
+     return TRUE;
+ }
++#else
++extern sb32 itRemixConkerGrenadeProcExploding(GObj *item_gobj);
++#endif
+ 
+ /* grenade_hurtbox_collision_ */
+-static sb32 itRemixConkerGrenadeProcHurtbox(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeProcHurtbox /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcHurtbox(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixConkerGrenadeVars *vars = itRemixConkerGrenadeGetVars(ip);
+@@ -402,6 +435,9 @@ static sb32 itRemixConkerGrenadeProcHurtbox(GObj *item_gobj)
+     ip->lifetime = itRemixConkerGrenadeRulesHurtFuse(ip->lifetime, abs_speed);
+     return FALSE;
+ }
++#else
++extern sb32 itRemixConkerGrenadeProcHurtbox(GObj *item_gobj);
++#endif
+ 
+ /* grenade_hitbox_collision_ */
+ static sb32 itRemixConkerGrenadeProcDamage(GObj *item_gobj)
+@@ -444,15 +480,25 @@ static sb32 itRemixConkerGrenadeProcDamage(GObj *item_gobj)
+ }
+ 
+ /* grenade_blast_zone_ */
+-static sb32 itRemixConkerGrenadeProcDead(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeProcDead /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcDead(GObj *item_gobj)
+ {
+     ftRemixConkerDSPSetActiveGrenade(itRemixConkerGrenadeGetVars(itGetStruct(item_gobj))->fp, NULL);
+     /* Remix stores this in the blast wall slot (ITStruct 0x398), which runs before the vanilla destroy. */
+     return TRUE;
+ }
++#else
++extern void srd_twin_itRemixConkerGrenadeProcDead(GObj *);
++GRENADE_LOCAL sb32 itRemixConkerGrenadeProcDead(GObj *item_gobj)
++{
++    srd_twin_itRemixConkerGrenadeProcDead(item_gobj);
++    return TRUE;
++}
++#endif
+ 
+ /* grenade_detect_collision_: the vanilla itMapProcAllCheckCollisionFlag without its floor-edge and FGM block. */
+-static sb32 itRemixConkerGrenadeDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeDetectCollision /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL sb32 itRemixConkerGrenadeDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags)
+ {
+     if (mpProcessCheckTestLWallCollisionAdjNew(coll_data) != FALSE)
+     {
+@@ -476,9 +522,12 @@ static sb32 itRemixConkerGrenadeDetectCollision(MPCollData *coll_data, GObj *ite
+     }
+     return (coll_data->mask_curr & coll_flags) != 0;
+ }
++#else
++extern sb32 itRemixConkerGrenadeDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags);
++#endif
+ 
+ /* grenade_explosion_hitboxes_: vanilla itLinkBombExplodeUpdateAttackEvent, reading the grenade's file. */
+-static void itRemixConkerGrenadeExplosionAttackEvent(GObj *item_gobj)
++GRENADE_LOCAL void itRemixConkerGrenadeExplosionAttackEvent(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixConkerGrenadeVars *vars = itRemixConkerGrenadeGetVars(ip);
+@@ -508,7 +557,8 @@ static void itRemixConkerGrenadeExplosionAttackEvent(GObj *item_gobj)
+ }
+ 
+ /* grenade_begin_main_ */
+-static void itRemixConkerGrenadeSetAir(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeSetAir /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL void itRemixConkerGrenadeSetAir(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+@@ -517,9 +567,13 @@ static void itRemixConkerGrenadeSetAir(GObj *item_gobj)
+     itLinkBombCommonSetHitStatusNormal(item_gobj);
+     itMainSetStatus(item_gobj, sITRemixConkerGrenadeStatusDescs, nITRemixConkerGrenadeStatusAerial);
+ }
++#else
++extern void itRemixConkerGrenadeSetAir(GObj *item_gobj);
++#endif
+ 
+ /* grenade_begin_resting_ */
+-static void itRemixConkerGrenadeSetResting(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeSetResting /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL void itRemixConkerGrenadeSetResting(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+@@ -530,9 +584,13 @@ static void itRemixConkerGrenadeSetResting(GObj *item_gobj)
+     itLinkBombCommonSetHitStatusNormal(item_gobj);
+     itMainSetStatus(item_gobj, sITRemixConkerGrenadeStatusDescs, nITRemixConkerGrenadeStatusResting);
+ }
++#else
++extern void itRemixConkerGrenadeSetResting(GObj *item_gobj);
++#endif
+ 
+ /* grenade_explosion_ */
+-static void itRemixConkerGrenadeExplode(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeExplode /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL void itRemixConkerGrenadeExplode(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     DObj *joint = DObjGetStruct(item_gobj);
+@@ -552,9 +610,13 @@ static void itRemixConkerGrenadeExplode(GObj *item_gobj)
+     itRemixConkerGrenadeSetExplosion(item_gobj);
+     func_800269C0_275C0(ITREMIX_CONKER_GRENADE_EXPLOSION_FGM);
+ }
++#else
++extern void itRemixConkerGrenadeExplode(GObj *item_gobj);
++#endif
+ 
+ /* grenade_begin_explosion_ */
+-static void itRemixConkerGrenadeSetExplosion(GObj *item_gobj)
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeSetExplosion /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
++GRENADE_LOCAL void itRemixConkerGrenadeSetExplosion(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+@@ -566,7 +628,11 @@ static void itRemixConkerGrenadeSetExplosion(GObj *item_gobj)
+     itRemixConkerGrenadeExplosionAttackEvent(item_gobj);
+     itMainSetStatus(item_gobj, sITRemixConkerGrenadeStatusDescs, nITRemixConkerGrenadeStatusExplosion);
+ }
++#else
++extern void itRemixConkerGrenadeSetExplosion(GObj *item_gobj);
++#endif
+ 
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeMakeItem
+ /* Sets the joints' render routines, as the vanilla item does for its DObjs. */
+ static void itRemixConkerGrenadeSetupRender(GObj *item_gobj)
+ {
+@@ -615,12 +681,27 @@ static void itRemixConkerGrenadeSetupState(ITStruct *ip, GObj *parent_gobj, FTSt
+     ip->coll_data.cliff_id = 0;
+ }
+ 
++#else
++GObj *srdBsrConkerCreate(GObj *parent, ITDesc *desc, Vec3f *pos, Vec3f *vel, u32 flags)
++{
++    GObj *item = itManagerMakeItem(parent, desc, pos, vel, flags);
++    if (item != NULL)
++    {
++        itRemixConkerGrenadeGetVars(itGetStruct(item))->p_file = desc->p_file;
++    }
++    return item;
++}
++
++extern GObj *srd_twin_itRemixConkerGrenadeMakeItem(GObj *, ITDesc *, Vec3f *, Vec3f *);
++#endif
++
+ /**
+  * Spawns a grenade thrown by parent_gobj, at pos, with the fighter's grenade power.
+  * Returns NULL when the item could not be created.
+  */
+ GObj *itRemixConkerGrenadeMakeItem(GObj *parent_gobj, Vec3f *pos, s32 power)
+ {
++#ifndef SRD_OVERRIDE_itRemixConkerGrenadeMakeItem /* T9-3 twin replaces this (pc/bind/overrides-t9-3.csv) */
+     FTStruct *fp = ftGetStruct(parent_gobj);
+     ITDesc item_desc = sITRemixConkerGrenadeItemDesc;
+     Vec3f vel = { 0.0F, 0.0F, 0.0F };
+@@ -639,6 +720,15 @@ GObj *itRemixConkerGrenadeMakeItem(GObj *parent_gobj, Vec3f *pos, s32 power)
+     ftRemixConkerDSPSetActiveGrenade(fp, item_gobj);
+     mpCommonRunItemCollisionDefault(item_gobj, fp->coll_data.p_translate, &fp->coll_data);
+     return item_gobj;
++#else
++    ITDesc desc = sITRemixConkerGrenadeItemDesc;
++    Vec3f vel = { 0.0F, 0.0F, 0.0F };
++
++    /* The twin reads power from this same fighter's status_vars. */
++    (void)power;
++    desc.p_file = ftRemixPowerData(ftGetStruct(parent_gobj))->p_file_special2;
++    return srd_twin_itRemixConkerGrenadeMakeItem(parent_gobj, &desc, pos, &vel);
++#endif
+ }
+ 
+ #endif

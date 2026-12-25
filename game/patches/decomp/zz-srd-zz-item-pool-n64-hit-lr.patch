@@ -1,0 +1,113 @@
+--- a/src/it/itmanager.c
++++ b/src/it/itmanager.c
+@@ -1,5 +1,8 @@
+ #include <it/item.h>
+ #include <sys/netsync.h>
++#ifdef PORT
++#include <sys/netreplay.h>
++#endif
+ #ifdef REGION_REMIX
+ #include "it/itremix/itremix.h"
+ #include "it/itremix/itremixdisplaylinkrules.h"
+@@ -168,6 +171,22 @@
+     {
+         ip[i].next = NULL;
+     }
++#ifdef PORT
++    /* Sloppi64: the N64 does not clear the pool; hit_lr is read stale before any hit sets it (Gem.asm
++     * collide_with_player_, set2#91: 0xFF in slot 0). A replay captured from the N64 carries the words (EXT tag 5). */
++    if (ip != NULL)
++    {
++        u32 hit_lr[ITEM_ALLOC_MAX];
++
++        if (syNetReplayGetN64ItemHitLR(hit_lr, ITEM_ALLOC_MAX) != FALSE)
++        {
++            for (i = 0; i < ITEM_ALLOC_MAX; i++)
++            {
++                ip[i].hit_lr = (s32)hit_lr[i];
++            }
++        }
++    }
++#endif
+     gITManagerCommonData = lbRelocGetExternHeapFile((u32)llITCommonDataFileID, syTaskmanMalloc(lbRelocGetFileSize((u32)llITCommonDataFileID), 0x10));
+ 
+     gITManagerParticleBankID = efParticleGetLoadBankID
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -510,6 +510,13 @@
+  * (sFTManagerStructsAllocBuf, 0x80130D84) the capture read in battle; 0 = the replay has none. */
+ #define SYNETREPLAY_EXT_TAG_N64_FIGHTER_POOL 4U
+ static u32 sSYNetReplayLoadedN64FighterPool;
++/* Sloppi64: EXT tag 5: u32 version 1, u32 count 16, then the hit_lr word (ITStruct +0x268) of each N64 item
++ * pool slot when the pool was allocated. syTaskmanMalloc does not clear it, so a slot keeps whatever the previous
++ * scene left there, and the Gem (and Blue Shell) read hit_lr before any hit set it (set2#91: 0xFF). */
++#define SYNETREPLAY_EXT_TAG_N64_ITEM_HIT_LR 5U
++#define SYNETREPLAY_N64_ITEM_SLOTS 16U
++static u32 sSYNetReplayLoadedN64ItemHitLR[SYNETREPLAY_N64_ITEM_SLOTS];
++static sb32 sSYNetReplayLoadedN64ItemHitLRValid;
+ static u32 sSYNetReplayLoadedN64AudioTicCount;
+ 
+ static void syNetReplayClearExtTrailer(void)
+@@ -518,6 +525,7 @@
+ 	sSYNetReplayLoadedN64AudioTic = NULL;
+ 	sSYNetReplayLoadedN64AudioTicCount = 0;
+ 	sSYNetReplayLoadedN64FighterPool = 0;
++	sSYNetReplayLoadedN64ItemHitLRValid = FALSE;
+ }
+ 
+ /* Reads one tag 2 chunk of `length` bytes and applies it; FALSE when the file cannot be read on. */
+@@ -668,6 +676,20 @@
+ 			}
+ 			continue;
+ 		}
++		if ((chunk[0] == SYNETREPLAY_EXT_TAG_N64_ITEM_HIT_LR) && (chunk[1] == (2 + SYNETREPLAY_N64_ITEM_SLOTS) * sizeof(u32)))
++		{
++			u32 head[2];
++
++			if ((fread(head, sizeof(u32), 2, fp) != 2) ||
++			    (fread(sSYNetReplayLoadedN64ItemHitLR, sizeof(u32), SYNETREPLAY_N64_ITEM_SLOTS, fp) != SYNETREPLAY_N64_ITEM_SLOTS))
++			{
++				return;
++			}
++			sSYNetReplayLoadedN64ItemHitLRValid = (head[0] == 1) && (head[1] == SYNETREPLAY_N64_ITEM_SLOTS);
++			port_log("SSB64 Replay: N64 item hit_lr chunk version=%u count=%u slot0=0x%08X\n", head[0], head[1],
++			         sSYNetReplayLoadedN64ItemHitLR[0]);
++			continue;
++		}
+ 		if ((chunk[0] == SYNETREPLAY_EXT_TAG_N64_FIGHTER_POOL) && (chunk[1] == 2 * sizeof(u32)))
+ 		{
+ 			u32 pool[2];
+@@ -700,6 +722,23 @@
+ 
+ /* The N64 audio tic replay tick `tick` reads, for the food roll (mnRemixRandomIntSafe). Only on the verification rig
+  * (SSB64_RIG_EXIT) and only when the replay carries the trailer; otherwise FALSE and the caller keeps its own counter. */
++/* The N64 item pool slots' hit_lr words at allocation (tag 5): FALSE when not playing a replay that has them. */
++sb32 syNetReplayGetN64ItemHitLR(u32 *out, u32 count)
++{
++	u32 i;
++
++	if ((sSYNetReplayIsPlaybackActive == FALSE) || (sSYNetReplayLoadedN64ItemHitLRValid == FALSE) ||
++	    (count > SYNETREPLAY_N64_ITEM_SLOTS))
++	{
++		return FALSE;
++	}
++	for (i = 0; i < count; i++)
++	{
++		out[i] = sSYNetReplayLoadedN64ItemHitLR[i];
++	}
++	return TRUE;
++}
++
+ sb32 syNetReplayGetN64FighterPool(u32 *out)
+ {
+ 	if ((sSYNetReplayIsPlaybackActive == FALSE) || (sSYNetReplayLoadedN64FighterPool == 0))
+--- a/src/sys/netreplay.h
++++ b/src/sys/netreplay.h
+@@ -18,6 +18,7 @@
+ #ifdef PORT
+ extern sb32 syNetReplayGetN64AudioTic(u32 tick, u32 *out);
+ extern sb32 syNetReplayGetN64FighterPool(u32 *out);
++extern sb32 syNetReplayGetN64ItemHitLR(u32 *out, u32 count);
+ #endif
+ 
+ #endif /* _SYNETREPLAY_H_ */

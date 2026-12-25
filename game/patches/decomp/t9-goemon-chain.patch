@@ -1,0 +1,27 @@
+diff --git a/src/ft/ftremix/goemon/ftremixgoemondsp.c b/src/ft/ftremix/goemon/ftremixgoemondsp.c
+--- a/src/ft/ftremix/goemon/ftremixgoemondsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemondsp.c
+@@ -317,4 +317,8 @@
+ static s32 ftRemixGoemonDSPChainCollision(FTStruct *fp)
+ {
++#ifdef SRD_OVERRIDE_rmxGoemonDSPChainCollision
++    extern s32 rmxGoemonDSPChainCollision(GObj *);
++    return rmxGoemonDSPChainCollision(fp->fighter_gobj);
++#else
+     Vec3f chain_pos = { 0.0F, 0.0F, 0.0F };
+     MPCollData chain_coll = fp->coll_data;
+@@ -329,5 +333,13 @@
+ 
+     return ftRemixGoemonDSPChainDetectCollision(&chain_coll);
+-}
++#endif
++}
++
++#ifdef SRD_OVERRIDE_rmxGoemonDSPChainCollision
++s32 srdGoemonDetectChainWalls(MPCollData *coll)
++{
++    return ftRemixGoemonDSPChainDetectCollision(coll);
++}
++#endif
+ 
+ /* Wall bit tested for a chain result: the Remix asm masks with 1 when DIRECTION >= 0 and with 2 otherwise. */

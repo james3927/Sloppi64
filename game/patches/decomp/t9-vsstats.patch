@@ -1,0 +1,266 @@
+diff --git a/src/mn/mnvsmode/mnremixvsstats.c b/src/mn/mnvsmode/mnremixvsstats.c
+--- a/src/mn/mnvsmode/mnremixvsstats.c
++++ b/src/mn/mnvsmode/mnremixvsstats.c
+@@ -41,12 +41,31 @@ s32 mnRemixVSStatsGetTracker(s32 port, MNRemixVSStatsTracker tracker)
+     return sMNRemixVSStatsTrackerCounts[port][tracker];
+ }
+ 
++#ifdef SRD_OVERRIDE_mnRemixVSStatsGetTrackerPercent
++extern s32 srd_twin_mnRemixVSStatsGetTrackerPercent(s32 *, s32 *, s32);
++#endif
+ s32 mnRemixVSStatsGetTrackerPercent(s32 port, MNRemixVSStatsTracker success, MNRemixVSStatsTracker miss)
+ {
++#ifndef SRD_OVERRIDE_mnRemixVSStatsGetTrackerPercent /* Sloppi64 twin replaces this body */
+     s32 part = sMNRemixVSStatsTrackerCounts[port][success];
+     s32 total = part + sMNRemixVSStatsTrackerCounts[port][miss];
+ 
+     return mnRemixVSStatsRulesPercent(part, total);
++#else
++    /* BSR stores [port][tracker]. Pass two one-element columns. */
++    s32 *hits = &sMNRemixVSStatsTrackerCounts[port][success];
++    s32 *misses = &sMNRemixVSStatsTrackerCounts[port][miss];
++    s32 total = *hits + *misses;
++
++    /* Below 2^17 attempts, hits * 100 is exactly representable and a
++     * non-tie is more than half an f32 ULP from a half percent. Above
++     * this range 96346 / 131083, for example, rounds to a false tie. */
++    if ((u32)total >= (1U << 17))
++    {
++        return mnRemixVSStatsRulesPercent(*hits, total);
++    }
++    return srd_twin_mnRemixVSStatsGetTrackerPercent(hits, misses, 0);
++#endif
+ }
+ 
+ void mnRemixVSStatsRecordPercent(s32 port, s32 percent)
+diff --git a/src/mn/mnvsmode/mnremixvsstatspages.c b/src/mn/mnvsmode/mnremixvsstatspages.c
+--- a/src/mn/mnvsmode/mnremixvsstatspages.c
++++ b/src/mn/mnvsmode/mnremixvsstatspages.c
+@@ -66,6 +66,11 @@ typedef struct MNRemixVSStatsCursor
+     s32 text_slot;
+     s32 rect_slot;
+     sb32 stripe_on;
++#ifdef SRD_OVERRIDE_mnRemixVSStatsPagesDrawRow
++    /* First word of each 32-byte VsStats record. This read-only view
++     * lasts for one draw, as does the cursor. */
++    u32 ports[MN_REMIX_VS_STATS_PORT_COUNT][8];
++#endif
+ } MNRemixVSStatsCursor;
+ 
+ typedef enum MNRemixVSStatsValue
+@@ -210,7 +215,9 @@ static void mnRemixVSStatsPagesFormatNumber(char *out, s32 value)
+     out[length] = '\0';
+ }
+ 
++#ifndef SRD_OVERRIDE_mnRemixVSStatsPagesDrawRow
+ static void mnRemixVSStatsPagesFormatDash(char *out);
++#endif
+ 
+ /** Draws one string at the cursor text slot. The store keeps it for the frame it was put in and the next one. */
+ static void mnRemixVSStatsPagesPutText(MNRemixVSStatsCursor *cursor, const char *text, f32 x, f32 y, s32 align)
+@@ -225,6 +232,18 @@ static f32 mnRemixVSStatsPagesCellX(s32 column_index)
+     return MNVSSTATS_PAGES_CELL_X + MNVSSTATS_PAGES_CELL_STEP * (f32)column_index;
+ }
+ 
++#if defined(SRD_OVERRIDE_mnRemixVSStatsPagesDrawRow) || defined(SRD_OVERRIDE_mnRemixVSStatsPagesDrawUnderline)
++/* Room and group select the N64 display list. Here the group argument
++ * carries the cursor of the page currently being drawn. */
++void srdBsrVSStatsRect(u32 room, void *group, s32 x, s32 y, s32 w, s32 h, u32 color, u32 alpha)
++{
++    MNRemixVSStatsCursor *cursor = group;
++
++    remix_hud_rect_put(cursor->rect_slot++, (f32)x, (f32)y, (f32)w, (f32)h, color);
++}
++#endif
++
++#ifndef SRD_OVERRIDE_mnRemixVSStatsPagesDrawRow
+ /** Draws the cells of a row, one right aligned string per active port. */
+ static void mnRemixVSStatsPagesDrawCells(MNRemixVSStatsCursor *cursor, const MNRemixVSStatsRow *row)
+ {
+@@ -270,10 +289,45 @@ static void mnRemixVSStatsPagesStripeRow(MNRemixVSStatsCursor *cursor)
+     }
+     cursor->stripe_on = !cursor->stripe_on;
+ }
++#else
++void *srdBsrVSStatsPortFlags(void *group)
++{
++    return &((MNRemixVSStatsCursor *)group)->ports;
++}
++
++sb32 *srdBsrVSStatsStripe(void *group)
++{
++    return &((MNRemixVSStatsCursor *)group)->stripe_on;
++}
++
++const char *srdBsrVSStatsDash(void)
++{
++    return MNVSSTATS_PAGES_DASH;
++}
++
++void srdBsrVSStatsText(u32 room, void *group, uintptr_t text, void *proc, f32 x, f32 y,
++                       u32 color, f32 scale, u32 align, u32 type, s32 offset, u32 blur)
++{
++    MNRemixVSStatsCursor *cursor = group;
++    char number[MNVSSTATS_PAGES_NUMBER_LENGTH];
++    const char *label = (const char *)text;
++
++    if (type == 2)
++    {
++        mnRemixVSStatsPagesFormatNumber(number, *(const s32 *)text);
++        label = number;
++    }
++    remix_hud_text_put(cursor->text_slot++, label, x, y, color, scale,
++                       align ? REMIX_HUD_ALIGN_RIGHT : REMIX_HUD_ALIGN_LEFT);
++}
++
++extern s32 srd_twin_mnRemixVSStatsPagesDrawRow(uintptr_t, u32, s32, u32, uintptr_t, u32, s32, void *);
++#endif
+ 
+ /** Draws a row. A row whose ignore port is inactive is skipped without moving the cursor, as in the asm. */
+ static void mnRemixVSStatsPagesDrawRow(MNRemixVSStatsCursor *cursor, const MNRemixVSStatsRow *row)
+ {
++#ifndef SRD_OVERRIDE_mnRemixVSStatsPagesDrawRow /* Sloppi64 twin replaces this body */
+     if ((row->ignore_port != MNVSSTATS_PAGES_NO_PORT) && !mnRemixVSStatsPagesIsPortActive(row->ignore_port))
+     {
+         return;
+@@ -286,23 +340,51 @@ static void mnRemixVSStatsPagesDrawRow(MNRemixVSStatsCursor *cursor, const MNRem
+                                REMIX_HUD_ALIGN_LEFT);
+     mnRemixVSStatsPagesDrawCells(cursor, row);
+     cursor->y += MNVSSTATS_PAGES_LINE_STEP;
++#else
++    /* Gather one native word per port from the existing port-major
++     * counters. The verified check still owns whether the row draws. */
++    s32 cells[MN_REMIX_VS_STATS_PORT_COUNT] = {0};
++    s32 port;
++
++    for (port = 0; port < MN_REMIX_VS_STATS_PORT_COUNT; port++)
++    {
++        if (cursor->ports[port][0] && port != row->dash)
++        {
++            cells[port] = mnRemixVSStatsPagesGetValue(row->value, row->row, port);
++        }
++    }
++    cursor->y = srd_twin_mnRemixVSStatsPagesDrawRow((uintptr_t)cells, sizeof(s32), cursor->y,
++        row->dash, (uintptr_t)row->label, row->indent, row->ignore_port, cursor);
++#endif
+ }
+ 
+ /** Draws a label-only header line (asm draw_header). */
+ static void mnRemixVSStatsPagesDrawHeader(MNRemixVSStatsCursor *cursor, const char *label)
+ {
++#if !defined(SRD_OVERRIDE_mnRemixVSStatsPagesDrawRow)
+     mnRemixVSStatsPagesPutText(cursor, label, MNVSSTATS_PAGES_LABEL_X, (f32)cursor->y, REMIX_HUD_ALIGN_LEFT);
+     cursor->y += MNVSSTATS_PAGES_LINE_STEP;
++#else
++    cursor->y = srd_twin_mnRemixVSStatsPagesDrawRow(0, 0, cursor->y, -1, (uintptr_t)label, 0, -1, cursor);
++#endif
+ }
+ 
+ /** Draws the white underline of a header (asm draw_underline_ with the y adjustment of the page setup). */
++#ifdef SRD_OVERRIDE_mnRemixVSStatsPagesDrawUnderline
++extern s32 srd_twin_mnRemixVSStatsPagesDrawUnderline(s32, void *, s32);
++#endif
+ static void mnRemixVSStatsPagesDrawUnderline(MNRemixVSStatsCursor *cursor, s32 width)
+ {
++#ifndef SRD_OVERRIDE_mnRemixVSStatsPagesDrawUnderline /* Sloppi64 twin replaces this body */
+     cursor->y -= MNVSSTATS_PAGES_UNDERLINE_ADJUST;
+     remix_hud_rect_put(cursor->rect_slot, MNVSSTATS_PAGES_UNDERLINE_X, (f32)cursor->y, (f32)width,
+                        MNVSSTATS_PAGES_UNDERLINE_HEIGHT, MNVSSTATS_PAGES_UNDERLINE_RGBA);
+     cursor->rect_slot++;
+     cursor->y += MNVSSTATS_PAGES_UNDERLINE_AFTER;
++#else
++    cursor->y = srd_twin_mnRemixVSStatsPagesDrawUnderline(width, cursor,
++        cursor->y - MNVSSTATS_PAGES_UNDERLINE_ADJUST);
++#endif
+ }
+ 
+ /** Space between two sections (the asm "adjust y for cleaner spacing"). */
+@@ -484,6 +566,12 @@ void mnRemixVSStatsPagesDraw(s32 page)
+     cursor.rect_slot = MNVSSTATS_PAGES_RECT_SLOT_FIRST;
+     cursor.stripe_on = sMNRemixVSStatsPagesScreenStripe;
+ 
++#ifdef SRD_OVERRIDE_mnRemixVSStatsPagesDrawRow
++    for (s32 port = 0; port < MN_REMIX_VS_STATS_PORT_COUNT; port++)
++    {
++        cursor.ports[port][0] = mnRemixVSStatsPagesIsPortActive(port);
++    }
++#endif
+     mnRemixVSStatsPagesDrawPortHeader(&cursor);
+     if (page == 0)
+     {
+diff --git a/src/mn/mnvsmode/mnremixvsstatsview.c b/src/mn/mnvsmode/mnremixvsstatsview.c
+--- a/src/mn/mnvsmode/mnremixvsstatsview.c
++++ b/src/mn/mnvsmode/mnremixvsstatsview.c
+@@ -59,6 +59,7 @@ static sb32 mnRemixVSStatsViewIsPressed(u16 button)
+ #endif
+ }
+ 
++#if !defined(SRD_OVERRIDE_mnRemixVSStatsViewRun)
+ /** Starts the short lock after a show or hide, during which presses are ignored (STATS_PRESS_BUFFER_PERIOD). */
+ static void mnRemixVSStatsViewStartPressBuffer(void)
+ {
+@@ -110,6 +111,35 @@ static void mnRemixVSStatsViewCheckHide(void)
+         func_800269C0_275C0(MNVSSTATS_VIEW_FGM_MENU_SCROLL);
+     }
+ }
++#else
++extern void srd_twin_mnRemixVSStatsViewRun(s32, s32, s32 *, u8 *, s8 *, sb32 *);
++
++void srdBsrVSStatsRevealPrompt(sb32 *active)
++{
++    *active = TRUE;
++    if (!sMNRemixVSStatsViewPromptShown)
++    {
++        sMNRemixVSStatsViewPromptShown = TRUE;
++        gmRemixGroupDisplaySet(MNREMIX_VSSTATS_GROUP_PROMPT, 0);
++    }
++}
++
++s32 srdBsrVSStatsButtons(s32 button, s32 offset, s32 mode)
++{
++    /* All three calls request a tap on any controller. */
++    return mnRemixVSStatsViewIsPressed((u16)button);
++}
++
++void srdBsrVSStatsToggleGroup(u32 group, s32 hide)
++{
++    /* The prompt stays dimmed under the overlay. Pages 0x1A and 0x1B
++     * share a text layer, redrawn below using the selected page. */
++    if (group == MNVSSTATS_VIEW_GROUP_RESULTS_ROWS || group == MNREMIX_VSSTATS_GROUP_PAGES)
++    {
++        gmRemixGroupDisplaySet(group, hide);
++    }
++}
++#endif
+ 
+ /** The Press A prompt above the results (asm press_a text, revealed by check_menu_toggle_). */
+ static void mnRemixVSStatsViewDrawPrompt(u32 rgba)
+@@ -144,6 +174,7 @@ sb32 mnRemixVSStatsViewIsPageVisible(void)
+ 
+ void mnRemixVSStatsViewRun(s32 results_tics, s32 allow_exit_wait)
+ {
++#ifndef SRD_OVERRIDE_mnRemixVSStatsViewRun /* Sloppi64 twin replaces this input step */
+     sMNRemixVSStatsViewPressBuffer = mnRemixVSStatsRulesTickBuffer(sMNRemixVSStatsViewPressBuffer);
+ 
+     if (!mnRemixVSStatsRulesIsPromptActive(results_tics, allow_exit_wait))
+@@ -163,6 +194,20 @@ void mnRemixVSStatsViewRun(s32 results_tics, s32 allow_exit_wait)
+     {
+         mnRemixVSStatsViewCheckShow();
+     }
++#else
++    u8 visible = (u8)sMNRemixVSStatsViewVisible;
++    s8 page = (s8)sMNRemixVSStatsViewPage;
++    sb32 prompt = FALSE;
++
++    srd_twin_mnRemixVSStatsViewRun(results_tics, allow_exit_wait, &sMNRemixVSStatsViewPressBuffer,
++                                   &visible, &page, &prompt);
++    if (!prompt)
++    {
++        return;
++    }
++    sMNRemixVSStatsViewVisible = visible;
++    sMNRemixVSStatsViewPage = page;
++#endif
+ 
+     if (sMNRemixVSStatsViewVisible)
+     {

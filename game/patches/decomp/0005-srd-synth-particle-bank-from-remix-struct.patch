@@ -1,0 +1,32 @@
+diff --git a/src/ft/ftport.c b/src/ft/ftport.c
+index 65e1df7..2d3d74a 100644
+--- a/src/ft/ftport.c
++++ b/src/ft/ftport.c
+@@ -398,6 +398,27 @@ static void ftPortSetSynthFields(PortSynthFtOwned *owned, const PortSynthFtSpec
+     data->p_file_special3 = &owned->file_slots[7];
+     data->p_file_special4 = &owned->file_slots[8];
+     data->p_particle = &owned->particle_slot;
++    /* Sloppi64: a define_character clone has 0 in its particle ROM range, so ftManagerSetupFilesMainKind
++     * loads no bank for it on the N64. Keeping the parent's range here loaded an extra bank (shifting later bank ids)
++     * and, for Dedede, missed Kirby's bank, which his inhale wind (efManagerKirbyInhaleWindMakeEffect) needs: no
++     * effect and 3 fewer RNG draws per inhale (M3 group dedede-rng). */
++    if (spec->gfx_source_fkind < 0)
++    {
++        data->particles_script_lo = 0;
++        data->particles_script_hi = 0;
++        data->particles_texture_lo = 0;
++        data->particles_texture_hi = 0;
++    }
++    else
++    {
++        const FTData *gfx = port_fighter_data(spec->gfx_source_fkind);
++
++        data->p_particle = gfx->p_particle;
++        data->particles_script_lo = gfx->particles_script_lo;
++        data->particles_script_hi = gfx->particles_script_hi;
++        data->particles_texture_lo = gfx->particles_texture_lo;
++        data->particles_texture_hi = gfx->particles_texture_hi;
++    }
+     data->submotion_array_count = &owned->submotion_count_slot;
+ 
+     data->mainmotion = (FTMotionDescArray *)owned->mainmotion;

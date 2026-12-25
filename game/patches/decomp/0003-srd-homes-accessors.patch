@@ -1,0 +1,206 @@
+--- a/src/ft/ftremix/ftremixtripping.c
++++ b/src/ft/ftremix/ftremixtripping.c
+@@ -41,6 +41,9 @@
+ /* Tripping.asm player_trip_flag: one flag per port, set by a trip and cleared when the trip ends. */
+ static u8 sFTRemixTrippingFlag[FTREMIX_TRIPPING_PLAYERS];
+ 
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Tripping.asm player_trip_flag for twins. */
++void *srdBsrTrippingFlagTable(void) { return sFTRemixTrippingFlag; }
++
+ /* Returns the roll range (0, N-1) for entering status_id, or 0 when no roll applies to it.
+  * Turn only rolls when it follows a dash (dash dance). */
+ static s32 ftRemixTrippingRollRange(FTStruct *fp, s32 status_id)
+--- a/src/sys/audio.c
++++ b/src/sys/audio.c
+@@ -270,6 +270,8 @@
+ /* BGM.asm safe_id: set by syAudioPlayBGM and cleared only by syAudioStopBGM (set_safe_id_on_play_, set_safe_id_on_stop_). The
+  * vanilla id above is also cleared by the audio thread when a sequence without a loop ends, which safe_id is not. */
+ static s32 sSYAudioRemixSafeBGMIDs[SYAUDIO_BGMPLAYERS_NUM] = { -1 };
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): BGM.asm safe_id for twins. */
++void *srdBsrBgmSafeIDTable(void) { return sSYAudioRemixSafeBGMIDs; }
+ #endif
+ #else
+ s32 *sSYAudioBGMPlayingIDs;
+--- a/src/ft/ftremix/ftremixcommand.c
++++ b/src/ft/ftremix/ftremixcommand.c
+@@ -54,6 +54,8 @@
+ /* apply_direction_.hitbox_dir_table, apply_fgm_.hitbox_fgm_table,
+  * translation_multiplier_.multiplier_table and CharEnvColor.moveset_table. */
+ static s32 sFTRemixCommandHitboxDirections[MAXCONTROLLERS][FTREMIX_COMMAND_ATTACKS_NUM];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Command hitbox_dir_table rows (ftMainParseMotionEvent twin) for twins. */
++void *srdBsrCommandHitboxDirs(void) { return (void *)sFTRemixCommandHitboxDirections; }
+ static u16 sFTRemixCommandHitboxFGMs[MAXCONTROLLERS][FTREMIX_COMMAND_ATTACKS_NUM] =
+ {
+     { FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE },
+@@ -61,7 +63,11 @@
+     { FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE },
+     { FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE, FTREMIX_COMMAND_FGM_NONE }
+ };
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Command hitbox_fgm_table rows for twins. */
++void *srdBsrCommandHitboxFGMs(void) { return (void *)sFTRemixCommandHitboxFGMs; }
+ static f32 sFTRemixCommandTranslationMultipliers[MAXCONTROLLERS] = { 1.0F, 1.0F, 1.0F, 1.0F };
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Command.asm translation_multiplier_.multiplier_table. */
++void *srdBsrTranslationMultiplierTable(void) { return sFTRemixCommandTranslationMultipliers; }
+ static u32 sFTRemixCommandEnvColors[MAXCONTROLLERS];
+ 
+ static sb32 ftRemixCommandCheckPlayer(s32 player)
+--- a/src/ft/ftremix/ftremixrage.c
++++ b/src/ft/ftremix/ftremixrage.c
+@@ -41,6 +41,8 @@
+ 
+ /* Rage.asm attacker_damage_percent: the attacker damage of the hit being resolved, read by the knockback formula. */
+ static s32 sFTRemixRageAttackerPercent;
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Rage.asm attacker_damage_percent for twins. */
++void *srdBsrRageAttackerPercent(void) { return (void *)&sFTRemixRageAttackerPercent; }
+ 
+ /* Rage.asm knockback_multiply: multiplier of the scaled damage, as float literals of the asm (0x3DCD, 0x3E1A, 0x3F00,
+  * 0xBF00 in the high half). */
+--- a/src/it/itremix/itremixpokemonpicker.c
++++ b/src/it/itremix/itremixpokemonpicker.c
+@@ -37,6 +37,8 @@
+ #define ITREMIX_POKEMON_SLOT_EMPTY 0xFF
+ 
+ static u8 sITRemixPokemonSlots[ITREMIX_POKEMON_SLOTS_NUM];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Item.POKEMON_SLOTS for twins. */
++void *srdBsrPokemonSlots(void) { return (void *)sITRemixPokemonSlots; }
+ 
+ /* Toggle of the Pokemon at asm pokemon_table[index] (0 is Onix, 11 is Clefairy). */
+ static sb32 itRemixPokemonIsOn(s32 index)
+--- a/src/ft/ftremix/lucas/ftremixlucasdsp.c
++++ b/src/ft/ftremix/lucas/ftremixlucasdsp.c
+@@ -23,6 +23,8 @@
+     { LUCAS_PSIMAGNET_SIZE, LUCAS_PSIMAGNET_SIZE, LUCAS_PSIMAGNET_SIZE },
+     0
+ };
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Lucas.psi_magnet_struct_lucas for twins. */
++void *srdBsrLucasPsiMagnetColl(void) { return (void *)&sFTRemixLucasPsiMagnetColl; }
+ 
+ sb32 ftRemixLucasDSPKeepsFacing(FTStruct *fp)
+ {
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -27,6 +27,8 @@
+ extern void *func_800269C0_275C0(u16 id);
+ extern void func_80026738_27338(void *fgm_handle);
+ extern ITStatusDesc dFTRemixYoungLinkBombchuStatusDescs[];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): YoungLinkDSP.item_state_table for twins. */
++void *srdBsrYLinkBombchuStatusDescs(void) { return (void *)dFTRemixYoungLinkBombchuStatusDescs; }
+ 
+ #define YLINK_USP_DIRECTION_FLAG 2                 /* temp variable 2 (motion_vars.flags.flag1) */
+ #define YLINK_USP_DIRECTION_SPEED 40.0F            /* 0x42200000 */
+--- a/src/ft/ftremix/dsamus/ftremixdsamushooks.c
++++ b/src/ft/ftremix/dsamus/ftremixdsamushooks.c
+@@ -99,6 +99,9 @@
+     fp->status_vars.samus.specialn.charge_gobj = wpSamusChargeShotMakeWeapon(fighter_gobj, &pos, fp->passive_vars.samus.charge_level, FALSE);
+ }
+ 
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): DSamusNSP.set_aerial_charge for twins. */
++void *srdBsrDSamusAirChargeSetStatus(void) { return (void *)ftRemixDSamusNSPAirChargeSetStatus; }
++
+ /* DSamusNSP.check_aerial_charge (0x8015D420): below full charge and with no
+  * buffered shot, the aerial start keeps charging. Returns TRUE when it did. */
+ sb32 ftRemixDSamusNSPCheckAerialCharge(GObj *fighter_gobj)
+--- a/src/ft/ftremix/ftremixknockback.c
++++ b/src/ft/ftremix/ftremixknockback.c
+@@ -27,6 +27,8 @@
+ 
+ /* Knockback angle per port and action id (asm table_p1..table_p4). */
+ static u16 sFTRemixKnockbackAngles[FTREMIX_KNOCKBACK_PLAYERS][FTREMIX_KNOCKBACK_ACTIONS];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Knockback random_table rows for twins. */
++void *srdBsrKnockbackAngles(void) { return (void *)sFTRemixKnockbackAngles; }
+ 
+ /**
+  * Returns TRUE when the scene changed since the last roll for this port (asm randomize_angles_).
+--- a/src/ft/ftremix/ftremixchargesmash.c
++++ b/src/ft/ftremix/ftremixchargesmash.c
+@@ -71,6 +71,8 @@
+ };
+ 
+ static FTRemixChargeState sFTRemixChargeStates[GMCOMMON_PLAYERS_MAX];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): ChargeSmashAttacks charged_smash_fighter_array (s32 time, f32 speed per port) for twins. */
++void *srdBsrChargeStates(void) { return (void *)sFTRemixChargeStates; }
+ 
+ /* ChargeSmashAttacks.asm entry_* tables: charge start frame of forward, up and down smash */
+ static const FTRemixChargeFrames sFTRemixChargeEntryMario = { 5, 5, 4 };
+--- a/src/gm/gmremixspecialzoom.c
++++ b/src/gm/gmremixspecialzoom.c
+@@ -45,11 +45,15 @@
+ 
+ /* zoom_timer, zoom_type, the values saved for the restore, and zoom_offset of the camera (SpecialZoom.asm) */
+ static s32 sFTRemixSpecialZoomTimer;
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Zoom.zoom_timer (gmCameraUpdatePlayerZoom twin) for twins. */
++void *srdBsrSpecialZoomTimer(void) { return (void *)&sFTRemixSpecialZoomTimer; }
+ static s32 sFTRemixSpecialZoomType;
+ static u8 sFTRemixSpecialZoomMagnifyDisplaySave;
+ static GObj *sFTRemixSpecialZoomZoomedInGObjSave;
+ static u8 sFTRemixSpecialZoomCameraModeSave;
+ static Vec2f sFTRemixSpecialZoomOffset;
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Zoom.zoomed_in_camera_offset (Vec2f) for twins. */
++void *srdBsrSpecialZoomOffset(void) { return (void *)&sFTRemixSpecialZoomOffset; }
+ 
+ /**
+  * TRUE when the current scene is one where the Special Zoom runs: VS battle, Training and the 1P game (SpecialZoom.asm
+--- a/src/gm/gmremixcamerapan.c
++++ b/src/gm/gmremixcamerapan.c
+@@ -10,6 +10,8 @@
+ #include "gm/gmcamera.h"
+ 
+ static GMRemixCameraPanOffsets sGMRemixCameraPanOffsets;
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Camera.vs_pause_pan_ offsets {x,y,z,fov} for twins. */
++void *srdBsrCameraPanOffsets(void) { return (void *)&sGMRemixCameraPanOffsets; }
+ 
+ void gmRemixCameraPanUpdate(u16 button_hold)
+ {
+--- a/src/ft/ftremix/dedede/ftremixdedededsp.c
++++ b/src/ft/ftremix/dedede/ftremixdedededsp.c
+@@ -61,6 +61,8 @@
+ 
+ /* N64 0x0B20 holds the attached minion as a pointer, which does not fit one 32-bit word on LP64. */
+ static GObj *sFTRemixDededeDSPMinion[MAXCONTROLLERS];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Dedede DSP minion gobj per player (fighter-words.csv acc: rows) for twins. */
++void *srdBsrDededeDSPMinion(void) { return (void *)sFTRemixDededeDSPMinion; }
+ 
+ /* N64 0x0ADC/0x0AE0: the two thrown minions, oldest first. Entries can outlive a match, so they are
+  * checked against the live item list before use. */
+--- a/src/ft/ftremix/sonic/ftremixsonicusp.c
++++ b/src/ft/ftremix/sonic/ftremixsonicusp.c
+@@ -104,8 +104,14 @@
+  * are only read by the USP, which resets both in air_initial_, so per-player
+  * statics match the Remix behaviour. */
+ static s32 sFTRemixSonicUSPMovement[MAXCONTROLLERS];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Sonic USP movement flag per player for twins. */
++void *srdBsrSonicUSPMovement(void) { return (void *)sFTRemixSonicUSPMovement; }
+ static s32 sFTRemixSonicUSPGrounded[MAXCONTROLLERS];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Sonic USP grounded flag per player for twins. */
++void *srdBsrSonicUSPGrounded(void) { return (void *)sFTRemixSonicUSPGrounded; }
+ static GObj *sFTRemixSonicUSPSpringGObjs[MAXCONTROLLERS];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Sonic USP spring gobj per player (RMX_PO clear on AirInitial) for twins. */
++void *srdBsrSonicUSPSpringGObjs(void) { return (void *)sFTRemixSonicUSPSpringGObjs; }
+ 
+ /* Up special bool at 0x0ADC, which is the passive_vars union in the decomp.
+  * Remix shares it with the SSonic counter, so it stays in fighter memory. */
+--- a/src/sys/objanim.c
++++ b/src/sys/objanim.c
+@@ -9,6 +9,8 @@
+ 
+ /* Slippy.asm animate_part_patch_ (0x8000CCBC): Y translation multiplier of the animation being played, 1.0 by default */
+ static f32 sGCAnimTranslateYScale = 1.0F;
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): Slippy.asm apply_y_multiplier_ scale, set around gcPlayDObjAnimJoint by gcRemixPlayDObjAnimJointScaledY (RMX_YM) for twins. */
++void *srdBsrAnimTranslateYScale(void) { return (void *)&sGCAnimTranslateYScale; }
+ #endif
+ 
+ extern void syInterpCubic(Vec3f*, void*, f32);
+--- a/src/ft/ftremix/banjo/ftremixbanjousp.c
++++ b/src/ft/ftremix/banjo/ftremixbanjousp.c
+@@ -77,7 +77,11 @@
+ /* Per-player copies of the player struct words the asm keeps in the status
+  * variable union (0xB18 button buffer, 0xB2C grounded flag). */
+ static u16 sFTRemixBanjoUSPButtonPressBuffer[MAXCONTROLLERS];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): BanjoUSP.initial_ ButtonPressBuffer for twins. */
++void *srdBsrBanjoUSPButtonPressBuffer(void) { return (void *)sFTRemixBanjoUSPButtonPressBuffer; }
+ static sb32 sFTRemixBanjoUSPIsGrounded[MAXCONTROLLERS];
++/* Sloppi64 homes (pc/bind/homes.csv, binding accessor:): BanjoUSP.initial_ IsGrounded for twins. */
++void *srdBsrBanjoUSPIsGrounded(void) { return (void *)sFTRemixBanjoUSPIsGrounded; }
+ 
+ /* Ors this frame's taps into the per-player buffer and returns it. The buffer is
+  * sticky until the next initial_, as in the asm, not a one-frame buffer. */

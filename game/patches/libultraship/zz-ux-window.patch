@@ -1,0 +1,136 @@
+diff --git a/src/fast/backends/gfx_dxgi.cpp b/src/fast/backends/gfx_dxgi.cpp
+--- a/src/fast/backends/gfx_dxgi.cpp
++++ b/src/fast/backends/gfx_dxgi.cpp
+@@ -188,6 +188,8 @@ void GfxWindowBackendDXGI::ToggleBorderlessWindowFullScreen(bool enable, bool ca
+     }
+ 
+     if (!enable) {
++        // Sloppi64: fullscreen kept the window topmost (it covers the taskbar); drop that first.
++        SetWindowPos(h_wnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+         // Set in window mode with the last saved position and size
+         SetWindowLongPtr(h_wnd, GWL_STYLE, WS_VISIBLE | WS_OVERLAPPEDWINDOW);
+ 
+@@ -230,7 +232,9 @@ void GfxWindowBackendDXGI::ToggleBorderlessWindowFullScreen(bool enable, bool ca
+         // OTRTODO: This should be setting the resolution from config.
+         current_width = r.right - r.left;
+         current_height = r.bottom - r.top;
+-        SetWindowPos(h_wnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED);
++        // Sloppi64 (menu work, 20 Dec): topmost, so the borderless window covers the taskbar even when Windows does not
++        // treat it as the foreground fullscreen app. WM_ACTIVATEAPP drops topmost while another app is active.
++        SetWindowPos(h_wnd, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED);
+         mFullScreen = true;
+     }
+ 
+@@ -400,11 +404,28 @@ void GfxWindowBackendDXGI::HandleRawInputBuffered() {
+ static LRESULT CALLBACK gfx_dxgi_wnd_proc(HWND h_wnd, UINT message, WPARAM w_param, LPARAM l_param) {
+ 
+     char fileName[256];
+-    Ship::WindowEvent event_impl;
+-    event_impl.Win32 = { h_wnd, static_cast<int>(message), static_cast<int>(w_param), static_cast<int>(l_param) };
+-    Ship::Context::GetInstance()->GetWindow()->GetGui()->HandleWindowEvents(event_impl);
+     std::tuple<HMONITOR, RECT, BOOL> newMonitor;
+     GfxWindowBackendDXGI* self = reinterpret_cast<GfxWindowBackendDXGI*>(GetWindowLongPtr(h_wnd, GWLP_USERDATA));
++    /* Sloppi64 (menu work, exit crash, PR #52): during shutdown Windows still delivers messages (WM_ACTIVATEAPP, focus,
++     * WM_DESTROY) after the backend and the Ship::Window are gone. The backend clears GWLP_USERDATA when it goes away
++     * (Destroy, destructor, WM_NCDESTROY), so a missing self means "no game behind this window any more". */
++    if ((self == nullptr) && (message != WM_CREATE)) {
++        return DefWindowProcW(h_wnd, message, w_param, l_param);
++    }
++    {
++        auto context = Ship::Context::GetInstance();
++        auto window = context ? context->GetWindow() : nullptr;
++        auto gui = window ? window->GetGui() : nullptr;
++        if (gui) {
++            Ship::WindowEvent event_impl;
++            event_impl.Win32 = { h_wnd, static_cast<int>(message), static_cast<int>(w_param),
++                                 static_cast<int>(l_param) };
++            gui->HandleWindowEvents(event_impl);
++        }
++    }
++    if ((message != WM_CREATE) && (Ship::Context::GetInstance() == nullptr)) {
++        return DefWindowProcW(h_wnd, message, w_param, l_param); /* the game has shut down */
++    }
+     switch (message) {
+         case WM_CREATE: {
+             LPCREATESTRUCT lpcs = reinterpret_cast<LPCREATESTRUCT>(l_param);
+@@ -435,6 +456,9 @@ static LRESULT CALLBACK gfx_dxgi_wnd_proc(HWND h_wnd, UINT message, WPARAM w_par
+         case WM_CLOSE:
+             self->Close();
+             break;
++        case WM_NCDESTROY:
++            SetWindowLongPtr(h_wnd, GWLP_USERDATA, 0);
++            return DefWindowProcW(h_wnd, message, w_param, l_param);
+         case WM_DPICHANGED: {
+             RECT* const prcNewWindow = (RECT*)l_param;
+             SetWindowPos(h_wnd, NULL, prcNewWindow->left, prcNewWindow->top, prcNewWindow->right - prcNewWindow->left,
+@@ -455,6 +479,14 @@ static LRESULT CALLBACK gfx_dxgi_wnd_proc(HWND h_wnd, UINT message, WPARAM w_par
+             if (self->mOnAllKeysUp != nullptr) {
+                 self->mOnAllKeysUp();
+             }
++            if (self->IsFullscreen()) {
++                // Sloppi64: over the taskbar while active; Alt+Tab to another app puts it back behind that app.
++                SetWindowPos(h_wnd, w_param ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
++                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
++                if (!w_param) {
++                    SetWindowPos(h_wnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
++                }
++            }
+             break;
+         case WM_KEYDOWN:
+             self->OnKeydown(w_param, l_param);
+@@ -574,6 +606,12 @@ static BOOL CALLBACK WIN_ResourceNameCallback(HMODULE hModule, LPCTSTR lpType, L
+ static uint64_t qpc_init, qpc_freq;
+ 
+ GfxWindowBackendDXGI::~GfxWindowBackendDXGI() {
++    // Sloppi64 (menu work): detach from the window so a message that still arrives while the process shuts down finds no
++    // backend instead of a freed one. The window itself is left to process exit: Destroy() runs while the last frame
++    // is still drawing into its swap chain, so destroying the HWND there crashes D3D11.
++    if (h_wnd != nullptr) {
++        SetWindowLongPtr(h_wnd, GWLP_USERDATA, 0);
++    }
+ }
+ 
+ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name, bool start_in_fullscreen,
+@@ -672,7 +710,9 @@ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name,
+         }
+         AllowSetForegroundWindow(ASFW_ANY);
+         SetWindowPos(h_wnd, HWND_TOPMOST,   0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+-        SetWindowPos(h_wnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
++        if (!mFullScreen) { // Sloppi64: a fullscreen window stays topmost (it covers the taskbar)
++            SetWindowPos(h_wnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
++        }
+         BringWindowToTop(h_wnd);
+         SetForegroundWindow(h_wnd);
+         SetActiveWindow(h_wnd);
+diff --git a/src/ship/window/gui/Gui.cpp b/src/ship/window/gui/Gui.cpp
+--- a/src/ship/window/gui/Gui.cpp
++++ b/src/ship/window/gui/Gui.cpp
+@@ -3,6 +3,7 @@
+ #include "ship/window/gui/Gui.h"
+ 
+ #include <cstring>
++#include <cstdlib>
+ #include <utility>
+ #include <string>
+ #include <vector>
+@@ -553,9 +554,17 @@ void Gui::DrawMenu() {
+ 
+     ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None | ImGuiDockNodeFlags_NoDockingInCentralNode);
+ 
+-    if (ImGui::IsKeyPressed(TOGGLE_BTN, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+-        (ImGui::IsKeyPressed(TOGGLE_PAD_BTN, false) &&
+-         Ship::Context::GetInstance()->GetConsoleVariables()->GetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0))) {
++    /* Sloppi64 (menu work, 20 Dec): players have no ESC/F1/pad-Back menu. Developers turn it back on with CVar
++     * gDeveloper.PortMenu=1 or SSB64_DEV_MENU=1. A menu the game itself opened (Remix training) can still be closed. */
++    const char* devMenuEnv = std::getenv("SSB64_DEV_MENU");
++    const bool portMenuKeys =
++        (devMenuEnv != nullptr && devMenuEnv[0] == '1') ||
++        Ship::Context::GetInstance()->GetConsoleVariables()->GetInteger("gDeveloper.PortMenu", 0) != 0 ||
++        GetMenuOrMenubarVisible();
++    if (portMenuKeys &&
++        (ImGui::IsKeyPressed(TOGGLE_BTN, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
++         (ImGui::IsKeyPressed(TOGGLE_PAD_BTN, false) &&
++          Ship::Context::GetInstance()->GetConsoleVariables()->GetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0)))) {
+         if ((ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(TOGGLE_PAD_BTN, false)) && GetMenu()) {
+             GetMenu()->ToggleVisibility();
+         } else if ((ImGui::IsKeyPressed(TOGGLE_BTN, false) || ImGui::IsKeyPressed(TOGGLE_PAD_BTN, false)) &&

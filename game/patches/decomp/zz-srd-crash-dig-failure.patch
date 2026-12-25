@@ -1,0 +1,19 @@
+diff --git a/src/ft/ftremix/crash/ftremixcrashdsp.c b/src/ft/ftremix/crash/ftremixcrashdsp.c
+--- a/src/ft/ftremix/crash/ftremixcrashdsp.c
++++ b/src/ft/ftremix/crash/ftremixcrashdsp.c
+@@ -207,5 +207,7 @@ GObj *ftRemixCrashDSPCreateDigGfx(GObj *fighter_gobj)
+     dig_gfx = efManagerMakeEffectNoForce(&sFTRemixCrashDigGfxDesc);
+     if (dig_gfx == NULL)
+     {
++        /* Neither dig entry stores a failed allocation over the previous status union. */
++        ftRemixCrashDSPVars(fp)->dig_gfx = NULL;
+         return NULL;
+     }
+@@ -252,6 +254,7 @@ GObj *ftRemixCrashDSPSetupDigGfx(FTStruct *fp);
+ #if defined(SRD_OVERRIDE_ftRemixCrashDSPInitial) || defined(SRD_OVERRIDE_ftRemixCrashDSPBeginInitial) || \
++    defined(SRD_OVERRIDE_ftRemixCrashDSPCreateDigGfx) || \
+     defined(SRD_OVERRIDE_ftRemixCrashDSPWaitInitial) || defined(SRD_OVERRIDE_ftRemixCrashDSPTurnInitial) || \
+     defined(SRD_OVERRIDE_ftRemixCrashDSPEndInitial) || defined(SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx) || \
+     defined(SRD_OVERRIDE_ftRemixCrashDSPDigGraphicUpdate) || defined(SRD_OVERRIDE_ftRemixCrashDSPDigUpdate)
+ /* Do not overlap the move timer at status_vars + 8 with a native pointer. */
+ GObj **srdBsrCrashDigGfxSlot(FTStruct *fp)

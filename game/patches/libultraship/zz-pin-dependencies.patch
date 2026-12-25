@@ -1,0 +1,47 @@
+--- a/cmake/dependencies/common.cmake
++++ b/cmake/dependencies/common.cmake
+@@ -23,7 +23,7 @@
+ FetchContent_Declare(
+     ImGui
+     GIT_REPOSITORY https://github.com/ocornut/imgui.git
+-    GIT_TAG v1.91.9b-docking
++    GIT_TAG 4806a1924ff6181180bf5e4b8b79ab4394118875 # v1.91.9b-docking
+     PATCH_COMMAND ${imgui_apply_patch_command}
+ )
+ FetchContent_MakeAvailable(ImGui)
+@@ -153,7 +153,7 @@
+     FetchContent_Declare(
+         glslang
+         GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+-        GIT_TAG 15.4.0
++        GIT_TAG 8a85691a0740d390761a1008b4696f57facd02c4 # 15.4.0
+     )
+     FetchContent_MakeAvailable(glslang)
+     set(BUILD_SHARED_LIBS ${_LUS_BUILD_SHARED_LIBS_SAVED})
+@@ -172,7 +172,7 @@
+     FetchContent_Declare(
+         spirv_cross
+         GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Cross.git
+-        GIT_TAG vulkan-sdk-1.4.304.0
++        GIT_TAG ebe2aa0cd80f5eb5cd8a605da604cacf72205f3b # vulkan-sdk-1.4.304.0
+     )
+     FetchContent_MakeAvailable(spirv_cross)
+ endif()
+@@ -181,7 +181,7 @@
+ FetchContent_Declare(
+     ThreadPool
+     GIT_REPOSITORY https://github.com/bshoshany/thread-pool.git
+-    GIT_TAG v4.1.0
++    GIT_TAG 097aa718f25d44315cadb80b407144ad455ee4f9 # v4.1.0
+ )
+ FetchContent_MakeAvailable(ThreadPool)
+ 
+@@ -281,7 +281,7 @@
+     FetchContent_Declare(
+         hidapi
+         GIT_REPOSITORY https://github.com/libusb/hidapi.git
+-        GIT_TAG hidapi-0.14.0
++        GIT_TAG d3013f0af3f4029d82872c1a9487ea461a56dee4 # hidapi-0.14.0
+     )
+     FetchContent_MakeAvailable(hidapi)
+     set(CMAKE_POLICY_VERSION_MINIMUM ${_LUS_CMP_MIN_SAVED})

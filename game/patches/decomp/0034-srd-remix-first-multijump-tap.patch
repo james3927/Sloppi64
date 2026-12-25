@@ -1,0 +1,16 @@
+diff --git a/src/ft/ftcommon/ftcommonjumpaerial.c b/src/ft/ftcommon/ftcommonjumpaerial.c
+--- a/src/ft/ftcommon/ftcommonjumpaerial.c
++++ b/src/ft/ftcommon/ftcommonjumpaerial.c
+@@ -275,9 +275,10 @@
+                                   ftRemixSizeJumpHeightBase(fp, attr->jump_height_base)) *
+                                  ftRemixSizeAerialJumpHeight(fp, attr->jumpaerial_height));
++        /* Size hook at 0x80140014 leaves the player table index in t3 for the tap byte store. */
++        fp->tap_stick_y = (u8)(fp->player << 2);
+ #else
+         fp->physics.vel_air.y = (((stick_range_y * attr->jump_height_mul) + attr->jump_height_base) * attr->jumpaerial_height);
+-#endif
+-
+         fp->tap_stick_y = FTINPUT_STICKBUFFER_TICS_MAX;
++#endif
+     }
+     else switch (fp->fkind)

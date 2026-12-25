@@ -1,0 +1,19 @@
+--- a/src/ft/ftremix/ftremixskeleton.c
++++ b/src/ft/ftremix/ftremixskeleton.c
+@@ -18,6 +18,7 @@
+  * Skeleton id the display path uses for a fighter: 1 when the port's Skeleton panel option is on, otherwise the id
+  * of the colanim script.
+  */
++#ifndef SRD_OVERRIDE_ftRemixSkeletonDisplayId /* Sloppi64 twin replaces this (pc/bind/overrides-skeleton-display.csv) */
+ s32 ftRemixSkeletonDisplayId(FTStruct *fp)
+ {
+     if (gmRemixPanel(SKELETON, fp->player) != 0)
+@@ -26,5 +27,8 @@
+     }
+     return fp->colanim.skeleton_id;
+ }
++#else
++s32 ftRemixSkeletonDisplayId(FTStruct *fp);
++#endif
+
+ #endif

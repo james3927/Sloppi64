@@ -1,0 +1,10 @@
+--- a/tests/remix/CMakeLists.txt
++++ b/tests/remix/CMakeLists.txt
+@@ -143,6 +143,7 @@
+     ${CMAKE_SOURCE_DIR}/port/remix/remix_font_decode.c
+     ${CMAKE_SOURCE_DIR}/port/remix/remix_font_layout.c
+     ${CMAKE_SOURCE_DIR}/port/remix/remix_hud_layer_rules.c
++    ${CMAKE_SOURCE_DIR}/decomp/src/if/ifremixstringlayout.c
+     ${CMAKE_SOURCE_DIR}/decomp/src/gm/gmremixtwelvecbrules.c
+     ${CMAKE_SOURCE_DIR}/decomp/src/sc/sc1pmode/sc1premixmodename.c
+     ${CMAKE_SOURCE_DIR}/decomp/src/sc/sc1pmode/sc1premixmoderules.c

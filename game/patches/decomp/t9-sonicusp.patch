@@ -1,0 +1,148 @@
+diff --git a/src/ft/ftremix/sonic/ftremixsonicusp.c b/src/ft/ftremix/sonic/ftremixsonicusp.c
+--- a/src/ft/ftremix/sonic/ftremixsonicusp.c
++++ b/src/ft/ftremix/sonic/ftremixsonicusp.c
+@@ -209,6 +209,20 @@
+     return (FTRemixSonicUSPSpring*)&wpGetStruct(spring_gobj)->weapon_vars;
+ }
+ 
++/* T9-8. These words belong to this spring even after the owner makes another. */
++#if defined(SRD_OVERRIDE_ftRemixSonicUSPSpringMain) || defined(SRD_OVERRIDE_ftRemixSonicUSPSpringStageSetting)
++sb32 *srdBsrSonicUSPBounceEnabled(GObj *gobj)
++{
++    return &ftRemixSonicUSPSpringOfGObj(gobj)->is_bounce_enabled;
++}
++#endif
++#if defined(SRD_OVERRIDE_ftRemixSonicUSPSpringCheckBounce) || defined(SRD_OVERRIDE_ftRemixSonicUSPSpringStageSetting)
++s32 *srdBsrSonicUSPSpringFgm(GObj *gobj)
++{
++    return &ftRemixSonicUSPSpringOfGObj(gobj)->fgm_id;
++}
++#endif
++
+ /* Walks the live weapon list, so a spring that was destroyed by a hit or a wall is never dereferenced. */
+ static sb32 ftRemixSonicUSPSpringIsAlive(GObj *spring_gobj)
+ {
+@@ -277,6 +291,13 @@
+         record->victim_flags.group_id = 0;
+     }
+ }
++
++#ifdef SRD_OVERRIDE_ftRemixSonicUSPSpringMain
++void srdBsrSonicUSPClearHitRecords(WPStruct *wp)
++{
++    ftRemixSonicUSPSpringClearHitRecords(wp);
++}
++#endif
+ 
+ /* SonicUSP.spring_main_ expiry: smoke at the spring position. The manager destroys the GObj. */
+ static void ftRemixSonicUSPSpringExpire(GObj *spring_gobj)
+@@ -367,6 +388,13 @@
+     fp->colanim.is_use_color2 = FALSE;
+     fp->colanim.skeleton_id = 0;
+ }
++
++#ifdef SRD_OVERRIDE_ftRemixSonicUSPSpringCheckBounce
++void srdBsrSonicUSPClearMagnet(FTStruct *fp)
++{
++    ftRemixSonicUSPClearPsiMagnetOverlay(fp);
++}
++#endif
+ 
+ /* Ness, JNess and Lucas: psi magnet and PK thunder actions. */
+ static s32 ftRemixSonicUSPSpringNessLucasBounce(FTStruct *fp, s32 action)
+@@ -573,6 +601,7 @@
+ }
+ 
+ /* Remix check_spring_bounce_: launches every player that lands on the spring. */
++#ifndef SRD_OVERRIDE_ftRemixSonicUSPSpringCheckBounce
+ static void ftRemixSonicUSPSpringCheckBounce(GObj *spring_gobj, FTRemixSonicUSPSpring *spring)
+ {
+     GObj *player_gobj = gGCCommonLinks[nGCCommonLinkIDFighter];
+@@ -586,8 +615,25 @@
+         player_gobj = player_gobj->link_next;
+     }
+ }
++#else
++extern void srd_twin_ftRemixSonicUSPSpringCheckBounce(GObj *spring_gobj);
++static void ftRemixSonicUSPSpringCheckBounce(GObj *spring_gobj, FTRemixSonicUSPSpring *spring)
++{
++    (void)spring;
++    srd_twin_ftRemixSonicUSPSpringCheckBounce(spring_gobj);
++}
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixSonicUSPSpringMain
++/* The update and bounce twins can be selected independently. */
++void srdBsrSonicUSPCheckBounce(GObj *spring_gobj)
++{
++    ftRemixSonicUSPSpringCheckBounce(spring_gobj, ftRemixSonicUSPSpringOfGObj(spring_gobj));
++}
++#endif
+ 
+ /* SonicUSP.spring_main_: spring proc_update. Returns TRUE to destroy the spring. */
++#ifndef SRD_OVERRIDE_ftRemixSonicUSPSpringMain
+ static sb32 ftRemixSonicUSPSpringMain(GObj *spring_gobj)
+ {
+     WPStruct *wp = wpGetStruct(spring_gobj);
+@@ -612,6 +658,13 @@
+     }
+     return FALSE;
+ }
++#else
++extern sb32 srd_twin_ftRemixSonicUSPSpringMain(GObj *spring_gobj);
++static sb32 ftRemixSonicUSPSpringMain(GObj *spring_gobj)
++{
++    return srd_twin_ftRemixSonicUSPSpringMain(spring_gobj);
++}
++#endif
+ 
+ /* Builds the Remix spring WPDesc (asm spring_projectile_struct) on the stack for one spawn. */
+ static void ftRemixSonicUSPSpringFillDesc(WPDesc *spring_desc, FTStruct *fp)
+@@ -633,6 +686,25 @@
+     spring_desc->proc_absorb = NULL;
+ }
+ 
++#ifdef SRD_OVERRIDE_ftRemixSonicUSPSpringStageSetting
++/* The ROM descriptor is writable. Build its native counterpart for this call,
++ * including the selected update callback and the owner's loaded file. */
++GObj *srdBsrSonicUSPMakeSpring(GObj *owner, u32 offset, Vec3f *pos, u32 flags)
++{
++    WPDesc desc;
++    GObj *spring;
++
++    ftRemixSonicUSPSpringFillDesc(&desc, ftGetStruct(owner));
++    desc.o_attributes = offset;
++    spring = wpManagerMakeWeapon(owner, &desc, pos, flags);
++    if (spring != NULL)
++    {
++        gcMoveGObjDL(spring, SONIC_USP_SPRING_DL_LINK, GOBJ_PRIORITY_DEFAULT);
++    }
++    return spring;
++}
++#endif
++
+ /* Asm `ground_initial_` flags: byte 0x186 is the saved floor line ID and byte 0x187 the in-air flag. */
+ static sb32 ftRemixSonicUSPSpringStartsAerial(FTStruct *fp)
+ {
+@@ -651,6 +723,7 @@
+ }
+ 
+ /* SonicUSP.spring_stage_setting_: spawns the spring at spawn_pos and records it for the player. */
++#ifndef SRD_OVERRIDE_ftRemixSonicUSPSpringStageSetting
+ static void ftRemixSonicUSPSpringStageSetting(GObj *fighter_gobj, Vec3f *spawn_pos)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -696,6 +769,13 @@
+     func_800269C0_275C0((u16)spring->fgm_id);
+     wpMainVelSetModelPitch(spring_gobj);
+ }
++#else
++extern GObj *srd_twin_ftRemixSonicUSPSpringStageSetting(GObj *fighter_gobj, Vec3f *spawn_pos);
++static void ftRemixSonicUSPSpringStageSetting(GObj *fighter_gobj, Vec3f *spawn_pos)
++{
++    (void)srd_twin_ftRemixSonicUSPSpringStageSetting(fighter_gobj, spawn_pos);
++}
++#endif
+ 
+ /* Creates the spring above the body part (asm `_create_spring`). */
+ static void ftRemixSonicUSPCreateSpring(GObj *fighter_gobj)

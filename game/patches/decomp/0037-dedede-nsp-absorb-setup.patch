@@ -1,0 +1,15 @@
+--- a/src/ft/ftremix/dedede/ftremixdededensp.c
++++ b/src/ft/ftremix/dedede/ftremixdededensp.c
+@@ -312,6 +312,12 @@
+     fp->special_coll = &sFTRemixDededeNSPAbsorbColl;
+ }
+ 
++/* The Remix callbacks pass the fighter object. BSR expects its FTStruct. */
++void srdBsrDededeNSPAbsorbSetup(GObj *fighter_gobj)
++{
++    ftRemixDededeNSPAbsorbSetup(ftGetStruct(fighter_gobj));
++}
++
+ /* DededeNSP.ground_spit_transition_ */
+ static void ftRemixDededeNSPGroundSpitTransition(GObj *fighter_gobj)
+ {

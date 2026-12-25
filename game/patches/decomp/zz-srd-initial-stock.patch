@@ -1,0 +1,26 @@
+diff --git a/src/gm/gmremixstockmode.c b/src/gm/gmremixstockmode.c
+--- a/src/gm/gmremixstockmode.c
++++ b/src/gm/gmremixstockmode.c
+@@ -127,6 +127,7 @@
+  * @param match_stocks Stock count of the match rules (gSCManagerBattleState->stocks).
+  * @return The initial stock count of the port.
+  */
++#ifndef SRD_OVERRIDE_gmRemixStockModeComputeInitial /* Sloppi64 seam twin replaces this (pc/bind/overrides-m6.csv) */
+ static s32 gmRemixStockModeComputeInitial(s32 player, s32 match_stocks)
+ {
+     s32 manual_count;
+@@ -146,6 +147,14 @@
+     manual_count = gmRemixPanel(STOCK_COUNT, player);
+     return gmRemixStockModeRulesManualCount(manual_count, match_stocks);
+ }
++#else
++extern s32 srd_twin_gmRemixStockModeComputeInitial(s32 player, s32 match_stocks, s32 *previous, s32 *initial_previous);
++
++static s32 gmRemixStockModeComputeInitial(s32 player, s32 match_stocks)
++{
++    return srd_twin_gmRemixStockModeComputeInitial(player, match_stocks, sStockModeLastCount, sStockModeInitialLastCount);
++}
++#endif
+ 
+ /**
+  * Match start: stores the initial stock count of a port (initial_stock_count_table) and returns the stock count its fighter

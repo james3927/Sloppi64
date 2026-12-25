@@ -1,0 +1,48 @@
+diff --git a/src/it/itremix/itremixgordo.c b/src/it/itremix/itremixgordo.c
+--- a/src/it/itremix/itremixgordo.c
++++ b/src/it/itremix/itremixgordo.c
+@@ -225,6 +225,17 @@ static sb32 itRemixGordoTickHitboxRefresh(ITRemixGordoVars *vars)
+     return (vars->hitbox_refresh_timer == 0);
+ }
+ 
++/** Gordo.asm only clears victim_gobj (0x0224..0x023C), leaving victim_flags (e.g. timer_rehit) intact. */
++static void itRemixGordoClearVictimGobjs(ITStruct *ip)
++{
++    s32 i;
++
++    for (i = 0; i < ARRAY_COUNT(ip->attack_coll.attack_records); i++)
++    {
++        ip->attack_coll.attack_records[i].victim_gobj = NULL;
++    }
++}
++
+ /** Clears the is_hit_collide flag; every exit of the aerial and resting updates does this in the asm. */
+ static void itRemixGordoClearHitFlag(GObj *item_gobj)
+ {
+@@ -532,15 +543,15 @@ static sb32 itRemixGordoAerialStep(GObj *item_gobj)
+ 
+     if (itRemixGordoTickHitboxRefresh(vars))
+     {
+-        itMainClearAttackRecord(ip);
++        itRemixGordoClearVictimGobjs(ip);
+     }
+     else if (vars->hitbox_refresh_timer != 0)
+     {
+         return FALSE;
+     }
+     if (speed >= ITREMIX_GORDO_REFRESH_SPEED)
+     {
+-        itMainClearAttackRecord(ip);
++        itRemixGordoClearVictimGobjs(ip);
+     }
+     return FALSE;
+ }
+@@ -688,7 +699,7 @@ static sb32 itRemixGordoRestingStep(GObj *item_gobj)
+ 
+     if (itRemixGordoTickHitboxRefresh(vars))
+     {
+-        itMainClearAttackRecord(ip);
++        itRemixGordoClearVictimGobjs(ip);
+     }
+     return FALSE;
+ }

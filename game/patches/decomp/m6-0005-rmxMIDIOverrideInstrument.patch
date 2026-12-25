@@ -1,0 +1,101 @@
+diff --git a/src/libultra/n_audio/n_env.c b/src/libultra/n_audio/n_env.c
+--- a/src/libultra/n_audio/n_env.c
++++ b/src/libultra/n_audio/n_env.c
+@@ -2294,6 +2294,10 @@
+ #endif
+ 
+ extern void __n_setInstChanState_Alt(N_ALSeqPlayer *seqp, ALInstrument *inst, s32 chan);
++#if defined(PORT) && defined(REGION_REMIX)
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0005): MIDI.asm override_instrument_parameters_ */
++extern void rmxMIDIOverrideInstrument(N_ALCSPlayer *seqp, ALInstrument *inst, s32 chan, s32 program);
++#endif
+ 
+ #ifndef MIN
+ #   define MIN(a,b) (((a)<(b))?(a):(b))
+@@ -3381,9 +3385,11 @@
+     if (key < ((ALBank*)*(&seqp->bank + seqp->chanState[chan].unk_0x14))->instCount)
+       {
+ 	ALInstrument *inst = ((ALBank*)*(&seqp->bank + seqp->chanState[chan].unk_0x14))->instArray[key];
+-	__n_setInstChanState_Alt((N_ALSeqPlayer*)seqp, inst, chan);	/* sct 11/6/95 */               
+ #if defined(PORT) && defined(REGION_REMIX)
+-	gmRemixMidiOverrideInstrument(&seqp->chanState[chan], key);
++	/* Sloppi64 M6 seam (pc/patches/decomp/m6-0005): the Remix hook replaces both calls */
++	rmxMIDIOverrideInstrument(seqp, inst, chan, key);
++#else
++	__n_setInstChanState_Alt((N_ALSeqPlayer*)seqp, inst, chan);	/* sct 11/6/95 */               
+ #endif
+       }
+     else
+diff --git a/src/gm/gmremixmidi.c b/src/gm/gmremixmidi.c
+--- a/src/gm/gmremixmidi.c
++++ b/src/gm/gmremixmidi.c
+@@ -11,6 +11,7 @@
+ #include <port_log.h>
+ #include <stdlib.h>
+ #include <sys/audio.h>
++#include <n_audio/n_libaudio.h> /* Sloppi64 m6-0005 */
+ 
+ /** Number of BGM player whose song selects the overrides (the only one, SYAUDIO_BGMPLAYERS_NUM is 1). */
+ #define GMREMIX_MIDI_BGM_PLAYER 0
+@@ -102,6 +103,61 @@
+     }
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0005): MIDI.asm override_instrument_parameters_, the hook that replaces
++ * __n_setInstChanState_Alt in __n_CSPHandleMIDIMsg, as BSR did it (the channel state, then the override), so that a
++ * twin can replace exactly it. */
++extern void __n_setInstChanState_Alt(N_ALSeqPlayer *seqp, ALInstrument *inst, s32 chan);
++#ifndef SRD_OVERRIDE_rmxMIDIOverrideInstrument /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxMIDIOverrideInstrument(N_ALCSPlayer *seqp, ALInstrument *inst, s32 chan, s32 program)
++{
++    __n_setInstChanState_Alt((N_ALSeqPlayer *)seqp, inst, chan);
++    gmRemixMidiOverrideInstrument(&seqp->chanState[chan], program);
++}
++#endif /* SRD_OVERRIDE_rmxMIDIOverrideInstrument */
++
++/* The image resolves to native-order words, not byte or halfword rows.
++ * Decode only the requested program, into storage owned by this call.
++ * Leave the instrument defaults intact when the image or entry is absent. */
++#if GMREMIX_MIDI_INSTRUMENT_COUNT > 128
++#error MIDI scratch size needs review
++#endif
++static unsigned int srdBsrMIDIEntry(unsigned int table, s32 song, s32 program, unsigned int width)
++{
++    unsigned int address;
++
++    if ((song < 0) || (song >= GMREMIX_MIDI_COUNT) ||
++        (program < 0) || (program >= GMREMIX_MIDI_INSTRUMENT_COUNT))
++    {
++        return 0;
++    }
++    address = remix_ram_image_read_word(table + (unsigned int)song * 4u);
++    return gmRemixMidiRulesInstrumentEntryAddress(address, (unsigned int)program, width);
++}
++
++u8 *srdBsrMIDIPriorityRow(s32 song, s32 program, u8 *row)
++{
++    unsigned int entry = srdBsrMIDIEntry(REMIX_SYM_MIDI__priority_override_table, song, program, 1);
++
++    if (entry == 0)
++    {
++        return NULL;
++    }
++    row[program] = (u8)remix_ram_image_read_byte(entry);
++    return row;
++}
++
++s16 *srdBsrMIDIBendRangeRow(s32 song, s32 program, s16 *row)
++{
++    unsigned int entry = srdBsrMIDIEntry(REMIX_SYM_MIDI__bend_range_override_table, song, program, 2);
++
++    if (entry == 0)
++    {
++        return NULL;
++    }
++    row[program] = (s16)remix_ram_image_read_half(entry);
++    return row;
++}
++
+ /** Logs a master volume override once per song and value. */
+ static void gmRemixMidiLogMasterVolume(u8 original, u8 overridden)
+ {

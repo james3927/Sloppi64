@@ -1,0 +1,106 @@
+diff --git a/src/ft/ftremix/conker/ftremixconkernsp.c b/src/ft/ftremix/conker/ftremixconkernsp.c
+--- a/src/ft/ftremix/conker/ftremixconkernsp.c
++++ b/src/ft/ftremix/conker/ftremixconkernsp.c
+@@ -73,10 +73,22 @@ extern sb32 itLGunWeaponAmmoProcMap(GObj *weapon_gobj);
+ extern sb32 wpMarioFireballProcHop(GObj *weapon_gobj);
+ extern sb32 wpSamusBombProcReflector(GObj *weapon_gobj);
+ 
++#ifndef SRD_OVERRIDE_ftRemixConkerNSPGroundProcMap
+ static void ftRemixConkerNSPGroundToAir(GObj *fighter_gobj);
++#endif
++#if !defined(SRD_OVERRIDE_ftRemixConkerNSPAirProcMap) || !defined(SRD_OVERRIDE_ftRemixConkerNSPAirEndProcMap)
+ static void ftRemixConkerNSPAirToGround(GObj *fighter_gobj);
++#endif
++#ifndef SRD_OVERRIDE_ftRemixConkerNSPNutMain
+ static sb32 ftRemixConkerNSPNutMain(GObj *nut_gobj);
++#else
++sb32 ftRemixConkerNSPNutMain(GObj *nut_gobj);
++#endif
++#ifndef SRD_OVERRIDE_ftRemixConkerNSPNutDestruction
+ static sb32 ftRemixConkerNSPNutDestruction(GObj *nut_gobj);
++#else
++sb32 ftRemixConkerNSPNutDestruction(GObj *nut_gobj);
++#endif
+ 
+ /* Kirby and J Kirby get their own status ids for the same special. */
+ static s32 ftRemixConkerNSPStatusForFighter(FTStruct *fp, s32 conker_status, s32 kirby_status)
+@@ -219,6 +231,7 @@ static void ftRemixConkerNSPFillNutDesc(WPDesc *nut_desc, FTStruct *fp)
+     nut_desc->proc_absorb = ftRemixConkerNSPNutDestruction;
+ }
+ 
++#ifndef SRD_OVERRIDE_ftRemixConkerNSPStageNut
+ /* Sound for the nut's power level: none at power 0, a medium one up to max power, and the strong one at max. */
+ static u16 ftRemixConkerNSPNutFGM(s32 power)
+ {
+@@ -281,6 +294,17 @@ static void ftRemixConkerNSPStageNut(GObj *fighter_gobj, Vec3f *spawn_pos)
+     }
+     ftRemixConkerNSPInitNut(nut_gobj, fp);
+ }
++#else
++GObj *srd_twin_ftRemixConkerNSPStageNut(GObj *fighter_gobj, Vec3f *spawn_pos, WPDesc *nut_desc);
++
++static void ftRemixConkerNSPStageNut(GObj *fighter_gobj, Vec3f *spawn_pos)
++{
++    WPDesc nut_desc;
++
++    ftRemixConkerNSPFillNutDesc(&nut_desc, ftGetStruct(fighter_gobj));
++    (void)srd_twin_ftRemixConkerNSPStageNut(fighter_gobj, spawn_pos, &nut_desc);
++}
++#endif
+ 
+ /* ConkerNSP.end_main_ spawn path: the nut starts at the hand joint, raised by a fixed offset. */
+ static void ftRemixConkerNSPCreateNut(GObj *fighter_gobj, FTStruct *fp)
+@@ -311,6 +335,7 @@ static void ftRemixConkerNSPEndProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ /* ConkerNSP.ground_to_air_: moves a grounded special to its aerial status (status id + 3). */
++#ifndef SRD_OVERRIDE_ftRemixConkerNSPGroundProcMap
+ static void ftRemixConkerNSPGroundToAir(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -319,8 +344,10 @@ static void ftRemixConkerNSPGroundToAir(GObj *fighter_gobj)
+     ftMainSetStatus(fighter_gobj, fp->status_id + 3, fighter_gobj->anim_frame, 1.0F, FTSTATUS_PRESERVE_LOOPSFX);
+     ftPhysicsClampAirVelXMax(fp);
+ }
++#endif
+ 
+ /* ConkerNSP.air_to_ground_: moves an aerial special to its grounded status (status id - 3). */
++#if !defined(SRD_OVERRIDE_ftRemixConkerNSPAirProcMap) || !defined(SRD_OVERRIDE_ftRemixConkerNSPAirEndProcMap)
+ static void ftRemixConkerNSPAirToGround(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -328,6 +355,7 @@ static void ftRemixConkerNSPAirToGround(GObj *fighter_gobj)
+     mpCommonSetFighterGround(fp);
+     ftMainSetStatus(fighter_gobj, fp->status_id - 3, fighter_gobj->anim_frame, 1.0F, FTSTATUS_PRESERVE_LOOPSFX);
+ }
++#endif
+ 
+ /* ConkerNSP.ground_collision_ */
+ static void ftRemixConkerNSPGroundProcMap(GObj *fighter_gobj)
+@@ -353,6 +381,7 @@ static void ftRemixConkerNSPAirEndProcMap(GObj *fighter_gobj)
+ }
+ 
+ /* ConkerNSP.nut_main_: the nut's per-frame update (proc_update). Returns TRUE when the nut is destroyed. */
++#ifndef SRD_OVERRIDE_ftRemixConkerNSPNutMain
+ static sb32 ftRemixConkerNSPNutMain(GObj *nut_gobj)
+ {
+     WPStruct *wp = wpGetStruct(nut_gobj);
+@@ -368,8 +397,10 @@ static sb32 ftRemixConkerNSPNutMain(GObj *nut_gobj)
+     nut_dobj->rotate.vec.f.x += CONKER_NUT_ROTATION_SPEED * spin_multiplier;
+     return FALSE;
+ }
++#endif
+ 
+ /* ConkerNSP.nut_destruction_: removes the nut with a smoke effect (hit, shield, set-off and absorb procs). */
++#ifndef SRD_OVERRIDE_ftRemixConkerNSPNutDestruction
+ static sb32 ftRemixConkerNSPNutDestruction(GObj *nut_gobj)
+ {
+     DObj *nut_dobj = DObjGetStruct(nut_gobj);
+@@ -377,6 +408,7 @@ static sb32 ftRemixConkerNSPNutDestruction(GObj *nut_gobj)
+     efManagerDustExpandSmallMakeEffect(&nut_dobj->translate.vec.f, 1.0F);
+     return TRUE;
+ }
++#endif
+ 
+ /* Remix address -> port routine for every ConkerNSP routine its action array or special tables reference. */
+ const FTRemixProc dFTRemixConkerNSPProcs[] =

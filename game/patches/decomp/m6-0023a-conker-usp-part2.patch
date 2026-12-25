@@ -1,0 +1,63 @@
+diff --git a/src/ft/ftremix/conker/ftremixconkerusp.c b/src/ft/ftremix/conker/ftremixconkerusp.c
+index 60b99ad..d3e713c 100644
+--- a/src/ft/ftremix/conker/ftremixconkerusp.c
++++ b/src/ft/ftremix/conker/ftremixconkerusp.c
+@@ -38,17 +38,12 @@ enum
+ #define CONKER_USP_LIFT_OFF_VEL_Y 80.0F                /* 0x42A00000 */
+ #define CONKER_USP_Y_VEL_DECAY 0.9375F                 /* 0x3F700000 (the Remix comment says 0.94) */
+ 
+-/* Shared body of ConkerUSP.air_initial_ and ground_initial_ (ConkerUSP_part2_). */
+-static void ftRemixConkerUSPInitialSetStatus(GObj *fighter_gobj, s32 status_id, f32 lift)
++/* ConkerUSP_part2_ starts after the flag and lift stores in each N64 initializer. */
++static void ftRemixConkerUSPInitialPart2(GObj *fighter_gobj, s32 status_id)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     FTAttributes *attr = fp->attr;
+ 
+-    fp->motion_vars.flags.flag0 = 0;
+-    fp->motion_vars.flags.flag1 = 0;
+-    fp->motion_vars.flags.flag2 = 0;
+-    fp->physics.vel_air.y = lift;
+-
+     ftMainSetStatus(fighter_gobj, status_id, 0.0F, 1.0F, 0);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+     ftPhysicsClampAirVelX(fp, CONKER_USP_INITIAL_VEL_X_CLAMP);
+@@ -58,6 +53,18 @@ static void ftRemixConkerUSPInitialSetStatus(GObj *fighter_gobj, s32 status_id,
+     fp->jumps_used = attr->jumps_max;
+ }
+ 
++static void ftRemixConkerUSPInitialSetStatus(GObj *fighter_gobj, s32 status_id, f32 lift)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++
++    fp->motion_vars.flags.flag0 = 0;
++    fp->motion_vars.flags.flag1 = 0;
++    fp->motion_vars.flags.flag2 = 0;
++    fp->physics.vel_air.y = lift;
++
++    ftRemixConkerUSPInitialPart2(fighter_gobj, status_id);
++}
++
+ /* ConkerUSP.air_initial_ */
+ static void ftRemixConkerUSPAirInitial(GObj *fighter_gobj)
+ {
+@@ -70,6 +77,19 @@ static void ftRemixConkerUSPGroundInitial(GObj *fighter_gobj)
+     ftRemixConkerUSPInitialSetStatus(fighter_gobj, nFTRemixConkerStatusHelicopteryTailThing, CONKER_USP_INITIAL_LIFT_GROUND);
+ }
+ 
++/* The callee twins own the stores. The entry address selects the status (0x80556384 or 0x8055644C). */
++void srd_bsr_ConkerUSPPart2Air(GObj *fighter_gobj, s32 unused)
++{
++    (void)unused;
++    ftRemixConkerUSPInitialPart2(fighter_gobj, nFTRemixConkerStatusHelicopteryTailThingAir);
++}
++
++void srd_bsr_ConkerUSPPart2Ground(GObj *fighter_gobj, s32 unused)
++{
++    (void)unused;
++    ftRemixConkerUSPInitialPart2(fighter_gobj, nFTRemixConkerStatusHelicopteryTailThing);
++}
++
+ /* Begins the special fall (ftCommonFallSpecialSetStatus) used by main_air and descent_main_air. */
+ static void ftRemixConkerUSPSetFallSpecial(GObj *fighter_gobj)
+ {

@@ -1,0 +1,175 @@
+diff --git a/src/mn/mnplayers/mnplayers1ptraining.c b/src/mn/mnplayers/mnplayers1ptraining.c
+--- a/src/mn/mnplayers/mnplayers1ptraining.c
++++ b/src/mn/mnplayers/mnplayers1ptraining.c
+@@ -37,6 +37,28 @@ extern float port_widescreen_clip_x_scale(void);
+ #include "mn/mnplayers/mnremixcsspanelmenu.h"
+ #include "mn/mnplayers/mnremixcsstextlayers.h"
+ #include "mn/mnplayers/mnremixvariants.h"
++#ifdef PORT
++/* Option B solo Ranked CSS (menu work, our notes): mnnetplay.c opens this screen for
++ * one online player. Only that player's fighter counts (the other panel shows the opponent, or "?" before a match),
++ * START hands the pick back to the Sloppi menu and B quits the Ranked session. */
++extern s32 gMNNetplaySoloCSS;
++extern s32 gMNNetplaySoloResult;
++#define MNPLAYERS1PTRAINING_SOLO() (gMNNetplaySoloCSS != 0)
++/* Info column in place of the CPU panel (Slippi-style ranked select, 20 Dec): filled in by mnnetplay.c. */
++extern char gMNNetplaySoloUser[32];
++extern char gMNNetplaySoloRating[48];
++extern char gMNNetplaySoloOpponent[64];
++#if defined(REGION_REMIX)
++#include "if/ifremixtextlayer.h"
++#include "remix/remix_hud_text.h"
++#define MNPLAYERS1PTRAINING_SOLO_LABEL_FIRST 100
++#define MNPLAYERS1PTRAINING_SOLO_LABEL_COUNT 12
++#define MNPLAYERS1PTRAINING_SOLO_RECT_FIRST 40
++#define MNPLAYERS1PTRAINING_SOLO_RECT_COUNT 4
++#endif
++#else
++#define MNPLAYERS1PTRAINING_SOLO() FALSE
++#endif
+ #define MN_PLAYERS_1P_TRAINING_REMIX_PORTRAITS_FILE 8
+ #define MN_PLAYERS_1P_TRAINING_REMIX_IMAGES_FILE 9
+ /* css_settings, Training row: X padding 65, panel offset 132 */
+@@ -2071,6 +2093,7 @@ sb32 mnPlayers1PTrainingCheckCursorPuckGrab(GObj *gobj, s32 player)
+ 		}
+ 		else if
+ 		(
++			!MNPLAYERS1PTRAINING_SOLO() && /* the opponent's puck is not ours to move */
+ 			(sMNPlayers1PTrainingSlots[i].holder_player == GMCOMMON_PLAYERS_MAX) &&
+ 			(sMNPlayers1PTrainingSlots[i].pkind == nFTPlayerKindCom) &&
+ 			(mnPlayers1PTrainingCheckPuckInRange(gobj, player, i) != FALSE)
+@@ -2381,6 +2404,13 @@ void mnPlayers1PTrainingBackTo1PMode(void)
+ {
+ 	gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
+ 	gSCManagerSceneData.scene_curr = nSCKind1PMode;
++#ifdef PORT
++	if (MNPLAYERS1PTRAINING_SOLO())
++	{
++		gMNNetplaySoloResult = -1; /* quit the Ranked session */
++		gSCManagerSceneData.scene_curr = nSCKindNetplay;
++	}
++#endif
+ 
+ 	mnPlayers1PTrainingSetSceneData();
+ #ifdef REGION_REMIX
+@@ -3257,7 +3287,7 @@ sb32 mnPlayers1PTrainingCheckReady(void)
+ 	if
+ 	(
+ 		(sMNPlayers1PTrainingSlots[sMNPlayers1PTrainingManPlayer].is_fighter_selected != FALSE) &&
+-		(sMNPlayers1PTrainingSlots[sMNPlayers1PTrainingComPlayer].is_fighter_selected != FALSE)
++		((sMNPlayers1PTrainingSlots[sMNPlayers1PTrainingComPlayer].is_fighter_selected != FALSE) || MNPLAYERS1PTRAINING_SOLO())
+ 	)
+ 	{
+ 		return TRUE;
+@@ -3515,16 +3545,67 @@ static void mnPlayers1PTrainingRemixIndicatorsFrameUpdate(void)
+ }
+ #endif
+ 
++#if defined(PORT) && defined(REGION_REMIX)
++/* Solo Ranked CSS: hide the CPU panel and the "Training Mode" title, and draw the info column instead. */
++static void mnPlayers1PTrainingSoloFrameUpdate(void)
++{
++	MNPlayersSlotTraining *com = &sMNPlayers1PTrainingSlots[sMNPlayers1PTrainingComPlayer];
++	GObj *hide[] = { com->puck, com->player, com->type_button, com->name_emblem_gobj, com->panel_doors, com->panel,
++	                 com->handicap_cpu_level, com->arrows, com->handicap_cpu_level_value, com->flash, com->type,
++	                 sMNPlayers1PTrainingGameModeGObj };
++	s32 i;
++	const s32 l = MNPLAYERS1PTRAINING_SOLO_LABEL_FIRST;
++	const f32 x = 168.0F;
++	sb32 rematch = (gMNNetplaySoloCSS == 2) ? TRUE : FALSE;
++
++	for (i = 0; i < ARRAY_COUNT(hide); i++)
++	{
++		if (hide[i] != NULL)
++		{
++			hide[i]->flags = GOBJ_FLAG_HIDDEN;
++		}
++	}
++	if (com->puck != NULL)
++	{
++		SObjGetStruct(com->puck)->pos.x = -200.0F; /* its own proc un-hides it; park it off screen */
++	}
++	remix_hud_text_put(l + 0, "RANKED", 24.0F, 16.0F, 0xFFD000FFU, 1.10F, REMIX_HUD_ALIGN_LEFT);
++	remix_hud_text_put(l + 1, "1-P", 92.0F, 19.0F, 0xFFFFFFFFU, 0.80F, REMIX_HUD_ALIGN_LEFT);
++
++	remix_hud_rect_put(MNPLAYERS1PTRAINING_SOLO_RECT_FIRST, x - 6.0F, 126.0F, 146.0F, 98.0F, 0x1A0604C8U);
++	remix_hud_rect_put(MNPLAYERS1PTRAINING_SOLO_RECT_FIRST + 1, x - 6.0F, 126.0F, 146.0F, 2.0F, 0xFFD000FFU);
++	remix_hud_text_put(l + 2, "RANKED MODE", x, 132.0F, 0xFFFFFFFFU, 0.86F, REMIX_HUD_ALIGN_LEFT);
++	remix_hud_text_put_fit(l + 3, rematch ? "START: REMATCH    B: QUIT" : "SELECT YOUR CHARACTER", x, 146.0F,
++	                       0xFFB000FFU, 0.60F, REMIX_HUD_ALIGN_LEFT, 134.0F);
++	remix_hud_text_put(l + 4, "USER", x, 162.0F, 0xC89870FFU, 0.56F, REMIX_HUD_ALIGN_LEFT);
++	remix_hud_text_put_fit(l + 5, gMNNetplaySoloUser, x, 171.0F, 0xFFFFFFFFU, 0.80F, REMIX_HUD_ALIGN_LEFT, 134.0F);
++	remix_hud_text_put(l + 6, "RATING", x, 188.0F, 0xC89870FFU, 0.56F, REMIX_HUD_ALIGN_LEFT);
++	remix_hud_text_put_fit(l + 7, gMNNetplaySoloRating, x, 197.0F, 0xFFE000FFU, 0.72F, REMIX_HUD_ALIGN_LEFT, 134.0F);
++	if (gMNNetplaySoloOpponent[0] != '\0')
++	{
++		remix_hud_text_put_fit(l + 8, gMNNetplaySoloOpponent, x, 212.0F, 0xFFE8C8FFU, 0.56F, REMIX_HUD_ALIGN_LEFT,
++		                       134.0F);
++	}
++}
++#endif
++
+ // 0x80137700
+ void mnPlayers1PTrainingFuncRun(GObj *gobj)
+ {
+ 	sMNPlayers1PTrainingTotalTimeTics++;
++#if defined(PORT) && defined(REGION_REMIX)
++	if (MNPLAYERS1PTRAINING_SOLO())
++	{
++		mnPlayers1PTrainingSoloFrameUpdate();
++	}
++#endif
+ #ifdef REGION_REMIX
+ 	mnPlayers1PTrainingRemixPanelMenuFrameUpdate();
+ 	mnPlayers1PTrainingRemixIndicatorsFrameUpdate();
+ #endif
+ 
+-	if (mnRemixTimeoutsCSSReturns(sMNPlayers1PTrainingTotalTimeTics, sMNPlayers1PTrainingReturnTic))
++	if (!MNPLAYERS1PTRAINING_SOLO() &&
++	    mnRemixTimeoutsCSSReturns(sMNPlayers1PTrainingTotalTimeTics, sMNPlayers1PTrainingReturnTic))
+ 	{
+ 		gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
+ 		gSCManagerSceneData.scene_curr = nSCKindTitle;
+@@ -3546,6 +3627,13 @@ void mnPlayers1PTrainingFuncRun(GObj *gobj)
+ 			{
+ 				gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
+ 				gSCManagerSceneData.scene_curr = nSCKindMaps;
++#ifdef PORT
++				if (MNPLAYERS1PTRAINING_SOLO())
++				{
++					gMNNetplaySoloResult = 1; /* the pick goes back to the Sloppi menu: search, or ready the rematch */
++					gSCManagerSceneData.scene_curr = nSCKindNetplay;
++				}
++#endif
+ 
+ 				mnPlayers1PTrainingSetSceneData();
+ 				syTaskmanSetLoadScene();
+@@ -3748,6 +3836,12 @@ void mnPlayers1PTrainingInitVars(void)
+ #endif
+ 	}
+ 
++#if defined(PORT) && defined(REGION_REMIX)
++	if (MNPLAYERS1PTRAINING_SOLO() && (gSCManagerSceneData.training_com_fkind == nFTKindNull))
++	{
++		fkind = REMIX_ID_RANDOM; /* no opponent yet: the "?" token */
++	}
++#endif
+ 	sMNPlayers1PTrainingSlots[sMNPlayers1PTrainingComPlayer].fkind = fkind;
+ 	sMNPlayers1PTrainingSlots[sMNPlayers1PTrainingComPlayer].costume = costume;
+ 	sMNPlayers1PTrainingSlots[sMNPlayers1PTrainingComPlayer].pkind = nFTPlayerKindCom;
+@@ -3857,6 +3951,15 @@ void mnPlayers1PTrainingFuncStart(void)
+ #ifdef REGION_REMIX
+ 	mnRemixPanelMenuStart(MNREMIX_PANELMENU_MODE_TRAINING, sMNPlayers1PTrainingFiles[MN_PLAYERS_1P_TRAINING_REMIX_IMAGES_FILE], sMNPlayers1PTrainingFiles[0]);
+ 	mnRemixCssTextLayersMake(MNREMIX_CSS_TEXT_INDICATOR_PRIORITY_VS);
++#ifdef PORT
++	if (MNPLAYERS1PTRAINING_SOLO())
++	{
++		/* Drawn through the CSS indicator camera (mnremixcsstextlayers.c: group 0x13, DL link 0x38). */
++		GObj *solo_layer = ifRemixTextLayerMake(0x13, 0x38, GOBJ_PRIORITY_DEFAULT);
++		ifRemixTextLayerBindLabels(solo_layer, MNPLAYERS1PTRAINING_SOLO_LABEL_FIRST, MNPLAYERS1PTRAINING_SOLO_LABEL_COUNT);
++		ifRemixTextLayerBindRects(solo_layer, MNPLAYERS1PTRAINING_SOLO_RECT_FIRST, MNPLAYERS1PTRAINING_SOLO_RECT_COUNT);
++	}
++#endif
+ #endif
+ 	scSubsysFighterSetLightParams(45.0F, 45.0F, 0xFF, 0xFF, 0xFF, 0xFF);
+ 

@@ -1,0 +1,65 @@
+--- a/src/it/itremix/itremixbasketball.c
++++ b/src/it/itremix/itremixbasketball.c
+@@ -1123,7 +1123,9 @@
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     ITRemixBasketballVars *vars = itRemixBasketballGetVars(item_gobj);
+-    f32 angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, ip->ga, knockback);
++    /* The asm calls 0x801409BC without setting a1 (ga): a1 still holds the item state table that the begin/aerial
++     * helper passed to itMainSetStatus (0x80172EC8), never nMPKineticsAir, so angle 361 always takes the ground branch. */
++    f32 angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, nMPKineticsGround, knockback);
+     f32 vel_x = knockback * cosf(angle);
+     f32 vel_y = knockback * sinf(angle);
+     s32 direction = -ip->damage_lr;
+--- a/src/it/itremix/itremixconkergrenade.c
++++ b/src/it/itremix/itremixconkergrenade.c
+@@ -420,7 +420,9 @@
+     knockback = (damage * ITREMIX_CONKER_GRENADE_HIT_KNOCKBACK_SCALE) + ITREMIX_CONKER_GRENADE_HIT_KNOCKBACK_BASE;
+     vars->max_speed = knockback;
+ 
+-    knockback_angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, ip->ga, knockback);
++    /* The asm calls 0x801409BC without setting a1 (ga): a1 still holds the item state table that the begin/aerial
++     * helper passed to itMainSetStatus (0x80172EC8), never nMPKineticsAir, so angle 361 always takes the ground branch. */
++    knockback_angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, nMPKineticsGround, knockback);
+     ip->lr = -ip->damage_lr;
+     ip->physics.vel_air.x = (knockback * __cosf(knockback_angle)) * (f32)ip->lr;
+     ip->physics.vel_air.y = knockback * __sinf(knockback_angle);
+--- a/src/it/itremix/itremixflashbang.c
++++ b/src/it/itremix/itremixflashbang.c
+@@ -426,7 +426,9 @@
+     f32 knockback_angle;
+ 
+     vars->max_speed = knockback;
+-    knockback_angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, ip->ga, knockback);
++    /* The asm calls 0x801409BC without setting a1 (ga): a1 still holds the item state table that the begin/aerial
++     * helper passed to itMainSetStatus (0x80172EC8), never nMPKineticsAir, so angle 361 always takes the ground branch. */
++    knockback_angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, nMPKineticsGround, knockback);
+     ip->lr = -ip->damage_lr;
+     ip->physics.vel_air.x = (knockback * __cosf(knockback_angle)) * (f32)ip->lr;
+     ip->physics.vel_air.y = knockback * __sinf(knockback_angle);
+--- a/src/it/itremix/itremixgordo.c
++++ b/src/it/itremix/itremixgordo.c
+@@ -546,7 +546,9 @@
+ 
+     knockback = ((f32)ip->damage_queue * ITREMIX_GORDO_KNOCKBACK_SCALE) + ITREMIX_GORDO_KNOCKBACK_BASE;
+     vars->max_speed = knockback;
+-    angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, ip->ga, knockback);
++    /* The asm calls 0x801409BC without setting a1 (ga): a1 still holds the item state table that the begin/aerial
++     * helper passed to itMainSetStatus (0x80172EC8), never nMPKineticsAir, so angle 361 always takes the ground branch. */
++    angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, nMPKineticsGround, knockback);
+     velocity_x = knockback * cosf(angle);
+     velocity_y = knockback * sinf(angle);
+ 
+--- a/src/it/itremix/itremixwaddledee.c
++++ b/src/it/itremix/itremixwaddledee.c
+@@ -747,7 +747,9 @@
+ 
+     knockback = ((f32) ip->damage_queue * 4.0F) + 10.0F;
+     vars->max_speed = knockback;
+-    angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, ip->ga, knockback);
++    /* The asm calls 0x801409BC without setting a1 (ga): a1 still holds the item state table that the begin/aerial
++     * helper passed to itMainSetStatus (0x80172EC8), never nMPKineticsAir, so angle 361 always takes the ground branch. */
++    angle = ftCommonDamageGetKnockbackAngle(ip->damage_angle, nMPKineticsGround, knockback);
+     direction = -ip->damage_lr;
+     ip->physics.vel_air.x = (f32) direction * knockback * __cosf(angle);
+     ip->physics.vel_air.y = knockback * __sinf(angle);

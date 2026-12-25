@@ -1,0 +1,61 @@
+diff --git a/src/ft/ftremix/ftremixreflect.c b/src/ft/ftremix/ftremixreflect.c
+index 12d694c..8a788bd 100644
+--- a/src/ft/ftremix/ftremixreflect.c
++++ b/src/ft/ftremix/ftremixreflect.c
+@@ -91,7 +91,12 @@ void ftRemixReflectRunCustom(GObj *fighter_gobj)
+     }
+ }
+ 
+-/** pikachu_thunder_absorb_: the trail absorbed by an absorb hitbox sets off the thunder head of the same owner. */
++/**
++ * pikachu_thunder_absorb_: the trail absorbed by an absorb hitbox sets off the thunder head of the same
++ * instance (WPStruct 0x264 group_id), with a screen shake and the 0x800FE068 hit gfx (efManagerImpactShockMakeEffect,
++ * which draws the RNG when made and on its first update), and ejects the head GObj with 0x80009A84 (gcEjectGObj)
++ * only: the asm does not stop its FGM or free its WPStruct.
++ */
+ static void ftRemixReflectAbsorbThunderTrail(GObj *trail_gobj)
+ {
+     WPStruct *trail_wp = wpGetStruct(trail_gobj);
+@@ -101,14 +106,14 @@ static void ftRemixReflectAbsorbThunderTrail(GObj *trail_gobj)
+     {
+         WPStruct *head_wp = wpGetStruct(head_gobj);
+ 
+-        if ((head_gobj != trail_gobj) && (head_wp->kind == nWPKindThunderHead) && (head_wp->owner_gobj == trail_wp->owner_gobj))
++        if ((head_gobj != trail_gobj) && (head_wp->group_id == trail_wp->group_id) && (head_wp->kind == nWPKindThunderHead))
+         {
+             Vec3f *pos = &DObjGetStruct(head_gobj)->translate.vec.f;
+ 
+             wpPikachuThunderHeadSetDestroy(head_gobj, TRUE);
+             efManagerQuakeMakeEffect(FTREMIX_REFLECT_THUNDER_SHAKE);
+-            efManagerDamageElectricMakeEffect(pos, FTREMIX_REFLECT_THUNDER_GFX_SIZE);
+-            wpMainDestroyWeapon(head_gobj);
++            efManagerImpactShockMakeEffect(pos, FTREMIX_REFLECT_THUNDER_GFX_SIZE);
++            gcEjectGObj(head_gobj);
+             return;
+         }
+         head_gobj = head_gobj->link_next;
+diff --git a/src/wp/wpprocess.c b/src/wp/wpprocess.c
+index eb8f50a..6edfeb4 100644
+--- a/src/wp/wpprocess.c
++++ b/src/wp/wpprocess.c
+@@ -547,6 +547,20 @@ next_check:
+             return;
+ 
+         case nFTRemixReflectHandled:
++            /* Reflect.asm: pikachu_thunder_absorb_ returns FALSE to 0x80166DA8, which falls into the reflect damage step
++             * (0x80166DC0) without the ownership copy, so the Wolf and Japan hooks there read the original owner. */
++            if (!(wp->is_static_damage))
++            {
++                FTStruct *owner_fp = ftGetStruct(wp->owner_gobj);
++
++                wp->physics.vel_air.x *= ftRemixVariantTuneRulesReflectSpeedMul(owner_fp->fkind);
++                wp->attack_coll.damage = (wp->attack_coll.damage * ftRemixJapanFixReflectMul(wp->owner_gobj, WEAPON_REFLECT_MUL_DEFAULT)) + WEAPON_REFLECT_ADD_DEFAULT;
++
++                if (wp->attack_coll.damage > WEAPON_REFLECT_TIME_DEFAULT)
++                {
++                    wp->attack_coll.damage = WEAPON_REFLECT_TIME_DEFAULT;
++                }
++            }
+             wp->reflect_gobj = NULL;
+             break;
+ 

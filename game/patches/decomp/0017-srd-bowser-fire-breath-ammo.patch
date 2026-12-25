@@ -1,0 +1,50 @@
+diff --git a/src/ft/ftremix/bowser/ftremixbowser.c b/src/ft/ftremix/bowser/ftremixbowser.c
+index 77a2e8b..7ebbb59 100644
+--- a/src/ft/ftremix/bowser/ftremixbowser.c
++++ b/src/ft/ftremix/bowser/ftremixbowser.c
+@@ -552,10 +552,12 @@ static void ftRemixBowserNSPStartFlame(GObj *fighter_gobj, FTStruct *fp, s32 amm
+ }
+ 
+ /* Flame frame, run while flag 0 is set: loop timer and smoke, the loop step, then the first-frame
+- * effect. ammo_sub is 2 on the first frame and 1 after, as the Fire Flower shoot. */
++ * effect. The Fire Flower shoot it copies spends 2 on the first frame and 1 after, but BowserSpecial.asm reads the
++ * frame count with `lw t7, 0x0B24(sp)` (a stack word) instead of 0x0B24(s0). That word is 0 in every measured run
++ * (N64 ammo watch on sf-kbowser-r1-0, sf-bowser-r1-5, s159-bowser-roy-rnd: 2 per flame throughout), so the cost is 2. */
+ static void ftRemixBowserNSPUpdateFlame(GObj *fighter_gobj, FTStruct *fp)
+ {
+-    s32 ammo_sub = (*ftRemixBowserWordAt(fp, 0x0B24) != 0) ? 1 : 2;
++    s32 ammo_sub = 2;
+ 
+     ftRemixBowserNSPUpdateSmoke(fighter_gobj, fp);
+     ftRemixBowserNSPUpdateStep(fighter_gobj, fp, ammo_sub);
+diff --git a/src/ft/ftremix/bowser/ftremixbowserammo.c b/src/ft/ftremix/bowser/ftremixbowserammo.c
+index 50448d5..45ff92c 100644
+--- a/src/ft/ftremix/bowser/ftremixbowserammo.c
++++ b/src/ft/ftremix/bowser/ftremixbowserammo.c
+@@ -35,13 +35,23 @@ static sb32 ftRemixBowserAmmoIsFiring(FTStruct *fp)
+     return (fp->status_id == FTREMIX_BOWSER_KIRBY_STATUS_FIRE_BREATH) || (fp->status_id == FTREMIX_BOWSER_KIRBY_STATUS_FIRE_BREATH_AIR);
+ }
+ 
++/* SinglePlayerModes.asm limbo_clear stores the ammo with `sh` to 0x0ADE (Bowser) or 0x0AE2 (Kirby with the Bowser power,
++ * copy id 0x34): the recharge timer in the upper halfword is kept across a respawn. */
+ void ftRemixBowserAmmoInitFighter(FTStruct *fp)
+ {
+-    if (fp->fkind != REMIX_ID_BOWSER)
++    s32 *ammo_word;
++
++    if (fp->fkind == REMIX_ID_BOWSER)
+     {
+-        return;
++        ammo_word = ftRemixFighterWord(fp, FTREMIX_BOWSER_AMMO_BOWSER_OFFSET);
+     }
+-    *ftRemixFighterWord(fp, FTREMIX_BOWSER_AMMO_BOWSER_OFFSET) = (s32)ftRemixBowserAmmoSpawnWord();
++    else if (ftRemixBowserAmmoIsKirbyWithBowser(fp) != FALSE)
++    {
++        ammo_word = ftRemixFighterWord(fp, FTREMIX_BOWSER_AMMO_KIRBY_OFFSET);
++    }
++    else return;
++
++    *ammo_word = (s32)ftRemixBowserAmmoRefillWord((u32)*ammo_word);
+ }
+ 
+ void ftRemixBowserAmmoRefillOnKO(FTStruct *fp)

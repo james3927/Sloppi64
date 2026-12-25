@@ -1,0 +1,74 @@
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -497,6 +497,11 @@
+ 
+ extern void remix_toggle_set_runtime(u32 entry_addr, s32 value);
+ extern s32 remix_toggle_get_runtime(u32 entry_addr, s32 *value);
++#define SYNETREPLAY_EXT_TAG_REMIX_PANEL 3U
++#define SYNETREPLAY_REMIX_PANEL_VERSION 1U
++#define SYNETREPLAY_REMIX_PANEL_MAX 1024U
++extern void remix_panel_set_runtime(s32 option, s32 port, s32 value);
++extern s32 remix_panel_is_overridden(s32 option, s32 port);
+ 
+ static u32 *sSYNetReplayLoadedN64AudioTic;
+ static u32 sSYNetReplayLoadedN64AudioTicCount;
+@@ -563,6 +568,44 @@
+ 	return TRUE;
+ }
+ 
++static sb32 syNetReplayLoadRemixPanel(FILE *fp, u32 length)
++{
++	u32 head[2];
++	u32 i;
++	u32 applied = 0;
++	u32 env_kept = 0;
++
++	if ((length < sizeof(head)) || (fread(head, sizeof(u32), 2, fp) != 2))
++	{
++		return FALSE;
++	}
++	if ((head[0] != SYNETREPLAY_REMIX_PANEL_VERSION) || (head[1] == 0) || (head[1] > SYNETREPLAY_REMIX_PANEL_MAX) ||
++	    (length != sizeof(head) + head[1] * 3 * sizeof(u32)))
++	{
++		port_log("SSB64 Replay: Remix panel chunk version=%u count=%u length=%u not understood, ignored\n", head[0],
++		         head[1], length);
++		return (fseek(fp, (long)(length - sizeof(head)), SEEK_CUR) == 0) ? TRUE : FALSE;
++	}
++	for (i = 0; i < head[1]; i++)
++	{
++		s32 triple[3];
++
++		if (fread(triple, sizeof(s32), 3, fp) != 3)
++		{
++			return FALSE;
++		}
++		if (remix_panel_is_overridden(triple[0], triple[1]) != 0)
++		{
++			env_kept++;
++			continue;
++		}
++		remix_panel_set_runtime(triple[0], triple[1], triple[2]);
++		applied++;
++	}
++	port_log("SSB64 Replay: Remix panel chunk values=%u applied=%u env_kept=%u\n", head[1], applied, env_kept);
++	return TRUE;
++}
++
+ static void syNetReplayLoadExtTrailer(FILE *fp, u32 frame_count)
+ {
+ 	u32 ext[3];
+@@ -600,6 +643,14 @@
+ 			{
+ 				return;
+ 			}
++			continue;
++		}
++		if (chunk[0] == SYNETREPLAY_EXT_TAG_REMIX_PANEL)
++		{
++			if (syNetReplayLoadRemixPanel(fp, chunk[1]) == FALSE)
++			{
++				return;
++			}
+ 			continue;
+ 		}
+ 		if (fseek(fp, (long)chunk[1], SEEK_CUR) != 0)

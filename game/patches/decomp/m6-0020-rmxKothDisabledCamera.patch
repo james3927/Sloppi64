@@ -1,0 +1,42 @@
+diff --git a/src/ft/ftcommon/ftcommondead.c b/src/ft/ftcommon/ftcommondead.c
+--- a/src/ft/ftcommon/ftcommondead.c
++++ b/src/ft/ftcommon/ftcommondead.c
+@@ -275,7 +275,7 @@
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+-    gmRemixKothDeadUpdateCamera(fp);
++    rmxKothDisabledCamera(fp, fp->status_vars.common.dead.wait); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0020): the wait before the decrement ($t6) */
+ #endif
+     fp->status_vars.common.dead.wait--;
+ 
+diff --git a/src/gm/gmremixkoth.c b/src/gm/gmremixkoth.c
+--- a/src/gm/gmremixkoth.c
++++ b/src/gm/gmremixkoth.c
+@@ -115,6 +115,13 @@
+     }
+ }
+ 
++#ifndef SRD_OVERRIDE_rmxKothDisabledCamera /* Sloppi64 M6 seam (pc/patches/decomp/m6-0020): the twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxKothDisabledCamera(FTStruct *fp, s32 timer)
++{
++    gmRemixKothDeadUpdateCamera(fp);
++}
++#endif /* SRD_OVERRIDE_rmxKothDisabledCamera */
++
+ sb32 gmRemixKothIsOnHill(FTStruct *fp)
+ {
+     if (fp->coll_data.floor_line_id != gGMRemixKoth.hill_line)
+diff --git a/src/gm/gmremixkoth.h b/src/gm/gmremixkoth.h
+--- a/src/gm/gmremixkoth.h
++++ b/src/gm/gmremixkoth.h
+@@ -37,6 +37,9 @@
+ /** KingOfTheHill.asm delay_respawn_._disabled_camera: the camera stops following a KO'd fighter 45 frames into the wait. */
+ extern void gmRemixKothDeadUpdateCamera(FTStruct *fp);
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0020): KingOfTheHill.delay_respawn_._disabled_camera as a boundary (default: the call above) */
++void rmxKothDisabledCamera(FTStruct *fp, s32 timer);
++
+ /** Port (or team) holding the hill: GMREMIX_KOTH_NO_KING or GMREMIX_KOTH_CONTESTED when nobody does. */
+ extern s32 gmRemixKothGetKing(void);
+ 

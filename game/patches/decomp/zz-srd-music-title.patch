@@ -1,0 +1,21 @@
+--- a/src/gm/gmremixmusictitle.c
++++ b/src/gm/gmremixmusictitle.c
+@@ -85,8 +85,17 @@
++#ifndef SRD_OVERRIDE_gmRemixMusicTitleEnabled /* Sloppi64 twin replaces this predicate */
++s32 gmRemixMusicTitleEnabled(void)
++{
++    return gmRemixToggle(show_music_title) && gmRemixToggle(play_music);
++}
++#else
++s32 gmRemixMusicTitleEnabled(void);
++#endif
++
+ void gmRemixMusicTitleShowAtCountdown(void)
+ {
+     GObj *gobj;
+
+     sGMRemixMusicTitleIsShown = FALSE;
+
+-    if (!gmRemixToggle(show_music_title) || !gmRemixToggle(play_music))
++    if (!gmRemixMusicTitleEnabled())
+     {

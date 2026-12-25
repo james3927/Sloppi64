@@ -1,0 +1,94 @@
+diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -630,6 +630,20 @@
+  * keeps the vanilla lines; the twin (the N64-verified C) reads the mode, the enemy port, the carried percent and the
+  * scene player through accessors (sc1premixallstar.c, pc/bind/homes.csv). The entry $t7 is the hook's ALLSTAR_ID. */
+ s32 rmxSPPlayerPercent(FTStruct *fp, FTDesc *spawn, s32 t6, s32 t7);
++
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0016): Training.init_character_ stores the starting percent (the displaced vanilla line) and, in
++ * Training for a fighter made for the match (the asm tests ra == 0x800D86B4, the ftManagerMakeFighter call; BSR sets
++ * sFTManagerRemixIsMakeCall around that call), applies the port's custom spawn (facing, ledge) and Reset Sets Percent.
++ * BSR applies those in the desc and after the make (sc1ptrainingremixspawn.c, ftRemixPanelGetInitialDamage), so the
++ * default keeps the store; the twin reads the training entries through word images (sc1ptrainingremixspawn.c). */
++static sb32 sFTManagerRemixIsMakeCall;
++void rmxTrainingInitChar(FTStruct *fp, u32 t7, u32 caller_ra);
++#ifndef SRD_OVERRIDE_rmxTrainingInitChar /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxTrainingInitChar(FTStruct *fp, u32 t7, u32 caller_ra)
++{
++    fp->percent_damage = t7;
++}
++#endif /* SRD_OVERRIDE_rmxTrainingInitChar */
+ #ifndef SRD_OVERRIDE_rmxSPPlayerPercent /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
+ s32 rmxSPPlayerPercent(FTStruct *fp, FTDesc *spawn, s32 t6, s32 t7)
+ {
+@@ -647,7 +661,8 @@
+     f32 scale;
+ 
+ #ifdef REGION_REMIX
+-    fp->percent_damage = rmxSPPlayerPercent(fp, desc, desc->lr, SC1PREMIX_MODE_ALLSTAR); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0014) */
++    rmxTrainingInitChar(fp, rmxSPPlayerPercent(fp, desc, desc->lr, SC1PREMIX_MODE_ALLSTAR), /* m6-0014, Sloppi64 M6 seam (pc/patches/decomp/m6-0016) */
++                        (sFTManagerRemixIsMakeCall != FALSE) ? 0x800D86B4 : 0);
+ #else
+     fp->lr = desc->lr;
+     fp->percent_damage = desc->damage;
+@@ -1292,7 +1307,9 @@
+         FTDesc remix_desc = *desc;
+ 
+         remix_desc.damage = ftRemixPanelGetInitialDamage(fp, desc->damage);
++        sFTManagerRemixIsMakeCall = TRUE;   /* Sloppi64 M6 seam (pc/patches/decomp/m6-0016) */
+         ftManagerInitFighter(fighter_gobj, &remix_desc);
++        sFTManagerRemixIsMakeCall = FALSE;
+     }
+ #else
+     ftManagerInitFighter(fighter_gobj, desc);
+diff --git a/src/sc/sc1pmode/sc1ptrainingremixspawn.c b/src/sc/sc1pmode/sc1ptrainingremixspawn.c
+--- a/src/sc/sc1pmode/sc1ptrainingremixspawn.c
++++ b/src/sc/sc1pmode/sc1ptrainingremixspawn.c
+@@ -142,4 +142,46 @@
+     ftCommonCliffCatchSetStatus(fighter_gobj);
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0016): the Training.init_character_ twin reads the per-port training entry and record as Remix
++ * lays them out (u32 words; the twin indexes by port). Word images built from BSR's state at each access: entry [3]
++ * menu percent, [4] spawn (4 = custom), [7] custom facing, [8] custom ledge (-1 none); record [1] Reset Sets Percent. */
++void *srdBsrTrainingEntryTable(void)
++{
++    static u32 images[SC1PTRAININGREMIXSPAWN_PORT_COUNT][9];
++    static u32 *table[SC1PTRAININGREMIXSPAWN_PORT_COUNT];
++    s32 port;
++
++    for (port = 0; port < SC1PTRAININGREMIXSPAWN_PORT_COUNT; port++)
++    {
++        u32 *w = images[port];
++        s32 i;
++
++        for (i = 0; i < 9; i++)
++        {
++            w[i] = 0;
++        }
++        w[3] = (u32)remix_training_get(REMIX_TRAINING_PERCENT(port));
++        w[4] = (sSC1PTrainingRemixSpawns[port].is_custom != FALSE) ? 4 : 0;
++        w[7] = (u32)sSC1PTrainingRemixSpawns[port].lr;
++        w[8] = (u32)sSC1PTrainingRemixSpawns[port].cliff_id;
++        table[port] = w;
++    }
++    return table;
++}
++
++void *srdBsrTrainingPortTable(void)
++{
++    static u32 images[SC1PTRAININGREMIXSPAWN_PORT_COUNT][2];
++    static u32 *table[SC1PTRAININGREMIXSPAWN_PORT_COUNT];
++    s32 port;
++
++    for (port = 0; port < SC1PTRAININGREMIXSPAWN_PORT_COUNT; port++)
++    {
++        images[port][0] = 0;
++        images[port][1] = (u32)remix_training_get(REMIX_TRAINING_RESET_SETS_PERCENT(port));
++        table[port] = images[port];
++    }
++    return table;
++}
++
+ #endif

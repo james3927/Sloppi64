@@ -1,0 +1,337 @@
+diff --git a/src/ft/ftremix/crash/ftremixcrashdsp.c b/src/ft/ftremix/crash/ftremixcrashdsp.c
+--- a/src/ft/ftremix/crash/ftremixcrashdsp.c
++++ b/src/ft/ftremix/crash/ftremixcrashdsp.c
+@@ -84,6 +84,15 @@ typedef struct FTRemixCrashDSPStatusVars
+  * indexed by player. The smoke puff of dig_gfx_main_ reads it, so the puff stays where the dig ended. */
+ static Vec3f sFTRemixCrashDigEndPos[MAXCONTROLLERS];
+ 
++#if defined(SRD_OVERRIDE_ftRemixCrashDSPEndInitial) || defined(SRD_OVERRIDE_ftRemixCrashDSPDigGfxProcUpdate)
++/* N64 GObj+0x4C..0x54 is the owner's rollback-backed slot on the port. */
++Vec3f *srdBsrCrashDigEndPos(FTStruct *fp)
++{
++    return &sFTRemixCrashDigEndPos[fp->player];
++}
++#endif
++
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPDigGfxProcUpdate
+ /* dig_gfx_main_ "handle scale" (asm 0x8000DF34 is gcPlayAnimAll): the owner's root DObj takes the Size multiplier
+  * of its port on every Dig GFX update. */
+ static void ftRemixCrashDSPApplyDigSize(EFStruct *ep)
+@@ -125,6 +134,9 @@ static void ftRemixCrashDSPDigGfxProcUpdate(GObj *effect_gobj)
+     efManagerSetPrevStructAlloc(ep);
+     gcEjectGObj(effect_gobj);
+ }
++#else
++void ftRemixCrashDSPDigGfxProcUpdate(GObj *effect_gobj);
++#endif
+ 
+ /* Dig GFX effect descriptor (dig_gfx_struct), laid out like Link's spin attack effect: the
+  * Remix data holds flags/dl_link 0x060F, the matrix kinds 0x50/0x1A and 0x1C, the update and
+@@ -176,7 +188,11 @@ static void ftRemixCrashDSPSetStatus(GObj *fighter_gobj, s32 status_id, f32 fram
+ 
+ /* Creates the Dig GFX effect and attaches its root to the player topjoint.
+  * Returns NULL when the effect could not be created. */
+-static GObj *ftRemixCrashDSPCreateDigGfx(GObj *fighter_gobj)
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPCreateDigGfx
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPBeginInitial
++static
++#endif
++GObj *ftRemixCrashDSPCreateDigGfx(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     GObj *dig_gfx;
+@@ -184,6 +200,8 @@ static GObj *ftRemixCrashDSPCreateDigGfx(GObj *fighter_gobj)
+     DObj *root;
+     DObj *topjoint;
+ 
++    /* PORT_RESOLVE records __LINE__ in the baseline. */
++#line 187
+     sFTRemixCrashDigFile = PORT_RESOLVE(*(u32 *)((u8 *)*fp->data->p_file_special2 + CRASH_DSP_DIG_GFX_FILE_OFFSET));
+     sFTRemixCrashDigGfxDesc.file_head = &sFTRemixCrashDigFile;
+     dig_gfx = efManagerMakeEffectNoForce(&sFTRemixCrashDigGfxDesc);
+@@ -202,9 +220,24 @@ static GObj *ftRemixCrashDSPCreateDigGfx(GObj *fighter_gobj)
+ 
+     return dig_gfx;
+ }
++#else
++GObj *ftRemixCrashDSPCreateDigGfx(GObj *fighter_gobj);
++
++/* Character.CRASH_file_7_ptr + 0xCC0 holds a reloc token. Keep the
++ * resolved file and the native callback descriptor in their original homes. */
++EFDesc *srdBsrCrashDigDesc(GObj *fighter_gobj, u32 offset)
++{
++    FTStruct *fp = ftGetStruct(fighter_gobj);
++
++    sFTRemixCrashDigFile = PORT_RESOLVE(*(u32 *)((u8 *)*fp->data->p_file_special2 + offset));
++    sFTRemixCrashDigGfxDesc.file_head = &sFTRemixCrashDigFile;
++    return &sFTRemixCrashDigGfxDesc;
++}
++#endif
+ 
+ /* setup_dig_gfx_: marks the player as having an effect attached and switches
+  * the Dig GFX render type so it can be scaled. */
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx
+ static void ftRemixCrashDSPSetupDigGfx(FTStruct *fp, GObj *dig_gfx)
+ {
+     DObj *root = (DObj *)dig_gfx->obj;
+@@ -212,10 +245,28 @@ static void ftRemixCrashDSPSetupDigGfx(FTStruct *fp, GObj *dig_gfx)
+     fp->is_effect_attach = TRUE;
+     root->xobjs[1]->kind = CRASH_DSP_DIG_GFX_XOBJ_KIND;
+ }
++#else
++GObj *ftRemixCrashDSPSetupDigGfx(FTStruct *fp);
++#endif
++
++#if defined(SRD_OVERRIDE_ftRemixCrashDSPInitial) || defined(SRD_OVERRIDE_ftRemixCrashDSPBeginInitial) || \
++    defined(SRD_OVERRIDE_ftRemixCrashDSPWaitInitial) || defined(SRD_OVERRIDE_ftRemixCrashDSPTurnInitial) || \
++    defined(SRD_OVERRIDE_ftRemixCrashDSPEndInitial) || defined(SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx) || \
++    defined(SRD_OVERRIDE_ftRemixCrashDSPDigGraphicUpdate) || defined(SRD_OVERRIDE_ftRemixCrashDSPDigUpdate)
++/* Do not overlap the move timer at status_vars + 8 with a native pointer. */
++GObj **srdBsrCrashDigGfxSlot(FTStruct *fp)
++{
++    return &ftRemixCrashDSPVars(fp)->dig_gfx;
++}
++#endif
+ 
+ /* dig_graphic_update_: slope tilt of the Dig GFX and the texture scroll that
+  * follows the player's horizontal speed. */
+-static void ftRemixCrashDSPDigGraphicUpdate(GObj *fighter_gobj)
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPDigGraphicUpdate
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPTurnMain
++static
++#endif
++void ftRemixCrashDSPDigGraphicUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     GObj *dig_gfx = ftRemixCrashDSPVars(fp)->dig_gfx;
+@@ -234,7 +285,11 @@ static void ftRemixCrashDSPDigGraphicUpdate(GObj *fighter_gobj)
+     mobj = root->child->mobj;
+     mobj->sub.trav -= ftRemixCrashDSPAbs(fp->physics.vel_air.x) * CRASH_DSP_DIG_SCROLL_PER_SPEED;
+ }
++#else
++void ftRemixCrashDSPDigGraphicUpdate(GObj *fighter_gobj);
++#endif
+ 
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPDigUpdate
+ /* Spawns one dust puff behind the player. */
+ static void ftRemixCrashDSPMakeDust(FTStruct *fp)
+ {
+@@ -247,7 +302,10 @@ static void ftRemixCrashDSPMakeDust(FTStruct *fp)
+ }
+ 
+ /* dig_update_: dust every 16 frames while moving, sound and rumble every 32. */
+-static void ftRemixCrashDSPDigUpdate(GObj *fighter_gobj)
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPTurnMain
++static
++#endif
++void ftRemixCrashDSPDigUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     FTRemixCrashDSPStatusVars *vars = ftRemixCrashDSPVars(fp);
+@@ -276,6 +334,9 @@ static void ftRemixCrashDSPDigUpdate(GObj *fighter_gobj)
+     func_800269C0_275C0(CRASH_DSP_SFX_DIG);
+     gmRumbleSetPlayerRumbleParams(fp->player, CRASH_DSP_RUMBLE_ID, CRASH_DSP_RUMBLE_LENGTH);
+ }
++#else
++void ftRemixCrashDSPDigUpdate(GObj *fighter_gobj);
++#endif
+ 
+ /* Held B button, as checked by DSPWait and DSPTurn. */
+ static sb32 ftRemixCrashDSPIsBHeld(FTStruct *fp)
+@@ -299,6 +360,7 @@ static sb32 ftRemixCrashDSPStickReverses(FTStruct *fp)
+ 
+ /* DSP air friction with DIVE_AIR_FRICTION in place of the attribute value
+  * (the asm passes a stack struct whose air_friction slot is 1.75F). */
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPAirDiveFriction
+ static void ftRemixCrashDSPAirDiveFriction(FTStruct *fp)
+ {
+     FTAttributes friction_attr = *fp->attr;
+@@ -306,9 +368,29 @@ static void ftRemixCrashDSPAirDiveFriction(FTStruct *fp)
+     friction_attr.air_friction = CRASH_DSP_DIVE_AIR_FRICTION;
+     ftPhysicsApplyAirVelXFriction(fp, &friction_attr);
+ }
++#else
++void ftRemixCrashDSPAirDiveFriction(FTStruct *fp);
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixCrashDSPBeginInitial
++void srdBsrCrashBurrowAnnouncement(GObj *fighter_gobj)
++{
++    (void)fighter_gobj;
++#ifdef REGION_REMIX
++    if (ifRemixAnnouncerIsActive())
++    {
++        ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallBurrow);
++    }
++#endif
++}
++#endif
+ 
+ /* DSPBegin on solid floors, and the Dig GFX creation that goes with it. */
+-static void ftRemixCrashDSPBeginInitial(GObj *fighter_gobj)
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPBeginInitial
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPInitial
++static
++#endif
++void ftRemixCrashDSPBeginInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     GObj *dig_gfx;
+@@ -323,14 +405,27 @@ static void ftRemixCrashDSPBeginInitial(GObj *fighter_gobj)
+             ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallBurrow);
+         }
+ #endif
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx
+         ftRemixCrashDSPSetupDigGfx(fp, dig_gfx);
+         ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++#else
++        /* The verified setup recovers v0 from the store in the jal delay slot. */
++        ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++        ftRemixCrashDSPSetupDigGfx(fp);
++#endif
+     }
+     ftRemixCrashDSPClearTempVars(fp);
+ }
++#else
++void ftRemixCrashDSPBeginInitial(GObj *fighter_gobj);
++#endif
+ 
+ /* DSPDive on drop-through platforms: the fighter falls through the floor. */
+-static void ftRemixCrashDSPDiveInitial(GObj *fighter_gobj)
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPDiveInitial
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPInitial
++static
++#endif
++void ftRemixCrashDSPDiveInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ 
+@@ -338,6 +433,9 @@ static void ftRemixCrashDSPDiveInitial(GObj *fighter_gobj)
+     ftRemixCrashDSPClearTempVars(fp);
+     fp->physics.vel_air.x = 0.0F;
+ }
++#else
++void ftRemixCrashDSPDiveInitial(GObj *fighter_gobj);
++#endif
+ 
+ /* DSPAirDive: the aerial dive, starting at DIVE_AIR_Y_SPEED. */
+ static void ftRemixCrashDSPDiveAirInitial(GObj *fighter_gobj)
+@@ -366,7 +464,11 @@ static void ftRemixCrashDSPApplyDigTrack(GObj *dig_gfx, AObjEvent32 *track)
+ }
+ 
+ /* DSPWait: resets the topjoint rotation of the Dig GFX and starts track_dig_wait. */
+-static void ftRemixCrashDSPWaitInitial(GObj *fighter_gobj)
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPWaitInitial
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPTurnMain
++static
++#endif
++void ftRemixCrashDSPWaitInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     GObj *dig_gfx = ftRemixCrashDSPVars(fp)->dig_gfx;
+@@ -382,8 +484,12 @@ static void ftRemixCrashDSPWaitInitial(GObj *fighter_gobj)
+     root->rotate.vec.f.y = fp->joints[nFTPartsJointTopN]->rotate.vec.f.y;
+     ftRemixCrashDSPApplyDigTrack(dig_gfx, ftRemixCrashDSPResolveTrack(REMIX_SYM_CrashDSP__track_dig_wait));
+ }
++#else
++void ftRemixCrashDSPWaitInitial(GObj *fighter_gobj);
++#endif
+ 
+ /* DSPTurn: starts track_dig_turn on the Dig GFX. */
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPTurnInitial
+ static void ftRemixCrashDSPTurnInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -396,10 +502,30 @@ static void ftRemixCrashDSPTurnInitial(GObj *fighter_gobj)
+     }
+     ftRemixCrashDSPApplyDigTrack(dig_gfx, ftRemixCrashDSPResolveTrack(REMIX_SYM_CrashDSP__track_dig_turn));
+ }
++#else
++void ftRemixCrashDSPTurnInitial(GObj *fighter_gobj);
++#endif
++
++#ifdef SRD_OVERRIDE_ftRemixCrashDSPEndInitial
++void srdBsrCrashDigAnnouncement(GObj *fighter_gobj)
++{
++    (void)fighter_gobj;
++#ifdef REGION_REMIX
++    if (ifRemixAnnouncerIsActive())
++    {
++        ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallDig);
++    }
++#endif
++}
++#endif
+ 
+ /* DSPEnd: stops the Dig GFX from following the player and sets the fall
+  * speed. A slide-off end drops at END_Y_SPEED_EDGE instead of END_Y_SPEED. */
+-static void ftRemixCrashDSPEndInitial(GObj *fighter_gobj, sb32 is_slide_off)
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPEndInitial
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPTurnMain
++static
++#endif
++void ftRemixCrashDSPEndInitial(GObj *fighter_gobj, sb32 is_slide_off)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     GObj *dig_gfx = ftRemixCrashDSPVars(fp)->dig_gfx;
+@@ -424,6 +550,9 @@ static void ftRemixCrashDSPEndInitial(GObj *fighter_gobj, sb32 is_slide_off)
+     fp->physics.vel_air.y = is_slide_off ? CRASH_DSP_END_Y_SPEED_EDGE : CRASH_DSP_END_Y_SPEED;
+     mpCommonSetFighterAir(fp);
+ }
++#else
++void ftRemixCrashDSPEndInitial(GObj *fighter_gobj, sb32 is_slide_off);
++#endif
+ 
+ /* DSPEnd with the slide-off flag set, used as the ground collision transition. */
+ static void ftRemixCrashDSPSlideOffEndInitial(GObj *fighter_gobj)
+@@ -444,8 +573,14 @@ static void ftRemixCrashDSPBeginInitialFromDive(GObj *fighter_gobj)
+     {
+         DObj *root = (DObj *)dig_gfx->obj;
+ 
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx
+         ftRemixCrashDSPSetupDigGfx(fp, dig_gfx);
+         ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++#else
++        /* The verified setup recovers v0 from the store in the jal delay slot. */
++        ftRemixCrashDSPVars(fp)->dig_gfx = dig_gfx;
++        ftRemixCrashDSPSetupDigGfx(fp);
++#endif
+         root->child->anim_wait = CRASH_DSP_DIG_ANIM_WAIT;
+         func_800269C0_275C0(CRASH_DSP_SFX_BEGIN_FROM_DIVE_1);
+         func_800269C0_275C0(CRASH_DSP_SFX_BEGIN_FROM_DIVE_2);
+@@ -455,6 +590,7 @@ static void ftRemixCrashDSPBeginInitialFromDive(GObj *fighter_gobj)
+ 
+ /* CrashDSP.initial_: special entry for DSP on the ground. Starts DSPDive on
+  * drop-through platforms and DSPBegin on solid floors. */
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPInitial
+ static void ftRemixCrashDSPInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -469,6 +605,9 @@ static void ftRemixCrashDSPInitial(GObj *fighter_gobj)
+     }
+     ftRemixCrashDSPBeginInitial(fighter_gobj);
+ }
++#else
++void ftRemixCrashDSPInitial(GObj *fighter_gobj);
++#endif
+ 
+ /* CrashDSP.begin_main_: waits for the begin animation to end, then DSPWait. */
+ static void ftRemixCrashDSPBeginMain(GObj *fighter_gobj)
+@@ -508,6 +647,7 @@ static void ftRemixCrashDSPWaitMain(GObj *fighter_gobj)
+ 
+ /* CrashDSP.turn_main_: flips DIRECTION once when temp variable 2 is set, then
+  * returns to DSPWait when the turn animation ends. */
++#ifndef SRD_OVERRIDE_ftRemixCrashDSPTurnMain
+ static void ftRemixCrashDSPTurnMain(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -533,6 +673,9 @@ static void ftRemixCrashDSPTurnMain(GObj *fighter_gobj)
+         ftRemixCrashDSPWaitInitial(fighter_gobj);
+     }
+ }
++#else
++void ftRemixCrashDSPTurnMain(GObj *fighter_gobj);
++#endif
+ 
+ /* CrashDSP.dive_main_: once temp variable 2 is set, drops at DIVE_Y_SPEED and
+  * ignores the floor it left. */

@@ -1,0 +1,1149 @@
+file	function	name	nth	checksum	length	edits	from
+decomp/src/ef/efground.c		dEFGroundCastleEffectDescs	0	929091532c8344b5	2	43+7*1 112+8*1 181+8*1 252+4*1 313+2*1 512+32*1 573+1*1 767+26*1 1068+23*1 1452+27*1 1716+29*1 1989+7*1 2058+8*1 2127+8*1 2198+4*1 2259+2*1 2458+32*1 2519+1*1 2713+26*1 3014+23*1 3398+27*1 3662+29*1	0xaaa40:2(4cbPaaP6aPP4d)
+decomp/src/ef/efground.c		dEFGroundCastleParams	0	062c760d97315eff	2	-	0xab0c0:bbcaybbca
+decomp/src/ef/efground.c		dEFGroundJungleEffectDescs	0	cad58eb9d7003dd9	1	42+7*1 111+7*1 180+9*1 251+4*1 312+2*1 511+32*1 572+1*1 766+26*1 1067+23*1 1451+25*1 1535+24*1 1602+26*1 1671+29*1	0xaaac0:4cbPaaP6aPP4d
+decomp/src/ef/efground.c		dEFGroundJungleParams	0	8e18f353b1b7901b	2	-	0xab0d8:bbcaybbca
+decomp/src/ef/efground.c		dEFGroundPupupuEffectDescs	0	1645372dc15b9cb4	4	47+7*1 116+7*1 185+8*1 256+4*1 317+2*1 516+32*1 577+1*1 771+26*1 1072+23*1 1456+27*1 1540+26*1 1607+29*1 1676+32*1 2109+7*1 2178+7*1 2247+8*1 2318+4*1 2379+2*1 2578+32*1 2639+1*1 2833+26*1 3134+23*1 3518+27*1 3602+26*1 3669+29*1 3738+32*1 4166+7*1 4235+7*1 4304+8*1 4375+4*1 4436+2*1 4635+32*1 4696+1*1 4890+26*1 5191+23*1 5575+27*1 5839+31*1 6111+7*1 6180+7*1 6249+8*1 6320+4*1 6381+2*1 6580+32*1 6641+1*1 6835+26*1 7136+23*1 7520+27*1 7784+32*1	0xaae40:4(4cbPaaP6aPP4d)
+decomp/src/ef/efground.c		dEFGroundPupupuParams	0	35b5576f005be1b4	6	-	0xab1bc:5(bbcay)bbca
+decomp/src/ef/efground.c		dEFGroundSectorEffectDescs	0	cfb32f0445f1b3c0	5	60+7*1 198+9*1 269+4*1 330+2*1 529+32*1 590+1*1 784+26*1 1085+23*1 1469+27*1 1733+28*1 2023+7*1 2161+8*1 2232+4*1 2293+2*1 2492+32*1 2553+1*1 2747+26*1 3048+23*1 3432+27*1 3696+28*1 3988+7*1 4126+9*1 4197+4*1 4258+2*1 4457+32*1 4518+1*1 4712+26*1 5013+23*1 5397+27*1 5661+28*1 5937+7*1 6075+8*1 6146+4*1 6207+2*1 6406+32*1 6467+1*1 6661+26*1 6962+23*1 7346+25*1 7430+24*1 7497+27*1 7566+29*1 7997+7*1 8135+8*1 8206+4*1 8267+2*1 8466+32*1 8527+1*1 8721+26*1 9022+23*1 9406+25*1 9490+24*1 9557+27*1 9626+29*1	0xaab00:5(4cbPaaP6aPP4d)
+decomp/src/ef/efground.c		dEFGroundSectorParams	0	1b65a722a3c96ce8	7	-	0xab114:6(bbcay)bbca
+decomp/src/ef/efground.c		dEFGroundYamabukiEffectDescs	0	389e0577d67d4fb9	4	34+7*1 103+7*1 172+8*1 243+4*1 304+2*1 503+32*1 564+1*1 758+26*1 1059+23*1 1443+33*1 1527+32*1 1594+34*1 1663+37*1 2079+7*1 2148+7*1 2217+8*1 2288+4*1 2349+2*1 2548+32*1 2609+1*1 2803+26*1 3104+23*1 3488+27*1 3572+26*1 3639+28*1 3708+31*1 4123+7*1 4192+7*1 4261+8*1 4332+4*1 4393+2*1 4592+32*1 4653+1*1 4847+26*1 5148+23*1 5532+31*1 5616+30*1 5683+32*1 5752+35*1 6167+7*1 6236+7*1 6305+8*1 6376+4*1 6437+2*1 6636+32*1 6697+1*1 6891+26*1 7192+23*1 7576+28*1 7660+27*1 7727+29*1 7796+32*1	0xaaf40:4(4cbPaaP6aPP4d)
+decomp/src/ef/efground.c		dEFGroundYamabukiParams	0	72fa8eeb679ed770	6	-	0xab204:5(bbcay)bbca
+decomp/src/ef/efground.c		dEFGroundYosterEffectDescs	0	2bb7a56860b6e8bd	6	28+7*1 97+6*1 166+8*1 237+4*1 298+2*1 497+32*1 558+1*1 752+26*1 1053+23*1 1437+25*1 1521+24*1 1588+26*1 1657+29*1 2109+7*1 2178+6*1 2247+8*1 2318+4*1 2379+2*1 2578+32*1 2639+1*1 2833+26*1 3134+23*1 3518+36*1 3610+34*1 3679+36*1 3756+39*1 4239+7*1 4308+6*1 4377+8*1 4448+4*1 4509+2*1 4708+32*1 4769+1*1 4963+26*1 5264+23*1 5648+36*1 5740+34*1 5809+36*1 5886+39*1 6341+7*1 6410+6*1 6479+8*1 6550+4*1 6611+2*1 6810+32*1 6871+1*1 7065+26*1 7366+23*1 7750+30*1 7834+29*1 7901+31*1 7970+34*1 8406+7*1 8475+6*1 8544+8*1 8615+4*1 8676+2*1 8875+32*1 8936+1*1 9130+26*1 9431+23*1 9815+35*1 9907+34*1 9976+36*1 10053+39*1 10508+7*1 10577+6*1 10646+8*1 10717+4*1 10778+2*1 10977+32*1 11038+1*1 11232+26*1 11533+23*1 11917+30*1 12001+29*1 12068+31*1 12137+34*1	0xaacc0:6(4cbPaaP6aPP4d)
+decomp/src/ef/efground.c		dEFGroundYosterParams	0	b46f4edb6f5cbb42	7	-	0xab168:6(bbcay)bbca
+decomp/src/ef/efground.c		dEFGroundZebesEffectDescs	0	decaf0794fab3f82	2	33+7*1 102+7*1 171+8*1 242+4*1 303+2*1 502+32*1 563+1*1 757+26*1 1058+23*1 1442+24*1 1526+23*1 1593+25*1 1662+28*1 2077+7*1 2146+7*1 2215+9*1 2286+4*1 2347+2*1 2546+32*1 2607+1*1 2801+26*1 3102+23*1 3486+26*1 3570+25*1 3637+27*1 3706+30*1	0xaac40:2(4cbPaaP6aPP4d)
+decomp/src/ef/efground.c		dEFGroundZebesParams	0	62f794f4b359316a	3	-	0xab0f0:2(bbcay)bbca
+decomp/src/ef/efmanager.c		dEFManagerDamageNormalHeavyEnvColorB	0	e25417981da0d307	5	-	0xa96c0:5a
+decomp/src/ef/efmanager.c		dEFManagerDamageNormalHeavyEnvColorG	0	c32b2226819a0145	5	-	0xa96b8:5a
+decomp/src/ef/efmanager.c		dEFManagerDamageNormalHeavyEnvColorR	0	e3d4b51d70c5af80	5	-	0xa96b0:5a
+decomp/src/ef/efmanager.c		dEFManagerDeadExplodeGenID	0	d4bae0de906376a6	8	-	0xa9b64:8a
+decomp/src/ef/efmanager.c		dEFManagerDeadExplodeMatAnimJoints	0	224cbaab7bff4c12	4	-	0xa9b6c:4d
+decomp/src/ef/efmanager.c		dEFManagerDeadExplodeRotateD	0	781729e461d51974	4	-	0xa9710:4c
+decomp/src/ef/efmanager.c		dEFManagerFoxReflectorAnimJointOffsets	0	392a782226fdbf57	4	-	0xa98dc:4d
+decomp/src/ef/efmanager.c		dEFManagerShieldColors	0	2837ce63629fe0ef	5	-	0xa9914:30a
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundBigBoosHauntSprites	0	9c29bd9989c0573c	1	-	0xaaac0:4c 0x8045d150:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundCongojDlParams	0	176e176a4ceb45aa	2	-	0xab0d8:bbcaybbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundCongojDlSprites	0	35a2c89767509fed	1	-	0xaaac0:4c 0x8045baf0:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundCongojOParams	0	176e176a4ceb45aa	2	-	0xab0d8:bbcaybbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundCongojOSprites	0	c583a34e10f36084	1	-	0xaaac0:4c 0x8045bb48:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundCsiegeSprites	0	68a111a9e9e56924	1	-	0xaaac0:4c 0x8045cad4:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundDreamLandOParams	0	9f2abf27bfd4ec12	6	-	0xab1bc:5(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundDreamLandOSprites	0	4d1c8fd7c707363b	4	8+7*1 17+7*1 26+8*1 36+4*1 74+6*1 82+6*1 90+6*1 98+6*1 114+7*1 123+7*1 132+8*1 142+4*1 180+6*1 188+6*1 196+6*1 204+6*1 220+7*1 229+7*1 238+8*1 248+4*1 286+6*1 299+6*1 320+7*1 329+7*1 338+8*1 348+4*1	0x8045c040:5C8c 0x8045c05c:14C8c 0x8045c078:23C8c 0xaae40:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundDreamLandSrParams	0	9f2abf27bfd4ec12	6	-	0xab1bc:5(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundDreamLandSrSprites	0	ae37c2e3af1a90fb	4	8+7*1 17+7*1 26+8*1 36+4*1 74+6*1 82+6*1 90+6*1 98+6*1 114+7*1 123+7*1 132+8*1 142+4*1 180+6*1 188+6*1 196+6*1 204+6*1 220+7*1 229+7*1 238+8*1 248+4*1 286+6*1 299+6*1 320+7*1 329+7*1 338+8*1 348+4*1	0x8045c930:5C8c 0x8045c94c:14C8c 0x8045c968:23C8c 0xaae40:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundEdoSprites	0	5bb04e52c0d5625e	1	-	0xaaac0:4c 0x8045cf78:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundGhzParams	0	d18c75f0e6b7465b	4	-	0x8045cc8c:3(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundGhzSprites	0	f9158cf70d2338c4	3	8+7*1 17+7*1 26+8*1 36+4*1 74+6*1 82+6*1 90+6*1 98+6*1 114+7*1 123+7*1 132+8*1 142+4*1 180+6*1 188+6*1 196+6*1 204+6*1 220+7*1 229+7*1 238+8*1 248+4*1	0x8045ccd8:5C8c 0x8045ccf4:14C8c 0xaae40:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundJapesParams	0	176e176a4ceb45aa	2	-	0xab0d8:bbcaybbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundJapesSprites	0	74fc0433edb51622	1	-	0xaaac0:4c 0x8045c6d4:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundPcastleBetaParams	0	f9b8fbdbd3855dae	2	-	0xab0c0:bbcaybbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundPcastleBetaSprites	0	3828ee63e473664e	2	8+7*1 17+8*1 27+8*1 37+4*1 75+6*1 88+6*1 109+7*1 118+8*1 128+8*1 138+4*1	0x8045ca48:5C8c 0xaaa40:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundPcastleDlParams	0	f9b8fbdbd3855dae	2	-	0xab0c0:bbcaybbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundPcastleDlSprites	0	5e1ff48a712dc9de	2	8+7*1 17+8*1 27+8*1 37+4*1 75+6*1 88+6*1 109+7*1 118+8*1 128+8*1 138+4*1	0x8045b9c0:5C8c 0xaaa40:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundPcastleOParams	0	f9b8fbdbd3855dae	2	-	0xab0c0:bbcaybbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundPcastleOSprites	0	d98af5ad245240a9	2	8+7*1 17+8*1 27+8*1 37+4*1 75+6*1 88+6*1 109+7*1 118+8*1 128+8*1 138+4*1	0x8045ba58:5C8c 0xaaa40:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundScuttleTownSprites	0	39232bdff0e71651	1	-	0xaaac0:4c 0x8045d004:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSectorZDlParams	0	27f6bb5c14fc4aaa	7	-	0xab114:6(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSectorZDlSprites	0	c9271540c887d6f5	5	8+7*1 23+9*1 34+4*1 70+6*1 83+6*1 104+7*1 119+8*1 129+4*1 167+6*1 180+6*1 201+7*1 216+9*1 227+4*1 265+6*1 278+6*1 299+7*1 314+8*1 324+4*1 362+6*1 370+6*1 378+6*1 386+6*1 402+7*1 417+8*1 427+4*1 465+6*1 473+6*1 481+6*1 489+6*1	0x8045bd78:32C8c 0x8045bd24:5C8c 0x8045bd40:14C8c 0x8045bd5c:23C8c 0x8045bd54:41C4c 0xaab00:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSectorZOParams	0	27f6bb5c14fc4aaa	7	-	0xab114:6(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSectorZOSprites	0	a708ca64256d2d0f	5	8+7*1 23+9*1 34+4*1 70+6*1 83+6*1 104+7*1 119+8*1 129+4*1 167+6*1 180+6*1 201+7*1 216+9*1 227+4*1 265+6*1 278+6*1 299+7*1 314+8*1 324+4*1 362+6*1 370+6*1 378+6*1 386+6*1 402+7*1 417+8*1 427+4*1 465+6*1 473+6*1 481+6*1 489+6*1	0x8045bf0c:32C8c 0x8045beb8:5C8c 0x8045bed4:14C8c 0x8045bef0:23C8c 0x8045bee8:41C4c 0xaab00:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSectorZRemixParams	0	27f6bb5c14fc4aaa	7	-	0xab114:6(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSectorZRemixSprites	0	a2786cd34ecf61a1	5	8+7*1 23+9*1 34+4*1 70+6*1 83+6*1 104+7*1 119+8*1 129+4*1 167+6*1 180+6*1 201+7*1 216+9*1 227+4*1 265+6*1 278+6*1 299+7*1 314+8*1 324+4*1 362+6*1 370+6*1 378+6*1 386+6*1 402+7*1 417+8*1 427+4*1 465+6*1 473+6*1 481+6*1 489+6*1	0xaab70:32C8c 0xaab1c:5C8c 0xaab38:14C8c 0xaab54:23C8c 0xaab8c:41C4c 0xaab00:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSmashville2Sprites	0	77ace2d681968491	1	-	0xaaac0:4c 0x8045b968:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSmashvilleRemixSprites	0	7b3d3dddfdcc5836	1	-	0xaaac0:4c 0x8045d1e8:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundSpiralmSprites	0	3efa8bcf9885b59b	1	-	0xaaac0:4c 0x8045d19c:5C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundWinterDlParams	0	9f2abf27bfd4ec12	6	-	0xab1bc:5(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundWinterDlSprites	0	496c290b4bd315ac	4	8+7*1 17+7*1 26+8*1 36+4*1 74+6*1 82+6*1 90+6*1 98+6*1 114+7*1 123+7*1 132+8*1 142+4*1 180+6*1 188+6*1 196+6*1 204+6*1 220+7*1 229+7*1 238+8*1 248+4*1 286+6*1 299+6*1 320+7*1 329+7*1 338+8*1 348+4*1	0x8045ce20:5C8c 0x8045ce3c:14C8c 0x8045ce58:23C8c 0xaae40:4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshiIslandDlParams	0	64e278dfafaee13c	7	-	0xab168:6(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshiIslandDlSprites	0	ecaedb4613a5e02e	6	8+7*1 17+6*1 25+8*1 35+4*1 73+6*1 81+6*1 89+6*1 97+6*1 113+7*1 122+6*1 130+8*1 140+4*1 175+6*1 183+6*1 191+6*1 199+6*1 215+7*1 224+6*1 232+8*1 242+4*1 277+6*1 285+6*1 293+6*1 301+6*1 317+7*1 326+6*1 334+8*1 344+4*1 382+6*1 390+6*1 398+6*1 406+6*1 422+7*1 431+6*1 439+8*1 449+4*1 487+6*1 495+6*1 503+6*1 511+6*1 527+7*1 536+6*1 544+8*1 554+4*1 592+6*1 600+6*1 608+6*1 616+6*1	0x8045c194:5C8c 0x8045c1b0:14C8c 0x8045c1cc:23C8c 0x8045c1e8:32C8c 0x8045c204:41C8c 0xaacc0:4c 0x8045c220:50C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshiIslandOParams	0	64e278dfafaee13c	7	-	0xab168:6(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshiIslandOSprites	0	32a4a16597062874	6	8+7*1 17+6*1 25+8*1 35+4*1 73+6*1 81+6*1 89+6*1 97+6*1 113+7*1 122+6*1 130+8*1 140+4*1 175+6*1 183+6*1 191+6*1 199+6*1 215+7*1 224+6*1 232+8*1 242+4*1 277+6*1 285+6*1 293+6*1 301+6*1 317+7*1 326+6*1 334+8*1 344+4*1 382+6*1 390+6*1 398+6*1 406+6*1 422+7*1 431+6*1 439+8*1 449+4*1 487+6*1 495+6*1 503+6*1 511+6*1 527+7*1 536+6*1 544+8*1 554+4*1 592+6*1 600+6*1 608+6*1 616+6*1	0x8045c368:5C8c 0x8045c384:14C8c 0x8045c3a0:23C8c 0x8045c3bc:32C8c 0x8045c3d8:41C8c 0xaacc0:4c 0x8045c3f4:50C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshiStory2Params	0	64e278dfafaee13c	7	-	0xab168:6(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshiStory2Sprites	0	375e88698f201c7f	6	8+7*1 17+6*1 25+8*1 35+4*1 73+7*1 82+7*1 91+7*1 100+7*1 117+7*1 126+6*1 134+8*1 144+4*1 179+7*1 188+7*1 197+7*1 206+7*1 223+7*1 232+6*1 240+8*1 250+4*1 285+7*1 294+7*1 303+7*1 312+7*1 329+7*1 338+6*1 346+8*1 356+4*1 394+7*1 403+7*1 412+7*1 421+7*1 438+7*1 447+6*1 455+8*1 465+4*1 503+7*1 512+7*1 521+7*1 530+7*1 547+7*1 556+6*1 564+8*1 574+4*1 612+7*1 621+7*1 630+7*1 639+7*1	0x8045c53c:5C8c 0x8045c558:14C8c 0x8045c574:23C8c 0x8045c590:32C8c 0x8045c5ac:41C8c 0xaacc0:4c 0x8045c5c8:50C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshisIslandIiParams	0	64e278dfafaee13c	7	-	0xab168:6(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundYoshisIslandIiSprites	0	f00ebebc796472f8	6	8+7*1 17+6*1 25+8*1 35+4*1 73+6*1 81+6*1 89+6*1 97+6*1 113+7*1 122+6*1 130+8*1 140+4*1 175+6*1 183+6*1 191+6*1 199+6*1 215+7*1 224+6*1 232+8*1 242+4*1 277+6*1 285+6*1 293+6*1 301+6*1 317+7*1 326+6*1 334+8*1 344+4*1 382+6*1 390+6*1 398+7*1 407+7*1 424+7*1 433+6*1 441+8*1 451+4*1 489+7*1 498+7*1 507+7*1 516+7*1 533+7*1 542+6*1 550+8*1 560+4*1 598+7*1 607+7*1 616+7*1 625+7*1	0x8045c768:5C8c 0x8045c784:14C8c 0x8045c7a0:23C8c 0x8045c7bc:32C8c 0x8045c7d8:41C8c 0xaacc0:4c 0x8045c7f4:50C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundZebesDlParams	0	be9ee81e7f9969a3	3	-	0xab0f0:2(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundZebesDlSprites	0	c65d0d6fe181b1b1	2	-	0x8045bbac:5C8c 0xaac40:4c 0x8045bbc8:14C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundZebesOParams	0	be9ee81e7f9969a3	3	-	0xab0f0:2(bbcay)bbca
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundZebesOSprites	0	377faaa637cc0ea0	2	-	0x8045bc50:5C8c 0xaac40:4c 0x8045bc6c:14C4c
+decomp/src/ef/efremixgroundrules.c		dEFRemixGroundZlandingSprites	0	82793d165ee5c26e	1	8+7*1 17+8*1 27+8*1 37+4*1	0xaaa40:4c
+decomp/src/ft/ftanim.c	ftAnimGetTargetValue	fracs	0	7eeea00c58f34a86	8	-	0xa7110:8c
+decomp/src/ft/ftchar/ftboss/ftbosswait.c		dFTBossWaitRandomArrayLookup	0	4248b2a70efa1c5d	12	-	0x10382c:12a
+decomp/src/ft/ftchar/ftboss/ftbosswait.c		dFTBossWaitRandomGround	0	2dc939d61033430d	4	-	0x10381c:8a
+decomp/src/ft/ftchar/ftboss/ftbosswait.c		dFTBossWaitRandomNoGround	0	ecce78ba476672ef	4	-	0x103824:8a
+decomp/src/ft/ftchar/ftboss/ftbosswait.c		dFTBossWaitRandomStatusIDs	0	612484bbed5bb5ed	11	-	0x103800:11a
+decomp/src/ft/ftchar/ftboss/ftbosswait.c		dFTBossWaitRandomStatusLookup	0	fd42ad934a48ad26	13	-	0x10380c:13a
+decomp/src/ft/ftcommon/ftcommoncapture.c		dFTCommonCaptureKnockbackCapture	0	a8efcf34ca9997c2		-	0x103480:4c
+decomp/src/ft/ftcommon/ftcommoncapture.c		dFTCommonCaptureKnockbackCatch	0	3ec1ac9644062011		-	0x103470:4c
+decomp/src/ft/ftcommon/ftcommoncapturekirby.c		dFTCommonCaptureKirbyKnockbackCapture	0	8463cc85edf2a005		-	0x103150:4c
+decomp/src/ft/ftcommon/ftcommoncapturekirby.c		dFTCommonCaptureKirbyKnockbackCatch	0	1dc5943be7b3c34d		-	0x103140:4c
+decomp/src/ft/ftcommon/ftcommoncaptureyoshi.c		dFTCommonYoshiEggDamageCollDescs	0	46252b8867d5394d	27	-	0x103160:189c
+decomp/src/ft/ftcommon/ftcommondamage.c		dFTCommonDamageStatusAirIDs	0	b5924fb45043d5fa	4	-	0x103010:12c
+decomp/src/ft/ftcommon/ftcommondamage.c		dFTCommonDamageStatusGroundIDs	0	06717c1b130de1c6	4	-	0x102fe0:12c
+decomp/src/ft/ftcommon/ftcommonentry.c		dFTCommonEntryAppearStatusIDs	0	c4e4adf5325ec4d8	27	-	0x102ee0:54c
+decomp/src/ft/ftcommon/ftcommonitemswing.c		dFTCommonItemSwingStatusIDs	0	ffb5629aef016be4	4	-	0x103058:16c
+decomp/src/ft/ftcommon/ftcommonjumpaerial.c		dFTKirbyJumpAerialFVelocities	0	8c9632d85a58fd9d	4	-	0x102fc0:4c
+decomp/src/ft/ftcommon/ftcommonjumpaerial.c		dFTPurinJumpAerialFVelocities	0	4099c4d9faf4a6ec	4	-	0x102fd0:4c
+decomp/src/ft/ftcommon/ftcommonrebirth.c		dFTCommonRebirthOffsetsX	0	686328e3358f0816	4	-	0x102ed0:4c
+decomp/src/ft/ftcommon/ftcommonthrown2.c		dFTCommonThrownNoDamageKnockback	0	2ad318aca52af636		-	0x103120:7c
+decomp/src/ft/ftcommondata.c		dFTCommonDataDownBounceSFX	0	e38324899a8a69ef	27	-	0xa8170:27b
+decomp/src/ft/ftcommondata.c		dFTCommonDataHandicapTable	0	e8c35a3bb8fa2b8e	40	-	0xa8030:80c
+decomp/src/ft/ftcommondata.c		dFTCommonDataPublicFighterCallFGMs	0	e44eb0ceca55c70c	27	-	0xa81a8:27b
+decomp/src/ft/ftcommondata.c		dFTCommonDataShadowColorTeams	0	26bad38766ecd337	3	-	0xa827c:12a
+decomp/src/ft/ftcomputer.c		dFTComputerAttackUnknown	0	2dd406a11718c39e	36	-	0x1010a0:36a
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksCaptain	0	577b3ad2b358bee6	20	-	0x102474:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksDonkey	0	86fa6b80b81ecd2b	20	-	0x101524:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksFox	0	f6298a8e6d471669	20	-	0x1012f4:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksKirby	0	0a84754ce4cb8f2e	20	-	0x102014:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksLink	0	9af941a5f2be819b	20	-	0x101bb4:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksLuigi	0	58ee7774a6ab4e94	20	-	0x101984:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksMario	0	afa882f7f31c336b	20	-	0x1010c4:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksNess	0	5b56ad693a0560db	20	-	0x1028d4:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksPikachu	0	efa7a3b17b9af28a	20	-	0x102244:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksPurin	0	ccd2cb16eea00244	20	-	0x1026a4:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksSamus	0	d95a2878af85c749	20	-	0x101754:140c
+decomp/src/ft/ftcomputer.c		dFTComputerAttacksYoshi	0	3953713ea5e5abb4	20	-	0x101de4:140c
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript0	0	479169a00b3c7afd	5	-	0x102b70:5a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript10	0	c37ab4b0978d4362	11	-	0x102bc4:11a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript11	0	0499fdc61687a7ec	9	-	0x102bd0:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript13	0	10a687e4d027bf1d	9	-	0x102bf0:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript14	0	8500109a74874c9a	13	-	0x102bec:13a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript15	0	2d48e916cf3b7bdb	9	-	0x102bfc:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript17	0	2b202ef27d23f332	5	-	0x102c0c:5a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript18	0	3c14a98e0080041e	5	-	0x102c14:5a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript19	0	ec41b29c47d47ca8	7	-	0x102c1c:7a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript2	0	1d0fcbc7c1b3705a	7	-	0x102b7c:7a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript20	0	ddc117414351d439	9	-	0x102c24:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript21	0	7bf874b7c4db1e5e	9	-	0x102c30:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript22	0	295a83bec9d83a3c	11	-	0x102c3c:11a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript23	0	e1420e656f862532	9	-	0x102c48:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript24	0	2b0659215f28a500	9	-	0x102c54:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript25	0	13f5be86ef1c8ff9	13	-	0x102c60:13a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript26	0	305fdc9b49a9c585	13	-	0x102c70:13a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript27	0	10f7d1feb9638543	9	-	0x102c80:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript28	0	18bbd41d06a0f941	9	-	0x102c8c:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript29	0	be2ffcdb329960f4	11	-	0x102c98:11a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript3	0	d691aebbf32cb326	6	-	0x102b84:6a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript30	0	7d7bbe0cbad6cf07	7	-	0x102ca4:7a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript31	0	1cc6c41939e24232	7	-	0x102cac:7a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript32	0	4e52638c46b2d1ba	9	-	0x102cc4:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript33	0	01cb216959bc7336	13	-	0x102cc0:13a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript34	0	e30b38d7735cac8d	11	-	0x102cd0:11a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript35	0	5392d5950b29136f	6	-	0x102cdc:6a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript37	0	72aec0ad2cc0ab19	7	-	0x102ce8:7a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript39	0	0de2aed47f1b76f6	8	-	0x102cf4:8a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript4	0	6ae0814eeb44b005	9	-	0x102b8c:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript40	0	2aa2cd0531e8e1ca	9	-	0x102cfc:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript41	0	ddc8a82106a83f47	9	-	0x102d08:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript42	0	8a89252db0c38ead	9	-	0x102d14:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript43	0	9b72571b168e4c54	18	-	0x102d20:18a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript44	0	32cce724621ed906	22	-	0x102d34:22a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript45	0	66803b88105fd757	12	-	0x102d4c:12a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript46	0	b74283f01b6e9cd8	12	-	0x102d58:12a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript47	0	c168f3b5970aac09	21	-	0x102d64:21a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript5	0	c7d1bc3795bca7b2	7	-	0x102b98:7a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript6	0	ddc117414351d439	9	-	0x102c24:9a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript8	0	2654c0edd1728bf5	7	-	0x102bb0:7a
+decomp/src/ft/ftcomputer.c		dFTComputerPlayerInputScript9	0	7b7e1b29f494494e	9	-	0x102bb8:9a
+decomp/src/ft/ftdata.c		dFTBossMotionDescs	0	04847119c0c69500	225	-	0xa39f0:224(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTCaptainMotionDescs	0	086977459181a225	214	-	0x9cc90:213(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTDonkeyMotionDescs	0	30075ee488dc9071	221	-	0x95a30:220(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTFoxMotionDescs	0	db4747cad03e1a1b	219	-	0x944b0:218(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTGDonkeyMotionDescs	0	1e874e8f403c1b48	221	-	0x96ff0:220(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTKirbyMotionDescs	0	898cf4af50c513fc	276	-	0x804a0760:275(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTLinkMotionDescs	0	19dc4c0c7f30a641	212	-	0x9a330:211(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTLuigiMotionDescs	0	b7871fc47ae8e26c	204	-	0x98f10:203(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTMMarioMotionDescs	0	26cd402358be6b33	204	-	0x93090:203(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTMarioMotionDescs	0	50fcde9467536200	204	-	0x8049eac0:203(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNCaptainMotionDescs	0	8bfa75808d13808d	214	-	0x9d710:213(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNDonkeyMotionDescs	0	9a367978dd954835	221	-	0x96510:220(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNFoxMotionDescs	0	c06702581fc7fb56	219	-	0x94f70:218(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNKirbyMotionDescs	0	9b6199adf4011f08	245	-	0x9ef00:244(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNLinkMotionDescs	0	66c598559884a45e	212	-	0x9ada0:211(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNLuigiMotionDescs	0	6ac64bfc26abdcda	204	-	0x99920:203(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNMarioMotionDescs	0	8557875820a3cf66	204	-	0x93aa0:203(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNNessMotionDescs	0	57d2561547691955	220	-	0xa2f20:219(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNPikachuMotionDescs	0	9f535a392e3cb25b	209	-	0xa0560:208(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNPurinMotionDescs	0	e99ff38edfa17863	209	-	0xa1a00:208(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNSamusMotionDescs	0	678bcf756c0236c6	206	-	0x984f0:205(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNYoshiMotionDescs	0	dcd09361ff0a3f4f	208	-	0x9c250:207(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTNessMotionDescs	0	412538ba399584c7	220	-	0xa2450:219(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTPikachuMotionDescs	0	53d571b721271929	211	-	0x9fb00:210(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTPurinMotionDescs	0	8d6f91fedacfa700	209	-	0xa0fb0:208(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTSamusMotionDescs	0	0670848f14e5f857	206	-	0x97ad0:205(cdcz)cdc
+decomp/src/ft/ftdata.c		dFTYoshiMotionDescs	0	db1009b60313fc70	208	-	0x9b810:207(cdcz)cdc
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionCubeCommonVtx0	0	3a930b4ea15fb420	4	-	0xa7678:4(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionCubeCommonVtx1	0	7d15764baf4574f4	4	-	0xa76b8:4(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionCubeCommonVtx2	0	76d0c0a7e9bc80bf	4	-	0xa76f8:4(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionCubeCommonVtx3	0	85ce5d9a435d7674	4	-	0xa7738:4(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionCubeCommonVtx4	0	b92bb0561a990e5c	4	-	0xa7778:4(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionCubeCommonVtx5	0	d109d262efb0b850	4	-	0xa77b8:4(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionCuboidVtx	0	b610e6754d9f3cb7	24	-	0xa7378:24(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionEdgeVtx	0	aab05163e20da8c9	24	-	0xa74f8:24(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainCollisionTexture	0	7e216a605bd71874	256	-	0xa7178:256b
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainMapCollisionBottomVtx	0	a499daa106c2588c	3	-	0xa77f8:3(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainMapCollisionTopVtx	0	16ad59211b4c5cff	3	-	0xa7828:3(6b4a)
+decomp/src/ft/ftdisplaymain.c		dFTDisplayMainShufflePositions	0	44918d795f153569	2	-	0xa7130:16c
+decomp/src/ft/ftmain.c		dFTMainGroundHitCollisionAttributes	0	63b60e8037ebbfc5	6	-	0xa4530:42c
+decomp/src/ft/ftmain.c		dFTMainHitCollisionFGMs	0	2a9500972e624787	8	-	0xa4500:24b
+decomp/src/ft/ftparam.c		dFTParamCostumeIDs	0	405555c57adbf815	27	-	0xa7030:216a
+decomp/src/ft/ftparam.c		dFTParamSkeletonColAnimIDs	0	95d5a27606539bb8	27	-	0xa6fb4:27c
+decomp/src/ft/ftparam.c		dFTParamStaleTable	0	09edb41028fea2f5	4	-	0xa7020:4c
+decomp/src/ft/ftremix/crash/ftremixcrashnsp.c		sFTRemixCrashNSPKirbySpinColours	0	905e46bc40dfc5cb		-	0x80580550:28c
+decomp/src/ft/ftremix/crash/ftremixcrashnsp.c		sFTRemixCrashNSPSpinColours	0	c3022bce3095a404		-	0x805804e0:28c
+decomp/src/ft/ftremix/dedede/ftremixdededensp.c		sFTRemixDededeNSPAbsorbColl	0	6863030212dd4ce3		-	0x8056db94:9c
+decomp/src/ft/ftremix/dsamus/ftremixdsamushooks.c		sFTRemixDSamusChargeLevels	0	055989078febc85b		-	0x80548020:72c
+decomp/src/ft/ftremix/ebi/ftremixebinsp.c		sFTRemixEbiCycleLength	0	77604fad8450e168		-	0x80570d1c:5c
+decomp/src/ft/ftremix/ftremixaidi.c		sFTRemixAiDiParams	0	694d51bd8d3ebbd0		-	0x3da7c:16a
+decomp/src/ft/ftremix/ftremixairdodge.c		sFTRemixAirDashMoveset	0	7e8b42e440642008	16	-	0x805123f0:16c
+decomp/src/ft/ftremix/ftremixairdodge.c		sFTRemixAirDodgeMoveset	0	e4b719d9bcb27e8a	18	-	0x80512360:18c
+decomp/src/ft/ftremix/ftremixairdodge.c		sFTRemixAirDodgeNeutralMoveset	0	8479b6a43176c255	18	-	0x805123a8:18c
+decomp/src/ft/ftremix/ftremixchargesmash.c		sFTRemixChargeSmashItemFrames	0	fa564d97d9b52115	4	-	0x80515480:4c
+decomp/src/ft/ftremix/ftremixchargesmash.c		sFTRemixChargeSmashShuffle	0	e56ab6918595a2cd		-	0x8051576c:8c
+decomp/src/ft/ftremix/ftremixcombo.c		sFTRemixComboActions	0	eb299cccb8d8e802	21	-	0x8048aa1e:21b
+decomp/src/ft/ftremix/ftremixcombo.c		sFTRemixComboTechChaseActions	0	b92f195eea7f4d9a	5	-	0x8048aa14:5b
+decomp/src/ft/ftremix/ftremixcommand.c		sFTRemixCommandHitboxFGMs	0	a42f656f0ed9f48f		-	0x3da7c:16b
+decomp/src/ft/ftremix/ftremixcommand.c		sFTRemixCommandTranslationMultipliers	0	c5948a46b512e8c2		-	0xaa478:4c
+decomp/src/ft/ftremix/ftremixeffectsrules.c		sReflectorAnimJointsSlippy	0	a1fb0ecdf5c93152		-	0x805561e4:4d
+decomp/src/ft/ftremix/ftremixeffectsrules.c		sReflectorAnimJointsWolf	0	acb384993adcf737		-	0x80556074:4d
+decomp/src/ft/ftremix/ftremixjapanesesoundsrules.c		sFTRemixJSfxHitRows	0	b87e0503aaeed48b		-	0x8049c900:6k
+decomp/src/ft/ftremix/ftremixkirbypower.c		sFTRemixKirbyTauntLosesPower	0	c3e05deb780dadb4		-	0x3d8fc:4c
+decomp/src/ft/ftremix/ftremixkirbyspawnrules.c		sFTRemixKirbySpawnPanelFighter	0	e5eca5beb083cb78		-	0x8058eee4:42a
+decomp/src/ft/ftremix/ftremixmagichatrules.c		sFTRemixMagicHatFighters	0	53020772fb6fefcb		-	0x8058eee4:43l
+decomp/src/ft/ftremix/ftremixperfectshield.c		sFTRemixPerfectShieldColl	0	393aac7b803347c0		-	0x80448f34:9c
+decomp/src/ft/ftremix/ftremixpuffkirbyshared.c		dFTRemixDededeJumpAerialMultipliers	0	4cb2e0c47bc70bc5	6	-	0x8056ffb4:6c
+decomp/src/ft/ftremix/ftremixsfxreplace.c		sFTRemixSFXHardLandSounds	0	d2e87f310756563d	7	-	0x8051810c:7h
+decomp/src/ft/ftremix/ftremixsfxreplace.c		sFTRemixSFXLandSounds	0	a998ebffb4320ede	12	-	0x805180d8:12h
+decomp/src/ft/ftremix/ftremixsfxreplace.c		sFTRemixSFXStepSounds	0	212a9a133defe8de	23	-	0x80518078:23h
+decomp/src/ft/ftremix/ftremixsize.c		sFTRemixSizeBaseMultiplier	0	c5948a46b512e8c2		-	0xaa478:4c
+decomp/src/ft/ftremix/ftremixsize.c		sFTRemixSizeForcedState	0	5e1e35a2079f93ed		-	0x3da7c:4c
+decomp/src/ft/ftremix/ftremixsize.c		sFTRemixSizeMultiplier	0	c5948a46b512e8c2		-	0xaa478:4c
+decomp/src/ft/ftremix/ftremixspeed.c		sFTRemixSpeedWaitingTable	0	52f32404352f93ae		-	0x80517e68:24a
+decomp/src/ft/ftremix/ftremixspotdodge.c		sFTRemixSpotDodgeMoveset	0	a838dd3f23dc178f	5	-	0x80512f8c:5c
+decomp/src/ft/ftremix/ftremixstalemoves.c		sFTRemixStaleCheapShotTable	0	d90083cb03425f23	4	-	0x80518438:4c
+decomp/src/ft/ftremix/ftremixstalemoves.c		sFTRemixStalePreserved	0	1f712ef153c327f3		-	0x3da7c:4c
+decomp/src/ft/ftremix/ftremixstalemoves.c		sFTRemixStaleReverseTable	0	8e23d663a8ef98a5	4	-	0x80518428:4c
+decomp/src/ft/ftremix/ftremixstalemoves.c		sFTRemixStaleStrictTable	0	d7b511119fe79e97	4	-	0x80518448:4c
+decomp/src/ft/ftremix/ftremixstalemoves.c		sFTRemixStaleWaitForItTable	0	9fef8cc5f9ef4a51	4	-	0x80518458:4c
+decomp/src/ft/ftremix/ftremixstartitem.c		sFTRemixStartItemKinds	0	ad95beeeaf8277bc		-	0x804539f8:19c
+decomp/src/ft/ftremix/ftremixtauntbutton.c		sFTRemixTauntButtonMasks	0	363b6cb32dcd8a2a		-	0x80443484:8b
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptDsp	0	dcc0a65ff421bead	9	-	0x8051990c:9a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptFSmashLeft	0	3fd9cf9f8944a587	9	-	0x805198ec:9a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptFSmashRight	0	b252756a9ab600e1	9	-	0x805198e0:9a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptFTiltLeft	0	ec739ea8efea60be	9	-	0x805198d4:9a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptFTiltRight	0	cfb6671a93449913	9	-	0x805198c8:9a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptFullHop	0	90b61840a91ab5a3	8	-	0x8051992c:8a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptGrab	0	82e21a03307cba7e	9	-	0x80519918:9a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptShortHop	0	4c3347586dcf6aef	9	-	0x80519934:9a
+decomp/src/ft/ftremix/ftremixtraining.c		sFTRemixTrainingScriptUsp	0	3c21e7983f24a5b2	9	-	0x80519900:9a
+decomp/src/ft/ftremix/ftremixyoshisharedrules.c		sFTRemixYoshiEggDonkeyRow	0	b29bf26384b5a3a4		-	0x103198:7c
+decomp/src/ft/ftremix/ftremixyoshisharedrules.c		sFTRemixYoshiEggGigaBowserRow	0	83528cf2f604cb5a		-	0x103438:7c
+decomp/src/ft/ftremix/goemon/ftremixgoemonnsp.c		sFTRemixGoemonCycleLength	0	77604fad8450e168		-	0x80570d1c:5c
+decomp/src/ft/ftremix/goemon/ftremixgoemonnsp.c		sFTRemixGoemonFireRyoProperties	0	a431961b11ee2d47		-	0x80571250:2c 0x80571258:3Cc2Cc 0x8057125c:7Cd
+decomp/src/ft/ftremix/goemon/ftremixgoemonnsp.c		sFTRemixGoemonRyoProperties	0	c2a560519ba075a0		-	0x80571220:2c 0x80571228:3Cc2Cc 0x8057122c:7Cd
+decomp/src/ft/ftremix/lucas/ftremixlucasdsp.c		sFTRemixLucasPsiMagnetColl	0	d5bad7f652df285e		-	0x8054b860:8c
+decomp/src/ft/ftremix/marina/ftremixmarinadsp.c		sFTRemixMarinaDSPAbsorbColl	0	736cb68e4d0e04a5		-	0x8056a1f0:9c
+decomp/src/ft/ftremix/marina/ftremixmarinadsp.c		sFTRemixMarinaDSPItemChargeTable	0	b16176c26f0c02c4	76	-	0x8056a12c:76a
+decomp/src/ft/ftremix/mewtwo/ftremixmewtwonsp.c		sFTRemixMewtwoShadowBallLevels	0	27bbea0a78bf1d6b	8	-	0x8055a310:72c
+decomp/src/ft/ftremix/piano/ftremixpianodsp.c		sFTRemixPianoDSPAbsorbColl	0	dae96dbe7751a7d6		-	0x805524e0:8c
+decomp/src/ft/ftremix/piano/ftremixpianodsp.c		sFTRemixPianoDSPAirToGroundTable	0	bed9437120dc458d	4	-	0x80552498:16k
+decomp/src/ft/ftremix/piano/ftremixpianodsp.c		sFTRemixPianoDSPGroundToAirTable	0	692df31fa65dd46c	4	-	0x805524b8:16k
+decomp/src/gm/gmcamera.c		dGMCameraPerspDefault	0	b14a96d1865521a6		11+5*1 18+13*1 33+6*1 41+8*1 51+4*1	0xaa370:Pb5c
+decomp/src/gm/gmcamera.c		dGMCameraPlayerZoomRanges	0	fac93f5eff07f911	5	-	0xaa3d0:5c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterBat	0	e4f1259958740065	15	-	0xa928c:14c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterBossDeskArrange	0	663a3d08e6299442	6	-	0xa90ec:4c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterBossOkuhikouki	0	45dd18f3134cd318	7	-	0xa9104:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterBossOkupunch	0	33d88a0ac7909e24	8	-	0xa9120:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterBossYubideppou2	0	7a766e8877b70f36	10	-	0xa9140:10c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterBossYubideppou3	0	6c57be840ce083e9	14	-	0xa9168:14c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterCaptainSpecialHi	0	870e1131ad03b865	11	-	0xa8fb4:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterCaptainSpecialN	0	50308ea4c6f52470	20	-	0xa8cb4:20c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterChallenger	0	59e50fea153299f6	6	-	0xa91a0:4c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterComPlayer	0	add619c3b1386134	5	-	0xa8290:4c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterCommonSpecialNCharge	0	9d06e37fac8d8bcf	16	-	0xa8320:15c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageCommon	0	2cde47622fa6e200	11	-	0xa82f4:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricBalloonFly	0	4789bb1dfd6f5503	17	3+24*1 30+62*4 95+68*2 166+21*1 190+25*1 218+62*4 283+67*2	0xa873c:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricBalloonMid	0	ae218880ef832d9a	17	3+24*1 30+62*4 95+68*2 166+21*1 190+24*1 217+62*4 282+67*2	0xa86b4:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricBalloonStrong	0	2cc74ee5faadcdca	17	3+24*1 30+62*4 95+68*2 166+21*1 190+24*1 217+62*4 282+67*2	0xa86f8:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricBalloonSub	0	4fc2dd75d53c3563	11	-	0xa8780:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricBalloonWeak	0	0f012be6b901727e	17	3+24*1 30+62*4 95+68*2 166+21*1 190+24*1 217+62*4 282+67*2	0xa8670:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricCommonFly	0	cff15b295ebe8a29	9	3+25*1 31+62*4 96+67*2	0xa8620:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricCommonMid	0	59e85663e64210dd	9	3+24*1 30+62*4 95+67*2	0xa85d8:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricCommonStrong	0	4e8aa1f6c83f8672	9	3+25*1 31+62*4 96+67*2	0xa85fc:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricCommonSub	0	445fa606d1ba7fc0	9	-	0xa8590:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricCommonWeak	0	55869bc1ae980877	9	3+24*1 30+62*4 95+67*2	0xa85b4:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSamusFly	0	430ec95f89ca1c8a	17	3+24*1 30+62*4 95+66*2 164+21*1 188+25*1 216+62*4 281+67*2	0xa873c:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSamusMid	0	c0850b40d126fd44	17	3+24*1 30+62*4 95+66*2 164+21*1 188+24*1 215+62*4 280+67*2	0xa86b4:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSamusStrong	0	e179b8411872c772	17	3+24*1 30+62*4 95+66*2 164+21*1 188+24*1 215+62*4 280+67*2	0xa86f8:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSamusSub	0	4fd48b63f7e187dc	12	-	0xa88bc:12c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSamusWeak	0	3dddbdf7d601ae0f	17	3+24*1 30+62*4 95+66*2 164+21*1 188+24*1 215+62*4 280+67*2	0xa8670:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSkeletonFly	0	10156cfbffada354	17	3+24*1 30+62*4 95+69*2 167+21*1 191+25*1 219+62*4 284+67*2	0xa873c:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSkeletonMid	0	8f54f1c9a5cb33f1	17	3+24*1 30+62*4 95+69*2 167+21*1 191+24*1 218+62*4 283+67*2	0xa86b4:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSkeletonStrong	0	07c6585845d23d91	17	3+24*1 30+62*4 95+69*2 167+21*1 191+24*1 218+62*4 283+67*2	0xa86f8:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSkeletonSub	0	6b33b8e318edcc1f	11	-	0xa8644:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageElectricSkeletonWeak	0	5e4b8d27fc6ca7aa	17	3+24*1 30+62*4 95+69*2 167+21*1 191+24*1 218+62*4 283+67*2	0xa8670:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageFireFly	0	75c814cccb2e5a67	17	3+25*1 31+59*4 93+58*2 154+21*1 178+25*1 206+63*4 272+58*2	0xa854c:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageFireMid	0	6d5ee8cda6ad54c5	17	3+24*1 30+59*4 92+58*2 153+21*1 177+24*1 204+63*4 270+58*2	0xa84c4:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageFireStrong	0	b22d1549ee01266d	17	3+25*1 31+59*4 93+58*2 154+21*1 178+25*1 206+63*4 272+58*2	0xa8508:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageFireSub1	0	4726d34ab5a5e455	7	-	0xa8440:7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageFireSub2	0	94ada5022fbc2352	9	-	0xa845c:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageFireWeak	0	8cb8dc4307eaa5ca	17	3+24*1 30+59*4 92+58*2 153+21*1 177+24*1 204+63*4 270+58*2	0xa8480:6cC7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDamageIceWeak	0	05a4d63d74b73362	7	-	0xa89fc:7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDonkeySpecialNEnd	0	76c91c4493173089	9	-	0xa8b38:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterDonkeySpecialNLoop	0	561458928b03a758	10	-	0xa8b10:10c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFallSpecial	0	c3134de34d859c6d	7	-	0xa8360:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFastFall	0	6ffad9d52d15d0a1	8	-	0xa837c:8c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFoxSpecialHi	0	3f8ed66ad3c21e57	11	-	0xa8c54:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFoxSpecialHiHold	0	7ef19dccd385faa0	10	-	0xa8c2c:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFoxSpecialHiStart	0	eb9abbbb2b9b748a	23	3+28*1 34+24*1 61+45*2 109+19*1 131+45*2 179+19*1 201+27*1 231+19*1 253+21*1 277+24*1 304+45*2 352+19*1 374+45*2 422+19*1 444+27*1 474+19*1 496+21*1	0xa8bd8:21c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFoxSpecialLw	0	336380d019d04111	8	-	0xa8bb8:7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFuraFura	0	7033ac95a18f7e52	11	-	0xa8a4c:10c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterFuraSleep	0	174eefc7559a72cf	12	-	0xa8a78:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterHammer	0	4d48f42a6cae544e	10	-	0xa91b8:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterHeal	0	8d5dc002dc4a711f	16	-	0xa839c:15c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterHitStatusIntangible	0	daaa6cddf01f9372	9	-	0xa82ac:8c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterHitStatusInvincible	0	0273ca1b78fbb512	9	-	0xa82d0:8c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterKirbySpecialLwEnd	0	c21f97ac061d3aa4	31	-	0xa8df8:31c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterKirbySpecialLwHigh	0	51436092f35cb576	10	-	0xa8d04:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterKirbySpecialLwLow	0	1efdb81ead432e27	10	-	0xa8d54:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterKirbySpecialLwMid	0	a1f1f4a5333fa8ad	10	-	0xa8d2c:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterKirbySpecialLwStart	0	f917b4c770a4a34d	31	-	0xa8d7c:31c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterLinkSpecialHi	0	4745583386c545ba	13	-	0xa8c80:12c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterMarioAppeal	0	59d80e570d90cc99	15	-	0xa8ad4:13c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterMarioSpecialN	0	603d844e5b8e6a8e	11	-	0xa8aa8:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterNessAppear	0	ab9c9ae50e20aedb	8	-	0xa90cc:8c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterNessSpecialHiHold	0	77578626fb1b5653	14	-	0xa9034:13c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterNessSpecialHiJibaku	0	339bdf92496acae8	24	-	0xa906c:23c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterNessSpecialLwHit	0	6a6e1c52157d286c	13	-	0xa9000:13c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterNessSpecialLwHold	0	9b7d173975b49695	8	-	0xa8fe0:7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterNoDamage	0	ef6d4c05df2a563a	13	-	0xa83dc:12c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterPikachuAttackS4	0	68648cd2772302b7	14	-	0xa8e74:13c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterPikachuSpecialHi	0	bb4d70f3e3709603	7	-	0xa8ed0:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterPikachuSpecialHiStartLoop	0	ac7dd820f5f65283	8	-	0xa8eb0:7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterPikachuSpecialLwEnd	0	296fe0de20d33aae	10	-	0xa8f8c:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterPikachuSpecialLwHit	0	b57834240bd52013	22	-	0xa8f34:21c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterPikachuSpecialN	0	7dea5483486cf451	18	-	0xa8eec:17c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterRebirth	0	91d7922fffce6100	12	-	0xa8410:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterSamusSpecialHi	0	0b8cb341f096adcf	14	-	0xa8b80:12c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterSamusSpecialNEnd	0	b4eb16fcb65d2a2e	8	-	0xa8b60:8c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterShieldBreakFly	0	b4d2e2c776675a8b	10	-	0xa8a24:9c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterStar	0	356d5eda2aebf418	36	-	0xa91e0:35c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsFighterStarRod	0	25299cb01c832a46	7	-	0xa9270:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsItemBombHeiCritical	0	c7e2a1f1b0c42ab7	12	-	0xa92c8:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsItemHammerEnd	0	b2ffa0431654ea54	8	-	0xa92f8:7c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsItemLinkBombCritical	0	50161c0d63d38519	12	-	0xa9318:11c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsScreenFlashDamageElectric	0	855c0730c78a71bd	6	-	0xa93a0:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsScreenFlashDamageFire	0	6d61aaf24ca8ac9b	6	-	0xa9388:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsScreenFlashDamageIce	0	2dc4769d1d2bd9aa	6	-	0xa93b8:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsScreenFlashDamageNormal	0	68f2e6cc3b29d4e3	6	-	0xa9370:6c
+decomp/src/gm/gmcolscripts.c		dGMColScriptsScreenFlashDeadExplode	0	ed1a3970e302fcd2	10	-	0xa9348:10c
+decomp/src/gm/gmcommon.c		dGMCommonFileIDs	0	5e4fde0c618c5b5c	8	-	0x923d0:8c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedDefault	0	486d6c8c07e061e1		-	0x8048a4d8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedFrostyVillage	0	499a638275ba9d67		-	0x8048a638:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedGreatBay	0	85967c6652030df4		-	0x8048a6f8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedHyruleCastle	0	ce1a244ce6529602		-	0x8048a5f8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedHyruleTemple	0	e5fe8c2dae099cb5		-	0x8048a618:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedIncreaseY	0	2e1eb7ebe1331915		-	0x8048a4f8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedIncreaseYAndZ	0	fdfdb3268888926c		-	0x8048a538:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedIncreaseYMore	0	545fe0cb623ad8d9		-	0x8048a518:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedMushroomKingdomSR	0	351e019f356ff5aa		-	0x8048a698:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedN64	0	6444836373269d11		-	0x8048a658:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedPeach2	0	83772267c8176d18		-	0x8048a6d8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedRTTF	0	e9a766b6569437a3		-	0x8048a718:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedRemixRTTF	0	1918f9ad994cf02b		-	0x8048a738:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedRest	0	50f6f20f3d703a0f		-	0x8048a758:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedSaffronCity	0	41c13c4cc9c98ba0		-	0x8048a678:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedSectorZ	0	8197e2e7875d5b77		-	0x8048a578:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedSectorZDLO	0	c3b7552e7142c047		-	0x8048a5b8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedSectorZSR	0	936e9660c3181791		-	0x8048a598:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedShowdown	0	427556ea4c266b58		-	0x8048a558:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedSmashketball	0	b725bd26262e2896		-	0x8048a6b8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFixedYoshisIsland	0	690d9fa2bc07e2ed		-	0x8048a5d8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFrozenFlatZone	0	d9fd412718385c47		-	0x8048a438:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFrozenFlatZone2	0	e6ca90df3ebd8820		-	0x8048a458:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraFrozenWorld1	0	d9fd412718385c47		-	0x8048a438:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraGBLand	0	b150d67ea31a41f1		-	0x8048a498:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraHRC	0	916bea4642b76972		-	0x8048a4b8:7c
+decomp/src/gm/gmremixcameramode.c		sGMRemixCameraPokeFloats	0	bdde5242c3197cde		-	0x8048a778:7c
+decomp/src/gm/gmremixkothglow.c		dGMRemixKothGlowColAnimIDs	0	c23a54ad9b92d5b5	4	-	0x103060:4c
+decomp/src/gm/gmremixkothrules.c		dGMRemixKothRulesBarColors	0	fc0472fd02e03ad1		2+10*1 14+10*1 26+10*1 38+10*1	0x805023f0:4c
+decomp/src/gm/gmremixkothrules.c		dGMRemixKothRulesFfaTags	0	9980ca1c74cde418		-	0x925bc:4c
+decomp/src/gm/gmremixkothrules.c		dGMRemixKothRulesMeterColors	0	aaa9233c6f9046d8		2+10*1 14+10*1 26+10*1 38+10*1	0x805023cc:4c
+decomp/src/gm/gmremixkothrules.c		dGMRemixKothRulesTagColors	0	75cf08b062994832		2+10*1 14+10*1 26+10*1 38+10*1	0x805023a8:4c
+decomp/src/gm/gmremixkothrules.c		dGMRemixKothRulesTeamTags	0	444038ffe6d29057		-	0x139974:4c
+decomp/src/gm/gmremixsmashketballrules.c		dGMRemixSmashketballRulesTeamColors	0	c70619858dcfc82f		-	0x805023a8:4c
+decomp/src/gm/gmremixspawnsetup.c		sGMRemixValidSingles	0	b2059c7ae8fd8e09	6	-	0x80493900:48a
+decomp/src/gm/gmremixspawnsetup.c		sGMRemixValidTeams	0	60aabebaf06d4850	36	-	0x804937d8:288a
+decomp/src/gm/gmremixstockmode.c		sStockModeInitialCount	0	7dffc29c304b5c46		-	0x3da7c:4c
+decomp/src/gm/gmremixstockmode.c		sStockModeInitialLastCount	0	7dffc29c304b5c46		-	0x3da7c:4c
+decomp/src/gm/gmremixstockmode.c		sStockModeLastCount	0	7dffc29c304b5c46		-	0x3da7c:4c
+decomp/src/gm/gmrumble.c		dGMRumbleEvent1	0	f9b95dde0a56c3ae	5	-	0xaa9a4:5b
+decomp/src/gm/gmrumble.c		dGMRumbleEvent2	0	106b9e8073731def	5	-	0xaa9b0:5b
+decomp/src/gm/gmrumble.c		dGMRumbleEvent3	0	9085686f1ae16999	5	-	0xaa9bc:5b
+decomp/src/gm/gmrumble.c		dGMRumbleEvent5	0	fc5eb1622d42667a	5	-	0xaa9cc:5b
+decomp/src/gm/gmrumble.c		dGMRumbleEvent7	0	6d78b84585947239	5	-	0xaa9dc:5b
+decomp/src/gm/gmrumble.c		dGMRumbleEvent8	0	3668552883c4fd79	5	-	0xaa9e8:5b
+decomp/src/gm/gmrumble.c		dGMRumblePriorities	0	63ede9ff3f064f6d	11	-	0xaaa2c:11a
+decomp/src/gr/grcommon/grinishie.c		dGRInishieScaleTransformKinds	0	69a5dc27b9b83649	5	-	0xaa338:15a
+decomp/src/gr/grcommon/grpupupu.c		dGRPupupuWhispyDustEffectPositions	0	a39ad5531bacba9f	2	-	0xaa120:6c
+decomp/src/gr/grcommon/grpupupu.c		dGRPupupuWhispyEyesAnims	0	88c7e7632b2b5574	2	-	0xaa070:8d
+decomp/src/gr/grcommon/grpupupu.c		dGRPupupuWhispyEyesTextures	0	b9564d8d11eb074d	2	-	0xaa0e8:6d
+decomp/src/gr/grcommon/grpupupu.c		dGRPupupuWhispyLeavesEffectAttributes	0	5879d6c16deada98	2	-	0xaa100:8c
+decomp/src/gr/grcommon/grpupupu.c		dGRPupupuWhispyMouthAnims	0	58bae15be39cc782	2	-	0xaa090:16d
+decomp/src/gr/grcommon/grpupupu.c		dGRPupupuWhispyMouthTextures	0	183ee37b8291a550	2	-	0xaa0d0:6d
+decomp/src/gr/grcommon/grsector.c		dGRSectorArwingAnimJoints	0	a4c0d5034a0a4e3b	6	-	0xaa160:6d
+decomp/src/gr/grcommon/grsector.c		dGRSectorArwingPilotIDs	0	ee0e574e69d29c9c	56	-	0xaa188:56a
+decomp/src/gr/grcommon/grsector.c		dGRSectorArwingPilotWaitTimers	0	4e27d7a7276ff966	6	-	0xaa1c0:12a
+decomp/src/gr/grcommon/grsector.c		dGRSectorArwingSectorDescs	0	7dc506a878f2eefe	8	-	0xaa140:8d
+decomp/src/gr/grcommon/grsector.c		dGRSectorArwingTransformKinds	0	0a87db47f2d6a83b	12	-	0xaa1cc:36a
+decomp/src/gr/grcommon/gryamabuki.c		dGRYamabukiMonsterMapObjKinds	0	fa75cd7e26c78f17	5	-	0xaa364:5b
+decomp/src/gr/grcommon/grzebes.c		dGRZebesAcidAttributes	0	a2362b960e1e9179	16	-	0xaa260:16(3bc)
+decomp/src/gr/grremix/grremixbarrelexit.c		sGRRemixBarrelExitFallsMoveset	0	16226137bdb2fa8e	8	-	0x80491824:8c
+decomp/src/gr/grremix/grremixcorneria.c		sGreatFoxLeftSpawnPos	0	5d5a0aad2c3a9b0d		-	0x8048cab4:3c
+decomp/src/gr/grremix/grremixcorneria.c		sGreatFoxRightSpawnPos	0	d0e425e1535a3430		-	0x8048cac0:3c
+decomp/src/gr/grremix/grremixcorneria.c		sGreatFoxSpawnRotation	0	38da6e6576567e08		-	0x8048cacc:3c
+decomp/src/gr/grremix/grremixsurface.c		sGRRemixSurfaceConveyorSpeeds	0	cf446ba4697b9362	4	-	0x804ea694:4c
+decomp/src/gr/grremix/grremixsurface.c		sGRRemixSurfaceFrictions	0	d168012ca59579b1	21	-	0x804ea55c:21c
+decomp/src/gr/grremix/grremixsurfacerules.c		sGRRemixSurfaceKnockbacks	0	6ab7c025c8653c23		14+1*1 17+1*1 20+3*1 25+3*1 30+3*1 38+1*1 41+2*1 59+1*1 62+2*1 66+2*1 70+3*1 75+3*1 83+1*1 86+2*1 104+1*1 107+2*1 111+2*1 115+3*1 120+3*1 128+1*1 131+2*1 149+1*1 152+2*1 156+3*1 161+3*1 166+2*1 173+1*1 176+2*1 194+1*1 197+1*1 200+2*1 204+3*1 209+3*1 217+1*1 220+2*1 238+1*1 241+1*1 244+2*1 248+3*1 253+3*1 261+1*1 264+2*1 282+1*1 285+1*1 288+3*1 293+1*1 299+3*1 304+1*1 307+2*1 360+10*1 372+1*1 375+2*1 385+4*1 394+4*1 436+1*1 439+1*1 442+2*1 446+1*1 452+3*1 457+1*1 460+2*1 514+1*1 517+2*1 521+3*1 526+2*1 533+3*1 538+1*1 541+4*1 592+1*1 595+2*1 599+3*1 604+2*1 611+3*1 616+1*1 619+4*1 664+4*1 670+2*1 674+2*1 678+2*1 682+3*1 690+2*1 697+4*1 734+2*1 738+2*1 742+3*1 747+3*1 755+2*1 762+5*1 814+2*1 818+2*1 822+3*1 827+3*1 835+2*1 842+5*1 900+3*1 908+2*1 915+5*1 965+2*1 969+2*1 973+3*1 978+3*1 986+2*1 993+5*1 1046+2*1 1050+2*1 1054+3*1 1059+2*1 1066+2*1 1073+5*1 1122+2*1 1126+2*1 1130+3*1 1141+2*1 1148+5*1 1206+2*1 1210+3*1 1215+3*1 1276+10*1 1288+2*1 1292+2*1 1296+3*1 1301+3*1 1309+1*1 1312+5*1	0x804ea1f8:19C8c64C8c66C4c 0x804ea200:C8c64C8c 0x804ea1fc:10C8c64C8c 0x804ea1f4:28C8c63C9c 0x804ea1f0:37C8c64C8c 0x804ea1ec:46C8c64C8c 0x804ea208:55C8c67C5c 0x804ea1d4:172C8c 0x804ea1e4:136C8c 0x804ea1e0:145C8c 0x804ea1dc:154C8c 0x804ea204:64C8c
+decomp/src/gr/grremix/grremixtimetwister.c		sGRRemixTimeTwisterColors	0	fdbc43510ff52aba		-	0x804902b0:4c
+decomp/src/gr/grremix/grremixturnpike.c		sGRRemixTurnpikeTimeline	0	46875720d7c249b3		-	0x8048f504:24c
+decomp/src/gr/grremix/grremixzebes.c		sGRRemixNorfairLevels	0	75d28217da521e84		-	0x8048c010:16c
+decomp/src/gr/grremix/grremixzebes.c		sGRRemixNorfairRemixLevels	0	ae6593ddf67f75a2		-	0x8048c050:16c
+decomp/src/gr/grremix/grremixzebes.c		sGRRemixZebesDLLevels	0	dc058187a240744e		-	0x8048c090:16c
+decomp/src/gr/grremix/grremixzebes.c		sGRRemixZebesOLevels	0	0a782c6a02d23d8d		-	0x8048c0d0:16c
+decomp/src/if/ifcommon.c		dIFCommonAnnounceCompleteSpriteData	0	6f947ae1b00cb605	9	-	0xaa934:9(bbd)
+decomp/src/if/ifcommon.c		dIFCommonAnnounceDefeatedVoiceIDs	0	c564a398bb17898a	4	-	0xaa984:4b
+decomp/src/if/ifcommon.c		dIFCommonAnnounceFailureSpriteData	0	d81514df1c2a0afb	7	-	0xaa8f4:7(bbd)
+decomp/src/if/ifcommon.c		dIFCommonAnnounceGameSetSpriteData	0	932b4d4f1bb0e323	7	-	0xaa614:7(bbd)
+decomp/src/if/ifcommon.c		dIFCommonAnnounceGoSpriteData	0	d4714f47bf6d07a1	3	-	0xaa564:3(bbd)
+decomp/src/if/ifcommon.c		dIFCommonAnnounceSuddenDeathSpriteData	0	64918306849f67a9	12	-	0xaa57c:12(bbd)
+decomp/src/if/ifcommon.c		dIFCommonAnnounceTimeUpSpriteData	0	44aed72625946c1a	6	-	0xaa5e4:6(bbd)
+decomp/src/if/ifcommon.c		dIFCommonAnnounceTimerVoiceIDs	0	eadd61ad34451351	5	-	0xaa748:5b
+decomp/src/if/ifcommon.c		dIFCommonBattlePauseBorderRectangle	0	8823bf24626c6ed4	5	-	0xaa8a4:20c
+decomp/src/if/ifcommon.c		dIFCommonBattlePauseDecalsSpriteData	0	8caf97d32ed22447	14	-	0xaa7c4:14(dbb6a)
+decomp/src/if/ifcommon.c		dIFCommonBattlePausePlayerNumSpriteOffsets	0	6543732f71b7c81b	4	-	0xaa754:4d
+decomp/src/if/ifcommon.c		dIFCommonEntryFocusSleepTics	0	7c91609ff7958101	3	-	0xaa64c:3b
+decomp/src/if/ifcommon.c		dIFCommonPlayerDamageDigitSpriteOffsets	0	0d6f2b0d76d498d4	12	-	0xaa664:12d
+decomp/src/if/ifcommon.c		dIFCommonPlayerDamageDigitWidths	0	63f6e44426fdd392	12	-	0xaa3f0:12c
+decomp/src/if/ifcommon.c		dIFCommonPlayerDamageEmblemOffsetsX	0	66bf3246ac91bacb	4	-	0xaa458:4c
+decomp/src/if/ifcommon.c		dIFCommonPlayerDamageEmblemOffsetsY	0	e8b1d24645524cdf	4	-	0xaa468:4c
+decomp/src/if/ifcommon.c		dIFCommonPlayerDamageEmblemScales	0	c5948a46b512e8c2	4	-	0xaa478:4c
+decomp/src/if/ifcommon.c		dIFCommonPlayerDamagePositionOffsetsX	0	b731fd7f70e3c8b4	4	-	0xaa438:4c
+decomp/src/if/ifcommon.c		dIFCommonPlayerMagnifyColorsB	0	eb4ad83e657c5449	5	-	0xaa774:5a
+decomp/src/if/ifcommon.c		dIFCommonPlayerMagnifyColorsG	0	22a5b4fa20c96099	5	-	0xaa76c:5a
+decomp/src/if/ifcommon.c		dIFCommonPlayerMagnifyColorsR	0	640d27950bc230ee	5	-	0xaa764:5a
+decomp/src/if/ifcommon.c		dIFCommonPlayerStockDigitSpriteOffsets	0	90c943dff5ab9eaa	11	-	0xaa6c8:11d
+decomp/src/if/ifcommon.c		dIFCommonPlayerStocksDigitOffsetsX	0	53c868e7d3e2f751	4	-	0xaa498:4c
+decomp/src/if/ifcommon.c		dIFCommonPlayerStocksIconOffsetsX	0	b3d6dc70c2cfd2e1	4	-	0xaa488:4c
+decomp/src/if/ifcommon.c		dIFCommonPlayerTagPrimColorsB	0	12f8490adefd5c34	5	-	0xaa78c:5a
+decomp/src/if/ifcommon.c		dIFCommonPlayerTagPrimColorsG	0	2f00c80a4c130b35	5	-	0xaa784:5a
+decomp/src/if/ifcommon.c		dIFCommonPlayerTagPrimColorsR	0	eab659b18ccb782d	5	-	0xaa77c:5a
+decomp/src/if/ifcommon.c		dIFCommonPlayerTagSpriteOffsets	0	70e4ea9e6051748b	6	-	0xaa7ac:6d
+decomp/src/if/ifcommon.c		dIFCommonPlayerTeamColorIDs	0	95a447d412171f05	5	-	0xaa740:5a
+decomp/src/if/ifcommon.c		dIFCommonTimerDigitSpriteOffsets	0	4100faabb2dbcb79	13	-	0xaa694:13d
+decomp/src/if/ifcommon.c		dIFCommonTimerDigitsSpritePositionsX	0	40b155f944c6287e	4	-	0xaa654:4c
+decomp/src/if/ifcommon.c		dIFCommonTimerDigitsUnitLengths	0	0b524e6a0f3a7d69	4	-	0xaa738:4b
+decomp/src/if/ifcommon.c		dIFCommonTrafficSpriteColorsB	0	8729afc2842f06f7	9	-	0xaa4c0:9a
+decomp/src/if/ifcommon.c		dIFCommonTrafficSpriteColorsG	0	78875ebce3f39279	9	-	0xaa4b4:9a
+decomp/src/if/ifcommon.c		dIFCommonTrafficSpriteColorsR	0	63682d99a685d28c	9	-	0xaa4a8:9a
+decomp/src/if/ifcommon.c		dIFCommonTrafficSpriteData	0	3da73b48cdb8b9b5	15	-	0xaa4e4:15(bba)
+decomp/src/if/ifcommon.c		dIFCommonTrafficSpriteOffsets	0	8271a4c48c9f0c64	9	-	0xaa540:9d
+decomp/src/if/ifremixannouncertables.c		sAttackCalls	0	002ae492e3cdbef5	3	-	0x80511c30:3(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sBodySlamCall	0	382ddc0bb148fbe9	1	-	0x80511cb0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sBurnCalls	0	5696c5f67e951d51	2	-	0x80511b30:2(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sBurrowCalls	0	7599e4c0ab41373b	3	-	0x80511c70:3(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sChargeCall	0	df4408c428a13e99	1	-	0x80511a90:bbccbb
+decomp/src/if/ifremixannouncertables.c		sClangCall	0	15a77842a05474f3	1	-	0x80511b70:bbccbb
+decomp/src/if/ifremixannouncertables.c		sCloseMatchCall	0	0e1c6029e483b614	1	-	0x805118c0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sComboCalls	0	622e7d1280d87056	1	-	0x80511900:bbccbb
+decomp/src/if/ifremixannouncertables.c		sCounterCall	0	79e6bb6d101d038f	1	-	0x80511b10:bbccbb
+decomp/src/if/ifremixannouncertables.c		sDamageCalls	0	d7ecf6195e731513	4	-	0x80511a30:4(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sDamageEarlyCall	0	34c5ea284365a2b9	1	-	0x80511c60:bbccbb
+decomp/src/if/ifremixannouncertables.c		sDigCall	0	1dcc13de947dcd04	1	-	0x80511ca0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sDisableCall	0	8126db74944f5227	1	-	0x80511aa0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sFirePunchCall	0	0bbd9bf47a763be8	1	-	0x80511ac0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sFlamethrowerCall	0	1904b4c6fa4eb049	1	-	0x80511bd0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sGeneralCalls	0	61fe7e91f90a775a	8	-	0x80511840:8(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sGymOpeningCalls	0	08834b6f326dbd47	4	-	0x80511be0:4(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sKnockbackCalls	0	654a82d843ccc8ba	18	-	0x80511910:18(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sLittleDamageCall	0	eea37b9126007839	1	-	0x80511b20:bbccbb
+decomp/src/if/ifremixannouncertables.c		sLongKOCalls	0	c0c3b99bd6143a91	2	-	0x80511820:2(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sPokemonCalls	0	191c514d605d8773	13	-	0x805116f0:13(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sPoundCall	0	ccdd914bce0a30ba	1	-	0x80511af0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sQuickCall	0	49b82ff146c6c9af	1	-	0x80511a80:bbccbb
+decomp/src/if/ifremixannouncertables.c		sQuickKOCalls	0	57011cb083c76289	2	-	0x805117c0:2(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sRecoveryCall	0	88da7e82c62a6d33	1	-	0x80511b60:bbccbb
+decomp/src/if/ifremixannouncertables.c		sRegularKOCalls	0	a2a56e9ad3d21bd6	4	-	0x805117e0:4(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sRestCalls	0	160269fbd9790f8e	2	-	0x80511ad0:2(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sSeismicTossCall	0	8f3085935cf4401a	1	-	0x80511b50:bbccbb
+decomp/src/if/ifremixannouncertables.c		sSingCall	0	c2eccb6d37fbbd83	1	-	0x80511c20:bbccbb
+decomp/src/if/ifremixannouncertables.c		sSlashCall	0	46758e1a1bd6414d	1	-	0x80511bc0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sSleepCalls	0	b80fc5a436fd7111	3	-	0x805118d0:3(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sStunCalls	0	368fca80915fc568	2	-	0x80511b80:2(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sTauntCall	0	18face82452f5a5e	1	-	0x80511cc0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sTeamKOCalls	0	ff3043b64293f2d8	2	-	0x80511ba0:2(bbccbb)
+decomp/src/if/ifremixannouncertables.c		sTeleportCall	0	3b3ee4d24ff40da1	1	-	0x80511ab0:bbccbb
+decomp/src/if/ifremixannouncertables.c		sThunderCall	0	c17affe5cc0a4a2a	1	-	0x80511a70:bbccbb
+decomp/src/if/ifremixannouncertables.c		sToughCall	0	e483813ebba6a140	1	-	0x80511b00:bbccbb
+decomp/src/if/ifremixdragonkinghudrules.c		sIFRemixDragonKingHudDigitOffsets	0	f3aafd54b77f5b24		-	0x805169ac:12c
+decomp/src/if/ifremixdragonkinghudrules.c		sIFRemixDragonKingHudDigitWidths	0	a97d85dddf7f3e89		-	0x805169dc:12c
+decomp/src/it/itcommon/itbox.c		dITBoxItemSpawnVelocities	0	b1bd98683435a4d7	6	-	0x104d60:12c
+decomp/src/it/itmanager.c		dITManagerAppearanceRatesMax	0	1f2ffdfc02d0cdb3	6	-	0x103ea0:6b
+decomp/src/it/itmanager.c		dITManagerAppearanceRatesMin	0	38ed2f80bfc539ec	6	-	0x103e94:6b
+decomp/src/it/itremix/itremixcar.c		sITRemixCarSpawnPos	0	c1f6ee70a6c377b9		-	0x8048f708:3c
+decomp/src/it/itremix/itremixfranklinbadge.c		sITRemixFranklinBadgeReflectColl	0	683c95e1e99ed169		-	0x80448f34:9c
+decomp/src/it/itremix/itremixscreenflash.c		sITRemixScreenFlashDekuNutScript	0	b484418685c7dd0c	6	-	0x80448850:6c
+decomp/src/it/itremix/itremixscreenflash.c		sITRemixScreenFlashFlashbangScript	0	e6fc18b9595baf21	6	-	0x8044e1b0:6c
+decomp/src/it/itremix/itremixstopwatch.c		sITRemixStopwatchBackfireSpeeds	0	7aedbe1acb13b5f6		-	0x80452834:20a
+decomp/src/it/itremix/itremixstopwatch.c		sITRemixStopwatchFastFrames	0	f5cd3520154ec50e		-	0x80452868:40a
+decomp/src/it/itremix/itremixstopwatch.c		sITRemixStopwatchSlowFrames	0	325a03d48cc4a86e		-	0x80452848:32a
+decomp/src/it/itremix/itremixsupermushroom.c		sITRemixSuperMushroomGrowFrames	0	aff4169701626f6c		-	0x80446830:12a
+decomp/src/it/itremix/itremixsupermushroom.c		sITRemixSuperMushroomGrowPoisonSizes	0	0b451c742eb1e5a1		-	0x804468a8:12c
+decomp/src/it/itremix/itremixsupermushroom.c		sITRemixSuperMushroomGrowSizes	0	37225eb0a78e3e1c		-	0x80446848:12c
+decomp/src/it/itremix/itremixsupermushroom.c		sITRemixSuperMushroomShrinkFrames	0	cb30ba759b2a9bab		-	0x8044683c:12a
+decomp/src/it/itremix/itremixsupermushroom.c		sITRemixSuperMushroomShrinkPoisonSizes	0	303eee04ee17a8c6		-	0x804468d8:12c
+decomp/src/it/itremix/itremixsupermushroom.c		sITRemixSuperMushroomShrinkSizes	0	4f0c1d3d0d5c06d4		-	0x80446878:12c
+decomp/src/lb/lbcommon.c		dLBCommonSinLookup	0	466002378bab68a0	1024	-	0x50680:1024c
+decomp/src/libultra/n_audio/n_env.c		BIGROOM_PARAMS_N	0	daef426de564a01a		-	0x3dce8:34c
+decomp/src/libultra/n_audio/n_env.c		CHORUS_PARAMS_N	0	a73a1d86ed43d0f2		-	0x3dd98:10c
+decomp/src/libultra/n_audio/n_env.c		ECHO_PARAMS_N	0	84331ca5f764d9b7		-	0x3dd70:10c
+decomp/src/libultra/n_audio/n_env.c		FLANGE_PARAMS_N	0	ce9f55d7261f725c		-	0x3ddc0:10c
+decomp/src/libultra/n_audio/n_env.c		SMALLROOM_PARAMS_N	0	ac14c3b2f4695656		-	0x3dc80:26c
+decomp/src/libultra/n_audio/n_env.c		n_eqpower	0	7e9c0599fa465a08		-	0x3de10:128b
+decomp/src/mn/mn1pmode/mn1pcontinue.c		dMN1PContinueFileIDs	0	4bd72f9694a5a6a2	5	-	0x17abc0:5c
+decomp/src/mn/mn1pmode/mn1pcontinue.c		dMN1PContinueLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mn/mn1pmode/mn1pcontinue.c		dMN1PContinueLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mn/mn1pmode/mn1pcontinue.c	MN1PContinueOptionSetHighlightColors	highlight	0	5dd0a4d883fedc30		-	0x17ac38:6a
+decomp/src/mn/mn1pmode/mn1pcontinue.c	mnPlayers1PGameContinueMakeGameOverText	letters	0	af82ce8a2b7798a3	8	-	0x17ac58:8d
+decomp/src/mn/mn1pmode/mn1pcontinue.c	mnPlayers1PGameContinueScoreDigitGetSprite	offsets	0	1b59238c94559dbc	10	-	0xaa664:10d
+decomp/src/mn/mn1pmode/mn1pcontinue.c	mnPlayers1PGameContinueMakeGameOverText	positions_x	0	da0770730576b5e6	8	-	0x17ac78:8c
+decomp/src/mn/mn1pmode/mn1pcontinue.c	mnPlayers1PGameContinueGameOverTextStepColors	values	0	1c13be725bbbe379	6	-	0x17ac40:6c
+decomp/src/mn/mn1pmode/mn1pmode.c		dMN1PModeLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mncommon/mncongra.c		dMNCongraLights1	0	2685cccbf94bf39f		-	0x1199b0:20a
+decomp/src/mn/mncommon/mncongra.c		dMNCongraPictures	0	7e7b8b38ad21339b	12	-	0x17eb10:24(cd)
+decomp/src/mn/mncommon/mnmessage.c		dMNMessageLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mncommon/mnmessage.c	mnMessageMakeMessage	message_offsets	0	540b75b7f8d42ef0	7	-	0x12a3b8:7d
+decomp/src/mn/mncommon/mnmessage.c	mnMessageMakeMessage	message_pos	0	d99d2d765dbaa389	7	-	0x12a3d4:14c
+decomp/src/mn/mncommon/mnmodeselect.c		dMNModeSelectLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mncommon/mnnetplay.c		dMNNetplayLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sDrumKits	0	d6a5a038fefc0e69		-	0x80515e54:36k
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsBanjo	0	ce04d589c8bb8257	8	-	0x80515c1a:8b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsBowser	0	a3217b125ad9d5ee	8	-	0x80515ada:8b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsCaptain	0	04eb51f1d2e6b563	6	-	0x80515ba6:6b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsConker	0	bc47197c9e62d996	5	-	0x80515bd6:5b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsCrash	0	d06db840719c85d3	6	-	0x80515c2c:6b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsDarkSamus	0	123fddf19ed2d8c9	3	-	0x80515b34:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsDedede	0	15df0c78d2e9e108	7	-	0x80515b5c:7b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsDonkey	0	d16da10b6c95f195	8	-	0x80515af4:8b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsDrMario	0	7826f85714770e07	3	-	0x80515aec:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsDragonKing	0	740b158a7adf2b81	6	-	0x80515c66:6b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsFalco	0	3a8102cbc50dda3c	3	-	0x80515b74:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsFox	0	6f53d7830f4106b1	3	-	0x80515b6c:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsGanondorf	0	7383ace2553c3d29	5	-	0x80515b1a:5b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsGoemon	0	a45f16999bd24b32	3	-	0x80515c0e:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsJigglypuff	0	df12fe7d0ea86137	4	-	0x80515b92:4b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsKirby	0	6976c5c52e28d0cf	7	-	0x80515b4c:7b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsLanky	0	c78fa63fa375a1ac	4	-	0x80515c5c:4b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsLink	0	84892666fd66b0fe	4	-	0x80515b06:4b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsLucas	0	60d09667c43d98ec	6	-	0x80515bc2:6b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsLuigi	0	72a1491a2aec6215	10	-	0x80515ac4:10b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsMarina	0	d3a8fa803f47e24e	3	-	0x80515c06:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsMario	0	4f209f448622fab1	12	-	0x80515aaa:12b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsMarth	0	f25c093782565769	3	-	0x80515be2:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsMewtwo	0	9fd6e0e142042eea	4	-	0x80515b9c:4b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsNess	0	7675d8e1a900f55e	6	-	0x80515bb4:6b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsPeach	0	bbbfe44365049236	7	-	0x80515c3a:7b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsPikachu	0	ad389da624a12e40	4	-	0x80515b88:4b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsRemix	0	b46c1debbb0c847d	11	-	0x80515c74:11b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsRoy	0	407792061d5136ff	3	-	0x80515c4a:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsSamus	0	9133dbae89200100	3	-	0x80515b2c:3b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsSonic	0	23cb945b43de5d18	13	-	0x80515bea:13b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsYoshi	0	548ef2fd9fabfdc7	7	-	0x80515b3c:7b
+decomp/src/mn/mncommon/mnremixgalleryaudio.c		sSongsYoungLink	0	ed9c8c1a35f75536	4	-	0x80515b10:4b
+decomp/src/mn/mncommon/mnremixgalleryrules.c		sMNRemixGalleryCharacterIds	0	39f2281cc1783684		-	0x80515c8c:40l
+decomp/src/mn/mncommon/mnstartup.c		dMNStartupLights1	0	2685cccbf94bf39f		-	0x1199b0:20a
+decomp/src/mn/mncommon/mntitle.c		dMNTitleCommonSpriteDescs	0	821aa115b5c524b6	10	-	0x1198e8:10(ccd)
+decomp/src/mn/mncommon/mntitle.c		dMNTitleFireColorsB	0	a1801d4937a61492	7	-	0x1199a8:7a
+decomp/src/mn/mncommon/mntitle.c		dMNTitleFireColorsG	0	24ee831e257569ae	7	-	0x1199a0:7a
+decomp/src/mn/mncommon/mntitle.c		dMNTitleFireSpriteOffsets	0	6eb0ba88f4e11c7b	30	-	0x119870:30d
+decomp/src/mn/mncommon/mntitle.c		dMNTitleLights1	0	2685cccbf94bf39f		-	0x1199b0:20a
+decomp/src/mn/mncommon/mntitle.c		dMNTitleLogoAnimSprites	0	84e026bcbd850035	4	-	0x119860:4d
+decomp/src/mn/mncommon/mnunusedfighters.c		dMNUnusedFightersLights1	0	44eabe5fa0fa80c4		-	0x18dbb8:20a
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersAttack1MotionDescs	0	d907ecd91265cd11	12	-	0x161df8:288c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersCommonMotionDescs	0	7e722e045b7ac2ac	39	-	0x160e80:936c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersFileIDs	0	f3c774d2146285d4	6	-	0x162278:6c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersKirbyJumpAerialMotionDescs	0	ea5fdf53a8772e11	8	-	0x160160:24c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersPurinJumpAerialMotionDescs	0	b3a6d80dbc97ff12	8	-	0x160160:24c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionCaptain	0	8b2e8a52dbab8ec4		-	0x1608e0:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionDonkey	0	9b7f4fc91c7bc5ac		-	0x160340:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionFox	0	71409918100c7544		-	0x160220:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionKirby	0	608393ede5c5846a		-	0x160a00:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionLink	0	c7760f84f27f19ae		-	0x1606a0:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionLuigi	0	c96b1a091360a171		-	0x160100:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionMario	0	03358f56807b4d95		-	0x160100:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionNess	0	9c5ff9713da64bcd		-	0x160d60:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionPikachu	0	69abe42165f7147c		-	0x160b20:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionPurin	0	294b564c4b56af7c		-	0x160c40:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionSamus	0	63ae22a7df83db3c		-	0x160460:72c
+decomp/src/mn/mndata/mncharacters.c		dMNCharactersSpecialMotionYoshi	0	b917e1e403ee0a86		-	0x1607c0:72c
+decomp/src/mn/mndata/mncharacters.c	mnCharactersMakeEmblem	dobjdescs	0	0a1ea1a8ead28763	12	-	0x158184:12d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersGetFighterKind	fkinds	0	97957783ccf83aba	12	-	0x1622a0:12c
+decomp/src/mn/mndata/mncharacters.c	mnCharactersMakeEmblem	matanim_joints	0	bc442b1d6c99a7a9	12	-	0x1581e4:12d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersMakeEmblem	mobjsubs	0	b1caded972b7dc76	12	-	0x1581b4:12d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersUpdateMotionName	motion_inputs	0	c37936b83da01859	3	-	0x162540:3d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersUpdateMotionName	motion_names	0	07dc1d6dae751a0f	12	-	0x1624b0:36d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersMakeStory	offsets	0	89647a8cc3c65b35	12	-	0x162300:12d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersMakeName	offsets	1	48b33cb12636b60f	12	-	0x162420:12d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersMakeWorks	offsets	2	72e472122a3032a3	12	-	0x162450:12d
+decomp/src/mn/mndata/mncharacters.c	mnCharactersGetPage	pages	0	cd5b26516cc04068	12	-	0x1622d0:12c
+decomp/src/mn/mndata/mncharacters.c	mnCharactersMakeName	pos	0	8851df23102a49fd	12	-	0x1623c0:24c
+decomp/src/mn/mndata/mndata.c		dMNDataLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mndata/mndata.c	mnDataSetOptionSpriteColors	hicolors	0	5b214fb07a56dd06		-	0x1223c0:6a
+decomp/src/mn/mndata/mndata.c	mnDataSetOptionSpriteColors	notcolors	0	a725c67693d9fe34		-	0x1223c8:6a
+decomp/src/mn/mndata/mndata.c	mnDataMakeMenuGObj	offsets	0	9bdc7274f1ad2860	3	-	0x1223d0:3d
+decomp/src/mn/mndata/mndata.c	mnDataMakeMenuGObj	positions	0	eae4935807de8e44	3	-	0x1223dc:6c
+decomp/src/mn/mndata/mnremixchardata.c		kMNRemixCharDataOrder	0	61db25db2634b327		-	0x805381dc:30c
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestArrowSpritePositions	0	67115b5f97576c39	9	-	0x18a550:9c
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestDigitSpriteOffsets	0	4b5d9c9a86d1b955	10	-	0xaa664:10d
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestDigitSpriteWidths	0	3b3d39307af0821a	12	-	0xaa3f0:12c
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestFileIDs	0	abafdfe503c3c967	5	-	0x18a53c:5c
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestLights1	0	2685cccbf94bf39f		-	0x1199b0:20a
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestMusicIDs	0	dd62f29b6a36de60	45	-	0x189db0:45c
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestSoundIDs	0	22557ecaac311333	194	-	0x189e64:194c
+decomp/src/mn/mndata/mnsoundtest.c		dMNSoundTestVoiceIDs	0	9d5eab9fcb1cd8f0	244	-	0x18a16c:244c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeRankingTableValues	col_widths	0	16016c69db172e4d	7	-	0x15d848:7c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeBattleScoreTableValues	colors	0	420fc1858f3b3a29	6	-	0x15d830:6c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeRankingTableValues	colors	1	420fc1858f3b3a29	6	-	0x15d830:6c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeIndivTableValues	colors	2	420fc1858f3b3a29	6	-	0x15d830:6c
+decomp/src/mn/mndata/mnvsrecord.c		dMNVSRecordFileIDs	0	af188a7e8cc9f85c	4	-	0x15d58c:4c
+decomp/src/mn/mndata/mnvsrecord.c		dMNVSRecordLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mndata/mnvsrecord.c		dMNVSRecordRankingColumnWidths	0	4a4f3e2a0d20d6ba	7	-	0x15d570:7c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakePortraitStats	digit_colors	0	b095c87dc6cc0e43	6	-	0x15d818:6c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordGetFighterKindByIndex	fkinds	0	1bff8fc30182f077	12	-	0x15d5e0:12c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeDigits	offsets	0	ec94d951fa2d44a1	10	-	0x15d610:10d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeString	offsets	1	f784b93c70fa3973	29	-	0x1408b8:29d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordSubtitleProcUpdate	offsets	2	f1bc205bf7bcb367	4	-	0x15d6ac:4d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordSetIconPositionForColumn	offsets	3	0b6a703bca608b24	12	-	0x15d6bc:24c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeColumnIcons	offsets	4	e2170863650e6af5	12	-	0x15d71c:12d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordSetRowIconPosition	offsets	5	1b24f35ff07f0db9	12	-	0x15d74c:24c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeRowIcons	offsets	6	9019606fd99d2478	12	-	0x15d7ac:12d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakePortraitStats	offsets	7	383fbe2dc167d29d	12	-	0x1397e4:12d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeRankingTableHeaders	offsets	8	7a3aaa4a1c7e81ad	7	-	0x15d87c:7d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeIndivPortraitAll	offsets	9	4b6be71fb37accd1	4	-	0x15d8dc:4d
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeIndivPortraitAll	positions	0	a0d22baabf51fb61	4	-	0x15d8ec:8c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakePortraitStats	string_colors	0	cd7d19e543ff5216	3	-	0x15d80c:3c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeRankingTableHeaders	x_padding	0	b00ff086fe4fb943	7	-	0x15d898:7c
+decomp/src/mn/mndata/mnvsrecord.c	mnVSRecordMakeIndivTableValues	y	0	47afaae1c1560ec2	4	-	0x15d8b4:4c
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsMakeString	chars	0	f784b93c70fa3973	29	-	0x1408b8:29d
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsFileIDs	0	fa4a20330639e2e3	8	15+23*1 41+22*1 66+14*1 83+21*1 107+32*1	0x150040:5c
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsFileInfos	0	05e950401cdb0f04	17	-	0xa7d20:34d
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsLights1	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsSubtitlePositions	0	14bef214afda1017	9	-	0x1502b8:18c
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsSubtitlePositions2	0	3ba0aa4c53620109	9	-	0x150300:18c
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsTrainingModeFileInfos	0	9e08fcbc9c7d2c61	3	-	0x1500c0:6d
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsTrainingModeWallpaperIDs	0	81cbafae1ad106d4	17	2+1*1 14+1*1 17+1*1 20+1*1 23+1*1 26+1*1 35+1*1 38+1*1 41+1*1 44+1*1 47+1*1	0x117068:10c 0x11704c:11C5c
+decomp/src/mn/mnmaps/mnmaps.c		dMNMapsWallpaperOffsets	0	1942d070ed064873	17	-	0x116fd8:9d 0x116fb4:9D8d
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsMakeIcons	offsets	0	fe03815b3b393d10	10	-	0x1501dc:10d
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsMakeName	offsets	1	be3c7437876939c9	9	-	0x15024c:9d
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsMakeEmblem	offsets	2	3c0249eeefb53dd1	9	-	0x1503a4:9d
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsSetNamePosition	positions	0	b48145a159cb7f3a	9	-	0x150204:18c
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsSetLogoPosition	positions	1	5ba9370e14cac126	10	-	0x150354:20c
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsSetPreviewCameraPosition	positions	2	44be24de19107f06	17	6+7*1 15+7*1 36+7*1 45+7*1 66+7*1 75+7*1 96+7*1 105+7*1 126+7*1 135+7*1 156+7*1 165+7*1 186+7*1 195+7*1 216+7*1 225+7*1 246+7*1 255+7*1	0x1503ec:27c
+decomp/src/mn/mnmaps/mnmaps.c	mnMapsMakeLayer	scales	0	9dc115a7b4ae5aad	9	-	0x1503c8:9c
+decomp/src/mn/mnmaps/mnremixstagepanel.c		sMNRemixPanelCursorColors	0	410183256f902ee6		-	0x80454e6c:4c
+decomp/src/mn/mnoption/mnbackupclear.c		dMNBackupClearLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mnoption/mnbackupclear.c		dMNBackupClearUnused0x80132E8C	0	f6908b9021a7d2a3	18	-	0x17728c:18b
+decomp/src/mn/mnoption/mnbackupclear.c		dMNBackupClearUnused0x80132FB8	0	43c559db6a773184	2	-	0x1773b8:4c
+decomp/src/mn/mnoption/mnbackupclear.c	mnBackupClearMakeUnused	offsets	0	29319e58243b51f7	6	-	0x1772f0:6d
+decomp/src/mn/mnoption/mnbackupclear.c	mnBackupClearSetOptionSpriteColors	offsets	1	e2802fa601aa7b80	6	-	0x177358:6d
+decomp/src/mn/mnoption/mnbackupclear.c	mnBackupClearMakeUnused	pos	0	07a942765677dff7	6	-	0x177308:12c
+decomp/src/mn/mnoption/mnbackupclear.c	mnBackupClearSetOptionSpriteColors	pos	1	1c3b3972ab28d4e2	6	-	0x177370:12c
+decomp/src/mn/mnoption/mnoption.c		dMNOptionLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mnoption/mnoption.c	mnOptionSetOptionSpriteColors	hicolors	0	5b214fb07a56dd06		-	0x120e20:6a
+decomp/src/mn/mnoption/mnoption.c	mnOptionSetOptionSpriteColors	notcolors	0	a725c67693d9fe34		-	0x120e28:6a
+decomp/src/mn/mnoption/mnoption.c	mnOptionSoundUnderlineProcDisplay	rect	0	910f4294e7d984cc	2	-	0x120e5c:8c
+decomp/src/mn/mnoption/mnoption.c	mnOptionMakeMenuGObj	sp1C	0	5dba102331cea7ff	3	-	0x120e30:3d
+decomp/src/mn/mnoption/mnoption.c	mnOptionMakeMenuGObj	sp3C	0	94ee831e02e0400c	4	-	0x120e3c:8c
+decomp/src/mn/mnoption/mnoption.c	mnOptionSoundUnderlineProcDisplay	unused	0	b4e96c0f5b537b6c	2	-	0x120e7c:8c
+decomp/src/mn/mnoption/mnscreenadjust.c		dMNScreenAdjustLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusAnnounceFighter	announce_names	0	0d00a317ba22719d	12	-	0x139a80:12b
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusUpdateCursor	colors	0	5c241bbe937e3eca	4	-	0x1399ec:24a
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeBestTime	colors2	0	70ae130d4e5cefb4	6	-	0x140cf4:6c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeBestTaskCount	colors2	1	70ae130d4e5cefb4	6	-	0x140cf4:6c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeTotalTime	colors2	2	70ae130d4e5cefb4	6	-	0x140cf4:6c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusUpdateCursor	cursor_offsets	0	80288b8fe128448d	3	-	0x139a14:3d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusDigitOffsets	0	f9d714f3f0332422	10	-	0x139984:10d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusDigitWidths	0	d39b270d548e95a7	10	-	0x140c5c:10c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusFileIDs	0	922c998ab4357e7d	13	3+23*1 29+23*1 55+22*1 80+26*1 138+23*1 164+27*1 194+20*1 217+21*1 241+22*1 266+26*1	0x140830:4cC6c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusFontOffsets	0	47e80ed59d61371f	29	-	0x1408b8:29d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusFontWidths	0	300070c95739dfad	29	-	0x14092c:29c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusLights12	0	c41da6e0e5a984fc		-	0x139658:20a
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusPuckSpriteOffsets	0	0456c4648dbe99f1	5	-	0x139b08:5d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c		dMNPlayers1PBonusUnkown0x80137180	0	2173f09a802c1cd4	9	-	0x139730:9c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeNameAndEmblem	emblem_offsets	0	52436e3080abf9ca	12	-	0x13988c:12d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeNameAndEmblem	name_offsets	0	386662eb4a611cdf	12	-	0x1398bc:12d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusUpdateCursor	num_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeNumber	offsets	0	b198101c6035600d	10	-	0xaa6c8:10d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakePortraitShadow	offsets	1	5edeb3157a1a3b3a	12	-	0x1397b4:12d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakePortrait	offsets	2	577348133c8508e9	12	-	0x1397e4:12d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusSetGateLUT	offsets	3	cc5e5cd7f106e3a4	4	-	0x1398ec:4d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeGate	offsets	4	b56bbddb639d4582	4	-	0x139924:4d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakePuck	offsets	5	83da2e4e9ecb5873	4	-	0x139b08:4d
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusGetNextPortraitX	portrait_pos_x	0	11dcf796786454cc	12	-	0x139670:12c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusGetNextPortraitX	portrait_vel	0	6644596d320472b8	12	-	0x1396a0:12c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusSetPortraitWallpaperPosition	pos	0	5064b1ddad022633	12	-	0x1396d0:24c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeNameAndEmblem	pos	1	eb6bb1e39876b327	12	-	0x140b44:24c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusUpdateCursor	pos	2	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusAdjustCursor	pos	3	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeGate	pos_x	0	5b4e2fa4b9aad975	4	-	0x139934:4c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusUpdateCursorGrabPriorities	priorities	0	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusUpdateCursorPlacementPriorities	priorities	1	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeCursor	priorities	2	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakePuck	priorities	3	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusSpotlightProcUpdate	sizes	0	9ed4bed5725110a9	12	-	0x139b8c:12c
+decomp/src/mn/mnplayers/mnplayers1pbonus.c	mnPlayers1PBonusMakeCursor	unused_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameAnnounceFighter	announce_names	0	0d00a317ba22719d	12	-	0x139a80:12b
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeTimeSetting	colors	0	33b3350b344131be	6	-	0x1399ac:6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeLevel	colors	1	59b5fddb6137ed16	5	-	0x140d0c:15a
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeBonusCount	colors	2	eef4ff8d384752c6	6	-	0x140d1c:6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeTotalBonusCount	colors	3	eef4ff8d384752c6	6	-	0x140d1c:6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameUpdateCursor	colors	4	5c241bbe937e3eca	4	-	0x1399ec:24a
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameUpdateCursor	cursor_offsets	0	80288b8fe128448d	3	-	0x139a14:3d
+decomp/src/mn/mnplayers/mnplayers1pgame.c		dMNPlayers1PGameFileIDs	0	4bd20eabbd3131f9	13	3+23*1 29+23*1 55+22*1 80+26*1 139+23*1 165+27*1 195+20*1 218+21*1 242+22*1 267+26*1	0x140830:4cC6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c		dMNPlayers1PGameLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mn/mnplayers/mnplayers1pgame.c		dMNPlayers1PGameLights12	0	c41da6e0e5a984fc		-	0x139658:20a
+decomp/src/mn/mnplayers/mnplayers1pgame.c		dMNPlayers1PGamePuckSpriteOffsets	0	0456c4648dbe99f1	5	-	0x139b08:5d
+decomp/src/mn/mnplayers/mnplayers1pgame.c		dMNPlayers1PGameUnknown0x801385B0	0	1b08c9709a31e2e8	32	-	0x1407b0:32c
+decomp/src/mn/mnplayers/mnplayers1pgame.c		dMNPlayers1PGameUnknown0x80138860	0	2173f09a802c1cd4	9	-	0x139730:9c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeHiScore	difficulty_colors	0	59b5fddb6137ed16	5	-	0x140d0c:15a
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameUpdateCursor	num_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeHiScore	number_colors	0	70ae130d4e5cefb4	6	-	0x140cf4:6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeTotalHiScore	number_colors	1	70ae130d4e5cefb4	6	-	0x140cf4:6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeNumber	offsets	0	b198101c6035600d	10	-	0xaa6c8:10d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeString	offsets	1	631b17e9383a8a92	29	-	0x1408b8:29d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakePortraitShadow	offsets	2	5edeb3157a1a3b3a	12	-	0x1397b4:12d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakePortrait	offsets	3	a1a112b18b0d086e	12	-	0x1397e4:12d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameSetGateLUT	offsets	4	cc5e5cd7f106e3a4	4	-	0x1398ec:4d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeGate	offsets	5	b56bbddb639d4582	4	-	0x139924:4d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeTimeNumber	offsets	6	b56a89a0b5f4651a	10	-	0x139984:10d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeLevel	offsets	7	32bd922b5940f1fa	5	-	0x140c9c:5d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakePuck	offsets	8	83da2e4e9ecb5873	4	-	0x139b08:4d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameGetNextPortraitX	portrait_pos_x	0	11dcf796786454cc	12	-	0x139670:12c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameGetNextPortraitX	portrait_vel	0	6644596d320472b8	12	-	0x1396a0:12c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameSetPortraitWallpaperPosition	pos	0	5064b1ddad022633	12	-	0x1396d0:24c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeLevel	pos	2	fad25f21ded6be60	5	-	0x140cb0:10c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameUpdateCursor	pos	3	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameAdjustCursor	pos	4	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeGate	pos_x	0	5b4e2fa4b9aad975	4	-	0x139934:4c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameUpdateCursorGrabPriorities	priorities	0	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameUpdateCursorPlacementPriorities	priorities	1	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeCursor	priorities	2	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakePuck	priorities	3	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameSpotlightProcUpdate	sizes	0	9ed4bed5725110a9	12	-	0x139b8c:12c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeHiScore	text_colors	0	a7033ba1328c3062	3	-	0x140ce8:3c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeTotalHiScore	text_colors	1	a7033ba1328c3062	3	-	0x140ce8:3c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeCursor	unused_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeString	widths	0	ff99ec01af4a404c	29	-	0x14092c:29c
+decomp/src/mn/mnplayers/mnplayers1pgame.c	mnPlayers1PGameMakeTimeNumber	widths	1	df647eaf09308ca5	10	-	0x140c5c:10c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingAnnounceFighter	announce_names	0	0d00a317ba22719d	12	-	0x139a80:12b
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdateCursor	colors	0	5c241bbe937e3eca	4	-	0x1399ec:24a
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdateCursor	cursor_offsets	0	80288b8fe128448d	3	-	0x139a14:3d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c		dMNPlayers1PTrainingDigitOffsets	0	f9d714f3f0332422	10	-	0x139984:10d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c		dMNPlayers1PTrainingDigitWidths	0	d39b270d548e95a7	10	-	0x140c5c:10c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c		dMNPlayers1PTrainingLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mn/mnplayers/mnplayers1ptraining.c		dMNPlayers1PTrainingLights12	0	c41da6e0e5a984fc		-	0x139658:20a
+decomp/src/mn/mnplayers/mnplayers1ptraining.c		dMNPlayers1PTrainingUnknown0x80138070	0	2173f09a802c1cd4	9	-	0x139730:9c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c		dMNPlayers1PTrainingUnused0x80138328	0	c0f1f08ca27a353c	10	-	0x1251a8:10d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakePuck	dropped_priorities	0	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdateCursorPlacementPriorities	held_priorities	0	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakePuck	held_priorities	1	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingSetGateLUTAll	ids	0	d40d1ba560aa6ab6	4	-	0x139974:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdateCursor	num_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakePortraitShadow	offsets	0	20db9d571aad2ad8	12	-	0x1397b4:12d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakePortrait	offsets	1	577348133c8508e9	12	-	0x1397e4:12d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingSetGateLUT	offsets	2	cc5e5cd7f106e3a4	4	-	0x1398ec:4d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakePlayerKind	offsets	3	b56bbddb639d4582	4	-	0x139924:4d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakeGate	offsets	4	b56bbddb639d4582	4	-	0x139924:4d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdatePuck	offsets	5	8c477ba7a711a1a6	5	-	0x139b08:5d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakePuck	offsets	6	83da2e4e9ecb5873	4	-	0x139b08:4d
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingGetNextPortraitX	portrait_pos_x	0	11dcf796786454cc	12	-	0x139670:12c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingGetNextPortraitX	portrait_vel	0	6644596d320472b8	12	-	0x1396a0:12c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingSetPortraitWallpaperPosition	pos	0	5064b1ddad022633	12	-	0x1396d0:24c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdateCursor	pos	2	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingAdjustCursor	pos	3	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakePlayerKind	pos_x	0	5b4e2fa4b9aad975	4	-	0x139934:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakeGate	pos_x	1	5b4e2fa4b9aad975	4	-	0x139934:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdateCursorGrabPriorities	priorities	0	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakeCursor	priorities	1	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingSpotlightProcUpdate	sizes	0	9ed4bed5725110a9	12	-	0x139b8c:12c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingUpdateCursorPlacementPriorities	unheld_priorities	0	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayers1ptraining.c	mnPlayers1PTrainingMakeCursor	unused_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSAnnounceFighter	announce_names	0	0d00a317ba22719d	12	-	0x139a80:12b
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSCheckTeamSelectInRangeAll	announce_teams	0	8cccc943e1276792	3	-	0x139a64:3c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeGate	color_ids	0	d40d1ba560aa6ab6	4	-	0x139974:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSSetGateLUT	colors	0	1a2612f56a0e57e0	4	-	0x13990c:12a
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeTimeSetting	colors	1	33b3350b344131be	6	-	0x1399ac:6c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeStockSetting	colors	2	33b3350b344131be	6	-	0x1399ac:6c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeClassicLevel	colors	3	59b5fddb6137ed16	5	-	0x140cd8:15a
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeLabels	colors	4	fdd1dc008604c4d1	2	-	0x1399e4:6a
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateCursor	colors	5	5c241bbe937e3eca	4	-	0x1399ec:24a
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateGameMode	colors	6	fdd1dc008604c4d1	2	-	0x1399e4:6a
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSSetGateLUT	com_offsets	0	54c4d33e526d1c93	4	-	0x1398fc:4d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateCursor	cursor_offsets	0	80288b8fe128448d	3	-	0x139a14:3d
+decomp/src/mn/mnplayers/mnplayersvs.c		dMNPlayersVSLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mn/mnplayers/mnplayersvs.c		dMNPlayersVSLights12	0	c41da6e0e5a984fc		-	0x139658:20a
+decomp/src/mn/mnplayers/mnplayersvs.c		dMNPlayersVSUnknown0x8013B4B0	0	2173f09a802c1cd4	9	-	0x139730:9c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePuck	dropped_priorities	0	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateCursorPlacementPriorities	held_priorities	0	501f23dcc9d320ff	4	-	0x139ad0:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePuck	held_priorities	1	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSSetGateLUT	man_offsets	0	cc5e5cd7f106e3a4	4	-	0x1398ec:4d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateCursor	num_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePortraitShadow	offsets	0	20db9d571aad2ad8	12	-	0x1397b4:12d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePortrait	offsets	1	577348133c8508e9	12	-	0x1397e4:12d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeTeamSelect	offsets	2	15bf9cfa736a7f8f	3	-	0x139814:3d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdatePlayerKindSelect	offsets	3	e18c91656d8b039f	3	-	0x139918:3d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePlayerKindSelect	offsets	4	e18c91656d8b039f	3	-	0x139918:3d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePlayerKind	offsets	5	b56bbddb639d4582	4	-	0x139924:4d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeGate	offsets	6	b56bbddb639d4582	4	-	0x139924:4d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeGameRuleNumber	offsets	7	b56a89a0b5f4651a	10	-	0x139984:10d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeClassicLevel	offsets	8	32bd922b5940f1fa	5	-	0x140c9c:5d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeHandicapLevelValue	offsets	11	fb18f8e46444b72e	10	-	0x1251a8:10d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdatePuck	offsets	12	8c477ba7a711a1a6	5	-	0x139b08:5d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePuck	offsets	13	83da2e4e9ecb5873	4	-	0x139b08:4d
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateGateAll	player_ids	0	d40d1ba560aa6ab6	4	-	0x139974:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSGetNextPortraitX	portrait_pos_x	0	11dcf796786454cc	12	-	0x139670:12c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSGetNextPortraitX	portrait_vel	0	6644596d320472b8	12	-	0x1396a0:12c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSSetPortraitWallpaperPosition	pos	0	5064b1ddad022633	12	-	0x1396d0:24c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateCursor	pos	3	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSAdjustCursor	pos	4	e7d2a842e88ef8fb	3	-	0x139a20:6c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeCursor	pos	5	46228509d94ab82f	4	-	0x139b2c:8c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakePlayerKind	pos_x	0	5b4e2fa4b9aad975	4	-	0x139934:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeGate	pos_x	1	5b4e2fa4b9aad975	4	-	0x139934:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateCursorGrabPriorities	priorities	0	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeCursor	priorities	1	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdatePuckDisplay	puck_ids	0	d40d1ba560aa6ab6	4	-	0x139974:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSSpotlightProcUpdate	sizes	0	9ed4bed5725110a9	12	-	0x139b8c:12c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSFuncRun	starter_gkinds	0	41c5f233279940f3	11	23+13*1 38+13*1 53+12*1 67+13*1 88+13*1 103+13*1 118+15*1	0x8049ae00:8c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSUpdateCursorPlacementPriorities	unheld_priorities	0	893439f7a530f77b	4	-	0x139ac0:4c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSFuncRun	unlocked_gkinds	0	15b6c435cf85a904	12	23+13*1 38+13*1 53+12*1 67+13*1 88+13*1 103+13*1 118+15*1 135+14*1	0x8049ae00:9c
+decomp/src/mn/mnplayers/mnplayersvs.c	mnPlayersVSMakeCursor	unused_offsets	0	bd6bec7bc0277aec	4	-	0x139a04:4d
+decomp/src/mn/mnplayers/mnremixbonusmodes.c		sMNRemixBonusModesDigitColors	0	70ae130d4e5cefb4		-	0x140cf4:6c
+decomp/src/mn/mnplayers/mnremixcssbonus.c		sMNRemixCssBonusTimer	0	1f712ef153c327f3		-	0x3da7c:4c
+decomp/src/mn/mnplayers/mnremixcssrules.c	mnRemixCssHandicapLevelColor	sColors	0	a7fec2fe9a8fdb89		-	0x804f280c:5c
+decomp/src/mn/mnplayers/mnremixgoalrules.c		sMNRemixGoalKothValues	0	18402f2babcccf0f		-	0x8050230c:13c
+decomp/src/mn/mnplayers/mnremixgoalrules.c		sMNRemixGoalSmashketballValues	0	fc9da0d2bce41f54		-	0x80503810:13c
+decomp/src/mn/mnplayers/mnremixgoalrules.c		sMNRemixGoalTimeValues	0	4458c3897f176d2f		-	0x139bbc:13c
+decomp/src/mn/mnplayers/mnremixtwelvecblayout.c		sLayoutCellX	0	732b0ccd372152fa		-	0x804f87ac:8c
+decomp/src/mn/mnplayers/mnremixtwelvecblayout.c		sLayoutSlideSpeed	0	54f7a775d4a44ee8		-	0x804f8128:8c
+decomp/src/mn/mnvsmode/mnvsitemswitch.c		dMNVSItemSwitchLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mnvsmode/mnvsitemswitch.c		dMNVSItemSwitchTogglesItemKinds	0	c437575f0be7a77e	16	-	0x1297b0:16c
+decomp/src/mn/mnvsmode/mnvsitemswitch.c	mnItemSwitchMakeSubtitle	offsets1	0	91b16e6c418189d9	16	-	0x129838:16d
+decomp/src/mn/mnvsmode/mnvsitemswitch.c	mnItemSwitchMakeSubtitle	offsets2	0	04ffe50aae604af9	6	-	0x129878:6d
+decomp/src/mn/mnvsmode/mnvsitemswitch.c	mnVSItemSwitchMakeAppearance	pos_x	0	d1a2e6cf33f2d359	6	-	0x129890:6c
+decomp/src/mn/mnvsmode/mnvsitemswitch.c	mnVSItemSwitchMakeAppearance	rate_offsets	0	cf5d600fa185e4aa	6	-	0x1298a8:6d
+decomp/src/mn/mnvsmode/mnvsmode.c		dMNVSModeLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mnvsmode/mnvsmode.c	mnVSModeMakeNumber	floats	0	89a36bb3f57b4fc2	5	-	0x1251d0:10c
+decomp/src/mn/mnvsmode/mnvsmode.c	mnVSModeUpdateButton	hicolors	0	5b214fb07a56dd06		-	0x125200:6a
+decomp/src/mn/mnvsmode/mnvsmode.c	mnVSModeUpdateButton	notcolors	0	a725c67693d9fe34		-	0x125208:6a
+decomp/src/mn/mnvsmode/mnvsmode.c	mnVSModeMakeNumber	number_offsets	0	fb18f8e46444b72e	10	-	0x1251a8:10d
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsMakeDamageDigits	colors	0	f8a8a8a26ae8a456	6	-	0x127f48:6c
+decomp/src/mn/mnvsmode/mnvsoptions.c		dMNVSOptionsLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsMakeDamageDigitSObjs	digit_offsets	0	b40c196b1bfc9891	10	-	0x1251a8:10d
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsMakeDamageDigitSObjs	digit_widths	0	1dff0acd1ad43024	10	-	0x1251d0:10c
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsUnderlineProcDisplay	handicap_rect	0	40cd4e961e4131a7	3	-	0x127f6c:12c
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsSetOptionSpriteColors	hicolors	0	c1bad1ee1344d1f1		-	0x127f40:6a
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsSetOptionSpriteColors	notcolors	0	a725c67693d9fe34		-	0x127f38:6a
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsMakeSubtitle	sp1C	0	2e20689224ab1794	3	-	0x127f60:3d
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsUnderlineProcDisplay	stage_select_rect	0	09ed67fac59c593a	2	-	0x127fbc:8c
+decomp/src/mn/mnvsmode/mnvsoptions.c	mnVSOptionsUnderlineProcDisplay	team_attack_rect	0	359b06b823b469c4	2	-	0x127f9c:8c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsAnnounceWinner	announce_names	0	0d00a317ba22719d	12	-	0x12eda8:12c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsAnnounceWinner	announcer_teams	0	8cccc943e1276792	3	-	0x158178:3c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeWallpaper	colors	1	5348e6ff2af679f3	4	-	0x158254:24a
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakePlayerTag	colors	2	017c56614f9c18c7	4	-	0x15852c:24a
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeString	colors	3	35b740c8dd99975d	5	-	0x158634:30a
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetNumberColor	colors	4	8546f46e7dd41df7	5	-	0x158768:30a
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsGetColumnX	column_x_3p	0	dec02c20348d2c20	3	-	0x158820:3c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsGetColumnX	column_x_4p	0	57cfb07194c082a0	4	-	0x15882c:4c
+decomp/src/mn/mnvsmode/mnvsresults.c		dMNVSResultsFileIDs	0	f48dd01589debe16	8	-	0x158110:8c
+decomp/src/mn/mnvsmode/mnvsresults.c		dMNVSResultsUnused0x80138EF0	0	cedd1f23e85cce34	8	-	0x158090:8c
+decomp/src/mn/mnvsmode/mnvsresults.c		dMNVSResultsUnused0x80138F10	0	c9b2663824f776cc	8	-	0x1580b0:8c
+decomp/src/mn/mnvsmode/mnvsresults.c		dMNVSResultsUnused0x80138F30	0	6c3d31685c2e31b7	8	-	0x1580d0:8c
+decomp/src/mn/mnvsmode/mnvsresults.c		dMNVSResultsUnused0x80138F50	0	f130e6baf57427c9	8	-	0x1580f0:8c
+decomp/src/mn/mnvsmode/mnvsresults.c		dMNVSResultsUnused0x801396B8	0	74c75a8fcee711b0	9	-	0x158858:9c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeEmblem	dobjdescs	0	2b7d1fabe36acf67	12	-	0x158184:12d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeEmblem	matanim_joints	0	4289447274e4b912	12	-	0x1581e4:12d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeEmblem	mobjsubs	0	ba5c25e32102e749	12	-	0x1581b4:12d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakePlayerTag	offsets	0	42802671badc9f1e	4	-	0xaa7ac:4d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeString	offsets	1	1af105a8bf221109	30	4+37*1 43+37*1 84+37*1 123+37*1 164+37*1 203+37*1 244+37*1 283+37*1 324+37*1 363+37*1 404+37*1 443+37*1 484+37*1 523+37*1 564+37*1 603+37*1 644+37*1 683+37*1 724+37*1 763+37*1 804+37*1 843+37*1 884+37*1 923+37*1 964+37*1 1003+37*1 1045+43*1 1092+42*1	0x1585c4:28d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeDigit	offsets	2	b198101c6035600d	10	-	0xaa6c8:10d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakePlaceNumber	offsets	3	9c5ec824593cb2d9	10	-	0xaa664:10d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeHeader	offsets	4	6ed9574aedf89c7b	4	-	0x158848:4d
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultMakeFighterName	pos_x	0	12d3994b49dc16fc	12	-	0x1586c0:12c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultMakeTeamName	pos_x	1	9a60b1f25b348dd6	9	-	0x158744:9c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetFighterPosition	pos_x_2p	0	54e9f59e1c0ecfc3	2	-	0x15826c:8c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetFighterPosition	pos_x_3p	0	fb613a02103c93b9	3	-	0x15828c:12c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetFighterPosition	pos_x_4p	0	a91f4e4d9a15985d	4	-	0x1582bc:16c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetPlayerTagPosition	pos_xy_2p	0	4e2556a2f217385a	2	-	0x15834c:16c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetPlayerTagPosition	pos_xy_3p	0	dfe20949a91438ef	3	-	0x15838c:24c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetPlayerTagPosition	pos_xy_4p	0	91c2fe5c7837e569	4	-	0x1583ec:32c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsSetFighterPosition	pos_yz	0	feb9115b35ffff87	4	-	0x1582fc:8c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultMakeFighterName	scales	0	1253eda7e1386fca	12	-	0x1586f0:12c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsGetStatusWin	status_ids	0	6a9370432f781c31	3	-	0x15831c:3c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeWallpaper	unused_colors	0	295d5d9305b0d9bf	4	-	0x158220:24a
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeDigit	unused_colors	1	8edfa7363b8746c1	5	-	0x1587b0:30a
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakePlaceNumber	unused_colors	2	8edfa7363b8746c1	5	-	0x1587b0:30a
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeString	widths	0	ca75070636ec9b46	30	4+5*1 11+5*1 18+5*1 25+5*1 32+5*1 39+5*1 46+5*1 53+5*1 60+4*1 66+5*1 73+5*1 80+5*1 87+5*1 94+5*1 103+5*1 110+5*1 117+5*1 124+5*1 131+5*1 138+5*1 145+5*1 152+5*1 159+5*1 166+5*1 173+5*1 180+5*1 187+5*1 194+4*1	0x158554:28c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeWinnerText	x_fkinds	0	f1d0a9476b16b61d	12	-	0x158654:12c
+decomp/src/mn/mnvsmode/mnvsresults.c	mnVSResultsMakeWinnerText	x_teams	0	af8e486fe83ed94a	3	-	0x158684:3c
+decomp/src/mn/mnvsmode/mnvsresultsspotrules.c	mnVSResultsSpotRulesGet	words	0	6731e6b44710e380	9	-	0x8046c4a8:9c
+decomp/src/mp/mpcollision.c		dMPCollisionGroundFileInfos	0	c13c17a43e1bc27f	41	-	0xa7d20:82d
+decomp/src/mp/mpcollision.c		dMPCollisionMaterialFrictions	0	b5fe0853296d5b21	16	-	0xa7ce0:16c
+decomp/src/mp/mpcollision.c		dMPCollisionUnusedFloats	0	ed182831631ff3ad	112	-	0xa7e68:112c
+decomp/src/mv/mvending/mvending.c		dMVEndingLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvending/mvending.c		dMVEndingLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningclash.c		dMVOpeningClashLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningclash.c		dMVOpeningClashLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningclash.c	mvOpeningClashMakeFighters	fkinds	0	4b84e28edc282714	8	-	0x173968:8c
+decomp/src/mv/mvopening/mvopeningcliff.c		dMVOpeningCliffLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningcliff.c		dMVOpeningCliffLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningdonkey.c		dMVOpeningDonkeyCObjDescEnd	0	919bbbbb3de012bf		-	0x1687fc:7c
+decomp/src/mv/mvopening/mvopeningdonkey.c		dMVOpeningDonkeyCObjDescStart	0	7bc912fd73383a3c		-	0x1687e0:7c
+decomp/src/mv/mvopening/mvopeningdonkey.c		dMVOpeningDonkeyKeyEvents	0	7672aa778ae26a3e	9	-	0x168818:baa7b
+decomp/src/mv/mvopening/mvopeningfox.c		dMVOpeningFoxCObjDescEnd	0	051eacd1c8f44598		-	0x16aacc:7c
+decomp/src/mv/mvopening/mvopeningfox.c		dMVOpeningFoxCObjDescStart	0	23dabca104abf362		-	0x16aab0:7c
+decomp/src/mv/mvopening/mvopeningfox.c		dMVOpeningFoxKeyEvents	0	baf52cd751d53fec	11	-	0x16aae8:baa9b
+decomp/src/mv/mvopening/mvopeningfox.c	mvOpeningFoxMakeName	offsets	0	6e2faa5c48bff2ae	4	-	0x16ab08:4d
+decomp/src/mv/mvopening/mvopeningfox.c	mvOpeningFoxMakeName	pos	0	8cf52fd362792e63	3	-	0x16ab18:6c
+decomp/src/mv/mvopening/mvopeningjungle.c		dMVOpeningJungleCObjDescEnd	0	a034d66539f322cf		-	0x17510c:7c
+decomp/src/mv/mvopening/mvopeningjungle.c		dMVOpeningJungleCObjDescStart	0	27f3bc49363cdbcf		-	0x1750f0:7c
+decomp/src/mv/mvopening/mvopeningjungle.c		dMVOpeningJungleDonkeyKeyEvents	0	c486fc11f9fba9ff	35	-	0x175128:baa5baabaabaa5baabaabaabaa9baab
+decomp/src/mv/mvopening/mvopeningjungle.c		dMVOpeningJungleSamusKeyEvents	0	a62b74cba473cd30	33	-	0x175170:baabaa3baabaabaabaabaabaa3baabaabaa7b
+decomp/src/mv/mvopening/mvopeningkirby.c		dMVOpeningKirbyEndCObjDesc	0	02031abaa086ddb5		-	0x16efdc:7c
+decomp/src/mv/mvopening/mvopeningkirby.c		dMVOpeningKirbyKeyEvents	0	95b03478904011f0	5	-	0x16eff8:baa3b
+decomp/src/mv/mvopening/mvopeningkirby.c		dMVOpeningKirbyStartCObjDesc	0	b5524a06a5e044f2		-	0x16efc0:7c
+decomp/src/mv/mvopening/mvopeningkirby.c	mvOpeningKirbyMakeName	offsets	0	214150947bfb5dc8	6	-	0x16f00c:6d
+decomp/src/mv/mvopening/mvopeningkirby.c	mvOpeningKirbyMakeName	pos	0	27e2d77458e3d633	5	-	0x16f024:10c
+decomp/src/mv/mvopening/mvopeninglink.c		dMVOpeningLinkCObjDescEnd	0	a1ca65fdfa66f92b		-	0x16bbdc:7c
+decomp/src/mv/mvopening/mvopeninglink.c		dMVOpeningLinkCObjDescStart	0	2367fdf5dccac2ba		-	0x16bbc0:7c
+decomp/src/mv/mvopening/mvopeninglink.c	mvOpeningLinkMakeName	offsets	0	814746cf138f7bfa	5	-	0x16bc08:5d
+decomp/src/mv/mvopening/mvopeninglink.c	mvOpeningLinkMakeName	pos_x	0	7db585c383408e0b	4	-	0x16bc1c:4c
+decomp/src/mv/mvopening/mvopeningmario.c		dMVOpeningMarioEndCObjDesc	0	4cab02ab22769ac2		-	0x1676dc:7c
+decomp/src/mv/mvopening/mvopeningmario.c		dMVOpeningMarioKeyEvents	0	cc33afc84dac7a03	15	-	0x1676f8:baa9baa3b
+decomp/src/mv/mvopening/mvopeningmario.c		dMVOpeningMarioStartCObjDesc	0	be980052e4348876		-	0x1676c0:7c
+decomp/src/mv/mvopening/mvopeningmario.c	mvOpeningMarioMakeName	offsets	0	e478199583db7b93	6	-	0x167720:6d
+decomp/src/mv/mvopening/mvopeningmario.c	mvOpeningMarioMakeName	pos_x	0	daa6fdd31f997cc9	5	-	0x167738:5c
+decomp/src/mv/mvopening/mvopeningnewcomers.c		dMVOpeningNewcomersLights1	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningpikachu.c		dMVOpeningPikachuEndCObjDesc	0	96513e208c45f4df		-	0x16de8c:7c
+decomp/src/mv/mvopening/mvopeningpikachu.c	mvOpeningPikachuMakeName	offsets	0	2fd2ef379d569c05	8	-	0x16deb4:8d
+decomp/src/mv/mvopening/mvopeningpikachu.c	mvOpeningPikachuMakeName	pos_x	0	f82854cccec72ac1	7	-	0x16ded4:7c
+decomp/src/mv/mvopening/mvopeningportraits.c		dMVOpeningPortraitsLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningportraits.c		dMVOpeningPortraitsLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningportraits.c	mvOpeningPortraitsMakeSet1	offsets	0	5e477275eeeb8919	4	-	0x1665e8:4d
+decomp/src/mv/mvopening/mvopeningportraits.c	mvOpeningPortraitsMakeSet2	offsets	1	17531395696b7e9a	4	-	0x1665e8:4d
+decomp/src/mv/mvopening/mvopeningportraits.c	mvOpeningPortraitsMakeSet1	pos	0	fdf5133911b160e1	4	-	0x1665f8:8c
+decomp/src/mv/mvopening/mvopeningportraits.c	mvOpeningPortraitsMakeSet2	pos	1	fdf5133911b160e1	4	-	0x1665f8:8c
+decomp/src/mv/mvopening/mvopeningroom.c		dMVOpeningRoomFileIDs	0	c623d9369bf7e4c5	8	-	0x165560:8c
+decomp/src/mv/mvopening/mvopeningroom.c		dMVOpeningRoomLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningroom.c		dMVOpeningRoomLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningroom.c	mvOpeningRoomGetDroppedFighterKind	fkinds	0	6c0b96bdd72f09ae	8	-	0x1656d0:8c
+decomp/src/mv/mvopening/mvopeningroom.c	mvOpeningRoomGetPulledFighterKind	fkinds	1	6c0b96bdd72f09ae	8	-	0x1656d0:8c
+decomp/src/mv/mvopening/mvopeningroom.c	mvOpeningRoomSetSpotlightPosition	scales	0	e16e41cba81412c1	12	-	0x165640:36c
+decomp/src/mv/mvopening/mvopeningroom.c	mvOpeningRoomSetSpotlightPosition	translates	0	149427d2bd592caa	12	-	0x1655b0:36c
+decomp/src/mv/mvopening/mvopeningrun.c		dMVOpeningRunFileIDs	0	fe70185051edd4bc	3	-	0x16fc00:3c
+decomp/src/mv/mvopening/mvopeningrun.c		dMVOpeningRunLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningrun.c		dMVOpeningRunLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningrun.c	mvOpeningRunMakeFighters	fkinds	0	6c0b96bdd72f09ae	8	-	0x1656d0:8c
+decomp/src/mv/mvopening/mvopeningrun.c	mvOpeningRunMakeFighters	offsets	0	c48609db97adbc09	8	-	0x16fc60:8d
+decomp/src/mv/mvopening/mvopeningsamus.c		dMVOpeningSamusCObjDescEnd	0	ba024d9447aa4832		-	0x1699ac:7c
+decomp/src/mv/mvopening/mvopeningsamus.c		dMVOpeningSamusCObjDescStart	0	f746b8ae81bcec40		-	0x169990:7c
+decomp/src/mv/mvopening/mvopeningsamus.c		dMVOpeningSamusKeyEvents	0	9e4d545dbe0080c6	5	-	0x1699c8:5b
+decomp/src/mv/mvopening/mvopeningsamus.c	mvOpeningSamusMakeName	offsets	0	d64a32bde4f2e5fc	6	-	0x1699dc:6d
+decomp/src/mv/mvopening/mvopeningsamus.c	mvOpeningSamusMakeName	pos_x	0	2f5faebdc06b706c	5	-	0x1699f4:5c
+decomp/src/mv/mvopening/mvopeningsector.c	mvOpeningSectorMakeArwings	anim_joints	0	0e706a525f89ac2e	3	-	0x174860:3d
+decomp/src/mv/mvopening/mvopeningsector.c		dMVOpeningSectorFileIDs	0	1ab2be36a0b5f342	3	-	0x174820:3c
+decomp/src/mv/mvopening/mvopeningsector.c		dMVOpeningSectorLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningsector.c		dMVOpeningSectorLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningstandoff.c		dMVOpeningStandoffLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningstandoff.c		dMVOpeningStandoffLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningyamabuki.c		dMVOpeningYamabukiLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningyamabuki.c		dMVOpeningYamabukiLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningyoshi.c		dMVOpeningYoshiCObjDescEnd	0	a2b14c8cdfe6ebc2		-	0x16cd2c:7c
+decomp/src/mv/mvopening/mvopeningyoshi.c		dMVOpeningYoshiCObjDescStart	0	501036bc6df9e05d		-	0x16cd10:7c
+decomp/src/mv/mvopening/mvopeningyoshi.c		dMVOpeningYoshiKeyEvents	0	ae95dffecdee3e31	7	-	0x16cd48:baa5b
+decomp/src/mv/mvopening/mvopeningyoshi.c	mvOpeningYoshiMakeName	offsets	0	cc89d9e9c6a07924	6	-	0x16cd60:6d
+decomp/src/mv/mvopening/mvopeningyoshi.c	mvOpeningYoshiMakeName	pos_x	0	8c5f45c369e11c18	5	-	0x16cd78:5c
+decomp/src/mv/mvopening/mvopeningyoster.c		dMVOpeningYosterLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/mv/mvopening/mvopeningyoster.c		dMVOpeningYosterLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/mv/mvopening/mvopeningyoster.c	mvOpeningYosterMakeFighters	status_ids	0	4b652865440816ac	4	-	0x1705a8:4c
+decomp/src/mv/mvunknownmario.c		dMVUnknownMarioKeyEvents	0	bb19c1559c6d67b3	27	-	0x10b830:3baabaa13baa3baa3b
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStageBoardedPlatformDescs	0	1859a2013cffcda1	3	-	0x113724:6d
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStageBumperDescs	0	123f236ea82d6072	12	-	0x113694:24d
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStageLights1	0	c26cc9b14dc0cef4		-	0x113780:20a
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStagePlatformDescs	0	eeed661d5a5703a9	3	-	0x1136f4:12d
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStagePlayerInterfacePositions	0	d723358297a5f1c0	4	-	0x11376c:4c
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStageTargetDescs	0	8b5403765df4efae	12	-	0x113604:36d
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStageTimerDigitPositions	0	8f2e242313b54ebd	6	-	0x113754:6c
+decomp/src/sc/sc1pmode/sc1pbonusstage.c		dSC1PBonusStageTimerUnitLengths	0	ab7da51529654b8d	6	-	0x11373c:6c
+decomp/src/sc/sc1pmode/sc1pchallenger.c		dSC1PChallengerLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameComputerDesc	0	b6734200aeef96c2	18	-	0x111090:396a
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameInterface3PlayersPositionsX	0	5d75d35eb6abb8c8	3	-	0x11134c:3c
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameInterface4PlayersPositionsX	0	147ba4be67eb7bb8	4	-	0xaa438:4c
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameKirbyTeamCopyKinds	0	891ac3debd8cc5f5	7	-	0x111060:7a
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameStageCommonSleepTics	0	0b4806a9b294b5d8	3	-	0x11136c:3b
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameStageDesc	0	669c123de4fb1673	18	-	0x11121c:17(aac6ay)aac6a
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameZoomEyeX	0	7cb1485673f9f6c4	6	-	0x111068:6c
+decomp/src/sc/sc1pmode/sc1pgame.c		dSC1PGameZoomEyeY	0	f65060e3d27440d7	4	-	0x111080:4c
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossAnims0	0	1230ac2d27be6495	4	-	0x111448:4(ddc)
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossAnims1	0	8fbdee17011a313f	1	-	0x1114b8:ddc
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossAnims2	0	f3a891cd3712fa84	2	-	0x1114fc:ddcddc
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossAnims3	0	9f05576a2f4da561	2	-	0x111564:ddcddc
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossCometEnvColorB	0	402c3570fad49c1a	7	-	0x111430:7a
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossCometEnvColorG	0	6bfcaa657d488fde	7	-	0x111428:7a
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossCometEnvColorR	0	26a9a41dbde9d672	7	-	0x111420:7a
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossEffects2	0	997887d46c473884	2	159+29*1 224+28*1 446+29*1 511+28*1	0x1114dc:2(PPdd)
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossEffects3	0	e57e9b0e2ff94786	2	159+29*1 224+28*1 445+29*1	0x111544:2(PPdd)
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossPlans0	0	d89d573482d9794f	2	-	0x111478:ca5ca4c
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossPlans1	0	fa549c7ec8469335	1	-	0x1114c4:ca4c
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossPlans2	0	8905e2560acd2553	2	-	0x111514:ca5ca4c
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossPlans3	0	a674742e41431ebd	2	-	0x11157c:ca5ca4c
+decomp/src/sc/sc1pmode/sc1pgameboss.c		dSC1PGameBossWallpapers	0	991bc99ba7167a77	4	41+2*1 104+34*1 175+32*1 249+32*1 318+1*1 373+1*1 433+2*1 515+2*1 603+4*1 944+1*1 1007+34*1 1078+32*1 1152+32*1 1221+1*1 1276+1*1 1336+2*1 1418+3*1 1847+1*1 1910+34*1 1981+32*1 2055+32*1 2124+1*1 2179+1*1 2239+2*1 2321+2*1 2750+1*1 2813+34*1 2884+32*1 2958+32*1 3027+1*1 3082+1*1 3142+2*1 3224+2*1	0x1115ac:3(9c3P)9c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroGetFighterAllocsNum	allocs_num	0	8f9c02b1070a9c6e	14	-	0x12ed70:14c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroUpdateAnnounce	announce_wait_tics	0	74cc920eece9fcad	12	-	0x12ee10:12c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeStageCamera	camanim_joints	0	064866190ef8f115	14	-	0x12e4c0:14d
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeFighterCamera	camanim_joints	1	3a0781ab79d2b28b	12	-	0x12ed10:12d
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroGetStageCObjDesc	cobj_descs	0	96c158b26c242133	14	-	0x12e338:98c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroGetFighterCObjDesc	cobj_descs	1	388038edcc977443	12	-	0x12e530:504c
+decomp/src/sc/sc1pmode/sc1pintro.c		dSC1PIntroFileIDs	0	3066382232399eeb	4	-	0x116fb4:4c
+decomp/src/sc/sc1pmode/sc1pintro.c		dSC1PIntroLights1	0	8646db29deb184ff		-	0x11b518:20a
+decomp/src/sc/sc1pmode/sc1pintro.c		dSC1PIntroRemixTinyTeamX	0	c0793664f7e731a5		-	0x804ee6d4:3c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeFighter	dl_links	0	fabe8f480263f7ca	6	-	0x12e300:6c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeFighterCamera	dl_links	1	7b3cf2fd18974b80	6	-	0x12ed40:12c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroUpdateAnnounce	fighter_voices	0	5614c2fa83764d89	12	-	0x12eda8:12c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeFigures	figure_offsets	0	8fbbfacba1998fff	15	-	0x12e1b8:15d
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeFigures	figure_pos	0	a44f60287c8fae7d	14	-	0x12e1f4:28c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroInitVSFighters	fkinds	0	46b46f56fae0f1c0	14	-	0x12e4f8:14c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroSetupFighterFiles	fkinds	1	46b46f56fae0f1c0	14	-	0x12e4f8:14c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroSetKirbyTeamModelPartIDs	modelpart_ids	0	3f04456186235122	8	-	0x12e318:8c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeName	name_offsets	0	bde897cf55315548	12	-	0x12e2a0:12d
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeLabels	number_offsets	0	67acf0e0fc97996f	14	-	0x12e180:14d
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroMakeVSName	opponent_offsets	0	12ded0383cf2c414	15	-	0x12e264:15d
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroGetFighterPositionZ	pos_z	0	c6a8d14c1d9dc954	6	-	0x12e2e8:6c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroGetFighterVelocityZ	vel_z	0	4b5eb85f723f8665	6	-	0x12e2d0:6c
+decomp/src/sc/sc1pmode/sc1pintro.c	sc1PIntroUpdateAnnounce	vs_fighter_voices	0	fd53a0f5eb228047	14	-	0x12edd8:14c
+decomp/src/sc/sc1pmode/sc1pmanager.c		dSC1PManagerChallangerFighterKinds	0	1b2bff36eeaf1f4a	4	-	0x925ac:4c
+decomp/src/sc/sc1pmode/sc1pmanager.c		dSC1PManagerKirbyTeamModelPartIDs	0	331ac23a00730a5a	12	-	0x925a0:12a
+decomp/src/sc/sc1pmode/sc1pmanager.c		dSC1PManagerUnlockNewcomerKinds	0	53660924c5f40694	4	-	0x925bc:4c
+decomp/src/sc/sc1pmode/sc1pstageclear.c	sc1PStageClearSetDigitSpriteColors	colors_all	0	e1f3dbca5a4fda3f	3	-	0x17e350:18a
+decomp/src/sc/sc1pmode/sc1pstageclear.c		dSC1PStageClearBonusData	0	9f14aa8faede24f5	58	-	0x17e14c:58(dc)
+decomp/src/sc/sc1pmode/sc1pstageclear.c		dSC1PStageClearFileIDs	0	5897b5fb5732a030	7	-	0x17e130:7c
+decomp/src/sc/sc1pmode/sc1pstageclear.c		dSC1PStageClearLights11	0	7ead6649c63eb174		-	0x139640:20a
+decomp/src/sc/sc1pmode/sc1pstageclear.c		dSC1PStageClearLights12	0	a7e10af82f0f80b3		-	0x165598:20a
+decomp/src/sc/sc1pmode/sc1pstageclear.c	sc1PStageClearGetNoMissMultiplier	nomiss	0	5533eff0a627eb8c	14	-	0x17e3e8:14c
+decomp/src/sc/sc1pmode/sc1pstageclear.c	sc1PStageClearGetScoreDigitSprite	offsets	0	6ddf8961190349ba	10	-	0x17e370:30d
+decomp/src/sc/sc1pmode/sc1pstageclear.c	sc1PStageClearGetAppendBonusStatPoints	offsets	1	563c142dfb9f38f2	5	-	0x17e420:5d
+decomp/src/sc/sc1pmode/sc1ptrainingmode.c		dSC1PTrainingModeDamagePositionsX	0	eed9e0148a7ad5d1	3	-	0x116ffc:3b
+decomp/src/sc/sc1pmode/sc1ptrainingmode.c		dSC1PTrainingModeDummyBehaviors	0	fc273f39734988ca	5	-	0x117028:5c
+decomp/src/sc/sc1pmode/sc1ptrainingmode.c		dSC1PTrainingModeLagIntervals	0	816188c0f3a9988f	4	-	0x11703c:8a
+decomp/src/sc/sc1pmode/sc1ptrainingmode.c		dSC1PTrainingModeUnknown0x80190770	0	bd7a5a26cf667a83	18	-	0x116f90:18c
+decomp/src/sc/sc1pmode/sc1ptrainingmode.c		dSC1PTrainingModeWallpaperDescs	0	83326cd928613822	3	-	0x117044:2(cd3az)cd3a
+decomp/src/sc/sc1pmode/sc1ptrainingmode.c		dSC1PTrainingModeWallpaperHeapOffsets	0	488ef5555a8c2a8a	17	-	0x116fd8:9d 0x116fb4:9D8d
+decomp/src/sc/sc1pmode/sc1ptrainingmode.c		dSC1PTrainingModeWallpaperIDs	0	b2091c9484234ba7	17	3+1*1 84+1*1 106+1*1 128+1*1 147+1*1 168+1*1 414+1*1 433+1*1 471+1*1 491+1*1 508+1*1	0x117068:10c 0x11704c:11C5c
+decomp/src/sc/sccommon/scautodemo.c		dSCAutoDemoFighterNameSpriteOffsets	0	69765c21f9c76b63	12	-	0x12e2a0:12d
+decomp/src/sc/sccommon/scautodemo.c		dSCAutoDemoGroundOrder	0	02bf508459ad2101	8	-	0x18cea8:8a
+decomp/src/sc/sccommon/scautodemo.c		dSCAutoDemoMapObjKindList	0	d07bf53761d61689	8	-	0x18ceb0:8b
+decomp/src/sc/sccommon/scautodemo.c		dSCAutoDemoZoomEyeX	0	19f48193ef8e3b52	6	-	0x18cf14:6c
+decomp/src/sc/sccommon/scautodemo.c		dSCAutoDemoZoomEyeY	0	cf541c70cdfe41d6	5	-	0x18cf2c:5c
+decomp/src/sc/sccommon/scexplain.c		dSCExplainInterfacePositions	0	147ba4be67eb7bb8	4	-	0xaa438:4c
+decomp/src/sc/sccommon/scexplain.c		dSCExplainKeyKeyEventss	0	e616c21dc9c9f87d	4	-	0x18bd20:4d
+decomp/src/sc/sccommon/scexplain.c		dSCExplainStickMatAnimJoints	0	ae37572635ba5036	7	-	0x18bd04:7d
+decomp/src/sc/sccommon/scstaffroll.c	scStaffrollTryHideUnlocks	captain	0	b55e15299e34956a	8	-	0x1848c4:8c
+decomp/src/sc/sccommon/scstaffroll.c	scStaffrollTryHideUnlocks	classicmario	0	452c16efceb43024	12	-	0x184fb0:12c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollCompanyCharacters	0	b8f3e111687f9d7c	128	0+0*0	0x187508:115c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollCompanyIDs	0	ff40d6a5e1012d75	393	478+23*1 504+23*1 530+23*1 556+23*1 582+23*1 608+28*1 639+28*1 670+28*1 751+23*1 777+29*1 809+27*1 839+27*1 869+27*1 899+28*1 930+27*1 983+23*1 1051+26*1 1080+27*1 1110+27*1 1140+27*1 1170+27*1 1223+23*1 1288+27*1 1318+27*1 1348+27*1 1403+27*1 1433+27*1 1463+28*1 1494+28*1 1525+27*1 1580+27*1 1610+28*1 1641+23*1 1690+22*1 1715+22*1 1740+22*1 1947+27*1 1977+27*1 2007+28*1 2038+27*1 2068+27*1 2098+27*1 2128+23*1 2154+23*1 2203+23*1 2261+27*1 2341+27*1 2371+27*1 2401+27*1 2431+23*1 2457+23*1	0x187734:84c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollCompanyTextInfo	0	9ab1710144e7ba65	12	0+0*0	0x1876d4:22c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollJobCharacters	0	028e9dfa23ee72a7	473	0+0*0	0x183f5c:173c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollJobDescriptions	0	bbe71c5d60b074c0	36	21+2*1 67+1*1 154+1*1 197+2*1 263+1*1 343+2*1 364+1*1 389+1*1 473+1*1 516+2*1 582+1*1 660+2*1 681+1*1 706+2*1 790+2*1 811+1*1 836+2*1 913+2*1 934+1*1 959+2*1 1041+2*1 1062+1*1 1087+2*1 1176+2*1 1197+1*1 1222+2*1 1324+2*1 1345+2*1 1370+2*1 1461+2*1 1482+1*1 1530+2*1 1685+1*1 1705+2*1 1753+2*1 1909+2*1 1930+2*1 1978+2*1 2126+2*1 2147+2*1 2195+2*1 2353+2*1 2374+2*1 2422+2*1 2570+2*1 2591+2*1 2642+2*1	0x183e9c:48c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollJobTextInfo	0	744332d6a21757e6	38	0+0*0	0x184210:36c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollLights1	0	2685cccbf94bf39f		-	0x1199b0:20a
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollNameCharacters	0	8d156f433ee24339	3858	0+0*0	0x182960:1189c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollNameTextInfo	0	35a6c23781bd2540	393	0+0*0	0x183bf4:168c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollStaffRoleCharacters	0	5ef3aa6406d846af	9213	0+0*0	0x1842a0:3058c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollStaffRoleTextInfo	0	330498092300f2c6	393	0+0*0	0x187268:168c
+decomp/src/sc/sccommon/scstaffroll.c		dSCStaffrollTextBoxSpriteInfo	0	0f3d61f34601f642	74	-	0x187a48:74(aad)
+decomp/src/sc/sccommon/scstaffroll.c	scStaffrollTryHideUnlocks	earthbound	0	36acc01a70823599	10	-	0x18654c:10c
+decomp/src/sc/sccommon/scstaffroll.c	scStaffrollTryHideUnlocks	fzero	0	d06e1ee679e5da29	8	-	0x186424:8c
+decomp/src/sc/sccommon/scstaffroll.c	scStaffrollTryHideUnlocks	luigi	0	426c895160efbfd4	5	-	0x1849f0:5c
+decomp/src/sc/sccommon/scstaffroll.c	scStaffrollTryHideUnlocks	ness	0	62489ff6cbb7f5be	4	-	0x184804:4c
+decomp/src/sc/sccommon/scstaffroll.c	scStaffrollTryHideUnlocks	purin	0	763ee2e69d73eb4a	10	-	0x184a70:10c
+decomp/src/sc/scmanager.c		dSCManagerBuildDate	0	6d5138cf2a54ca58	21	-	0x42f10:21a
+decomp/src/sc/scsubsys/scsubsysdata.c		dSCSubsysFighterScales	0	90da074da24c5458	12	-	0x108370:12c
+decomp/src/sc/scsubsys/scsubsysdataboss.c		dFTBossSubMotionDescs	0	2c8146ecfb97359e	18	15+14*1 31+10*1 43+10*1 56+14*1 72+10*1 84+10*1 97+14*1 113+10*1 125+10*1 138+14*1 154+10*1 166+10*1 179+14*1 195+10*1 207+10*1 220+14*1 236+10*1 248+10*1 261+14*1 277+10*1 289+10*1 302+14*1 318+10*1 330+10*1 343+14*1 359+10*1 371+10*1 384+14*1 400+10*1 412+10*1 425+14*1 441+10*1 453+10*1 1074+10*1 1111+10*1 1148+10*1 1185+13*1 1200+10*1 1212+10*1 1225+13*1 1240+10*1 1252+10*1 1265+13*1 1307+10*1 1320+13*1 1335+10*1 1347+10*1	0x109ec8:8(cdczcdcz)cDczcdc
+decomp/src/sc/scsubsys/scsubsysdatacaptain.c		D_ovl1_80391E5C	0	f83e8ba16b3c5ed5	5	-	0x10943c:5c
+decomp/src/sc/scsubsys/scsubsysdatacaptain.c		D_ovl1_80391E70	0	5336b0d5ca32ba9f	5	-	0x109450:5c
+decomp/src/sc/scsubsys/scsubsysdatacaptain.c		dFTCaptainSubMotionDescs	0	32c6b0ed4181ee61	15	18+14*1 34+10*1 67+13*1 126+13*1 185+13*1 244+13*1 303+13*1 362+14*1 378+10*1 891+10*1 941+10*1 986+13*1 1002+10*1 1019+10*1 1035+13*1 1051+10*1 1068+10*1 1249+10*1 1299+10*1 1344+13*1 1498+10*1	0x109470:cdczcDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcDczcdc
+decomp/src/sc/scsubsys/scsubsysdatadonkey.c		dFTDonkeySubMotionDescs	0	bd3bcb7cceb1fa87	15	18+13*1 33+10*1 61+13*1 119+13*1 177+13*1 192+10*1 220+13*1 278+13*1 336+13*1 351+10*1 817+10*1 857+13*1 872+10*1 884+10*1 900+13*1 915+10*1 927+10*1 943+13*1 958+10*1 970+10*1 986+13*1 1001+10*1 1013+10*1 1029+13*1 1044+10*1 1072+13*1 1087+10*1 1115+13*1 1130+10*1	0x10893c:cdczcDczcDczcdczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdc
+decomp/src/sc/scsubsys/scsubsysdatafox.c		D_ovl1_80391110	0	b920a97826f28f20	5	-	0x1086f0:5c
+decomp/src/sc/scsubsys/scsubsysdatafox.c		D_ovl1_80391124	0	080c981ddcdfac0d	4	-	0x108704:4c
+decomp/src/sc/scsubsys/scsubsysdatafox.c		dFTFoxSubMotionDescs	0	b0e68bb0b176112c	24	15+13*1 30+10*1 55+13*1 110+13*1 165+13*1 220+13*1 275+13*1 330+13*1 345+10*1 773+10*1 810+13*1 825+10*1 837+10*1 850+13*1 865+10*1 877+10*1 890+13*1 905+10*1 917+10*1 930+13*1 945+10*1 970+13*1 985+10*1 1010+13*1 1065+13*1 1120+13*1 1135+10*1 1160+13*1 1175+10*1 1200+13*1 1215+10*1 1240+13*1 1255+10*1 1280+13*1 1295+10*1 1320+13*1 1335+10*1 1360+13*1 1375+10*1 1400+13*1 1415+10*1 1440+13*1 1455+10*1	0x108734:cdczcDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdc
+decomp/src/sc/scsubsys/scsubsysdatakirby.c		D_ovl1_80392010	0	5d0e96e9ed56f420	4	-	0x1095f0:4c
+decomp/src/sc/scsubsys/scsubsysdatakirby.c		dFTKirbySubMotionDescs	0	6088dced593fbf0e	16	18+14*1 77+13*1 120+10*1 136+13*1 179+10*1 195+13*1 254+13*1 313+13*1 372+13*1 388+10*1 884+10*1 929+13*1 945+10*1 962+10*1 978+13*1 994+10*1 1011+10*1 1027+13*1 1043+10*1 1060+10*1 1076+13*1 1092+10*1 1125+13*1 1141+10*1 1174+13*1 1190+10*1 1223+13*1 1239+10*1 1272+13*1	0x109694:cDczcDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdczcDc
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_80391890	0	c378be22ac068748	5	-	0x108e70:5c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_803918D0	0	9c5db88c88cd3385	19	-	0x108eb0:19c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_8039191C	0	f01217bbbbe3192a	14	-	0x108efc:14c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_80391954	0	2d576ca73f70c09d	9	-	0x108f34:9c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_80391978	0	b289c8557e308947	5	-	0x108f58:5c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_8039198C	0	91fc1415866d8216	6	-	0x108f6c:6c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_803919A4	0	2f9bce363c8aa536	19	-	0x108f84:18c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		D_ovl1_803919EC	0	8cbe176ee8adb268	5	-	0x108fcc:5c
+decomp/src/sc/scsubsys/scsubsysdatalink.c		dFTLinkSubMotionDescs	0	42a00700530cec67	16	18+14*1 77+13*1 136+13*1 195+13*1 254+13*1 313+13*1 372+14*1 388+10*1 421+14*1 480+13*1 496+10*1 513+10*1 529+13*1 545+10*1 562+10*1 578+13*1 594+10*1 611+10*1 627+13*1 643+10*1 676+13*1 692+10*1 725+13*1 784+13*1 843+13*1	0x108fe0:cDczcDczcDczcDczcDczcDczcdczcDczcdczcdczcdczcdczcdczcDczcDczcDc
+decomp/src/sc/scsubsys/scsubsysdataluigi.c		D_ovl1_80391700	0	9aa7b1ced8a33595	9	-	0x108ce0:9c
+decomp/src/sc/scsubsys/scsubsysdataluigi.c		D_ovl1_80391754	0	23aac1886cb9735c	17	-	0x108d34:17c
+decomp/src/sc/scsubsys/scsubsysdataluigi.c		D_ovl1_803917A0	0	572ef1861c5fba0c	5	-	0x108d80:5c
+decomp/src/sc/scsubsys/scsubsysdataluigi.c		dFTLuigiSubMotionDescs	0	2593665ad02fded9	15	18+14*1 77+13*1 120+10*1 136+13*1 179+10*1 195+13*1 211+10*1 229+10*1 245+13*1 289+10*1 305+13*1 321+10*1 754+10*1 805+10*1 856+10*1 902+13*1 918+10*1 936+10*1 952+13*1 968+10*1 986+10*1 1165+10*1 1216+10*1 1262+13*1 1278+10*1 1296+10*1 1312+13*1 1356+10*1	0x108d9c:cDczcDczcDczcdczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdczcDc
+decomp/src/sc/scsubsys/scsubsysdatamario.c		D_ovl1_80390DC0	0	334cd8fb4300a0ee	9	-	0x1083a0:9c
+decomp/src/sc/scsubsys/scsubsysdatamario.c		dFTMarioSubMotionDescs	0	456dbe9f8b1d9bd4	19	15+23*1 81+13*1 137+13*1 193+13*1 208+10*1 233+13*1 289+13*1 345+13*1 360+10*1 804+10*1 841+13*1 856+10*1 868+10*1 881+13*1 896+10*1 908+10*1 921+13*1 936+10*1 948+10*1 961+13*1 976+10*1 1001+13*1 1016+10*1 1041+13*1 1056+10*1 1081+13*1 1096+10*1 1121+13*1 1177+13*1 1192+10*1 1204+10*1 1217+13*1 1232+10*1 1257+13*1 1272+10*1	0x108480:cDczcDczcDczcdczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdczcDczcdczcdczcdc
+decomp/src/sc/scsubsys/scsubsysdataness.c		D_ovl1_80392670	0	31683cc594e7c79c	9	-	0x109c50:9c
+decomp/src/sc/scsubsys/scsubsysdataness.c		D_ovl1_803926C8	0	4e4a6de6560ce4de	22	-	0x109ca8:22c
+decomp/src/sc/scsubsys/scsubsysdataness.c		D_ovl1_8039272C	0	58ba7c0a91c9b47d	9	-	0x109d0c:9c
+decomp/src/sc/scsubsys/scsubsysdataness.c		dFTNessSubMotionDescs	0	687e1b2f6f152c75	15	15+14*1 71+13*1 126+13*1 168+10*1 181+13*1 236+13*1 291+13*1 346+14*1 362+10*1 798+10*1 835+10*1 872+13*1 887+10*1 899+10*1 912+13*1 927+10*1 939+10*1 1088+10*1 1125+10*1 1162+13*1 1303+10*1	0x109d40:cDczcDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcDczcdc
+decomp/src/sc/scsubsys/scsubsysdatapikachu.c		D_ovl1_80392240	0	7ad88eff481abdd5	4	-	0x109820:4c
+decomp/src/sc/scsubsys/scsubsysdatapikachu.c		D_ovl1_803922AC	0	88391e32db0d73e8	17	92+28*1 123+10*1 136+28*1 167+42*2 212+28*1 243+10*1 256+29*1 288+42*2	0x10988c:4C4cC4c
+decomp/src/sc/scsubsys/scsubsysdatapikachu.c		dFTPikachuSubMotionDescs	0	326fddd37eb2fea4	16	15+14*1 71+13*1 113+10*1 126+13*1 181+13*1 236+13*1 291+13*1 306+10*1 331+14*1 347+10*1 797+10*1 834+13*1 849+10*1 861+10*1 874+13*1 889+10*1 901+10*1 914+13*1 929+10*1 941+10*1 954+13*1 969+10*1 994+13*1 1009+10*1 1034+13*1 1049+10*1 1074+13*1 1089+10*1 1114+13*1	0x1098d0:cDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdczcdczcDc
+decomp/src/sc/scsubsys/scsubsysdatapurin.c		D_ovl1_80392480	0	6a7981364641513e	13	-	0x109a60:13c
+decomp/src/sc/scsubsys/scsubsysdatapurin.c		D_ovl1_80392548	0	3ef0e5cfdd3dcc10	15	3+10*1 16+10*1 29+28*1 60+10*1 73+10*1 86+29*1 118+10*1 131+10*1 144+29*1 176+42*2	0x109b28:10c
+decomp/src/sc/scsubsys/scsubsysdatapurin.c		dFTPurinSubMotionDescs	0	c0b2a1a873efd7c2	15	15+14*1 71+13*1 126+13*1 181+13*1 236+13*1 291+13*1 716+10*1 753+10*1 790+10*1 827+13*1 842+10*1 854+10*1 867+13*1 882+10*1 894+10*1 1045+10*1 1082+10*1 1119+13*1 1134+10*1 1238+10*1	0x109b80:cDczcDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdc
+decomp/src/sc/scsubsys/scsubsysdatasamus.c		D_ovl1_803914F0	0	eb4e0584f1cedda3	23	-	0x108ad0:23c
+decomp/src/sc/scsubsys/scsubsysdatasamus.c		D_ovl1_8039154C	0	1a3d3cfa488df133	8	-	0x108b2c:8c
+decomp/src/sc/scsubsys/scsubsysdatasamus.c		dFTSamusSubMotionDescs	0	b5985aeab11aa64a	15	18+13*1 33+10*1 61+13*1 119+13*1 177+13*1 235+13*1 293+13*1 351+13*1 366+10*1 834+10*1 874+13*1 889+10*1 901+10*1 917+13*1 932+10*1 944+10*1 960+13*1 975+10*1 987+10*1 1003+13*1 1018+10*1 1046+13*1 1061+10*1 1089+13*1 1104+10*1 1132+13*1 1147+10*1	0x108b60:cdczcDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdc
+decomp/src/sc/scsubsys/scsubsysdatayoshi.c		D_ovl1_80391B90	0	0af1009497d0b372	13	-	0x109170:13c
+decomp/src/sc/scsubsys/scsubsysdatayoshi.c		D_ovl1_80391BF0	0	a76a28f1d0e2c5de	6	-	0x1091d0:6c
+decomp/src/sc/scsubsys/scsubsysdatayoshi.c		D_ovl1_80391C08	0	f32efe0fe30bfc4b	8	-	0x1091e8:8c
+decomp/src/sc/scsubsys/scsubsysdatayoshi.c		D_ovl1_80391C28	0	912524ecdc81688a	14	-	0x109208:14c
+decomp/src/sc/scsubsys/scsubsysdatayoshi.c		D_ovl1_80391C64	0	605fa2c417260588	15	-	0x109244:15c
+decomp/src/sc/scsubsys/scsubsysdatayoshi.c		dFTYoshiSubMotionDescs	0	937d85e881888356	19	18+14*1 77+13*1 136+13*1 195+13*1 254+13*1 313+13*1 372+14*1 388+10*1 878+10*1 923+13*1 939+10*1 956+10*1 972+13*1 988+10*1 1005+10*1 1021+13*1 1037+10*1 1054+10*1 1070+13*1 1086+10*1 1119+13*1 1135+10*1 1168+13*1 1184+10*1 1217+13*1 1233+10*1 1266+13*1 1325+13*1 1341+10*1 1374+13*1 1390+10*1 1423+13*1 1439+10*1	0x109280:cDczcDczcDczcDczcDczcDczcdczcdczcdczcdczcdczcdczcdczcdczcdczcDczcdczcdczcdc
+decomp/src/sys/audio.c		dSYAudioCustomFXParams	0	81e70676b675fb8b	114	-	0x3d550:114c
+decomp/src/sys/debug.c		D_8003CBB0	0	6714ce0fa7deca45	8	-	0x3d7b0:32c
+decomp/src/sys/debug.c		D_8003CC30	0	7e10856f59d79588	17	-	0x3d830:136c
+decomp/src/sys/debug.c		D_8003CE50	0	b91383ab8cfdf45f	10	-	0x3da50:10c
+decomp/src/sys/debug.c		dSYDebugAsciiToGlyphIDs	0	c2c465d0f3297680	128	-	0x3da7c:128a
+decomp/src/sys/debug.c		dSYDebugGlyphs	0	9fdc1eb0827e9fe9	64	-	0x3dafc:64c
+decomp/src/sys/objman.c		dGCOrthoDefault	0	258ba6f9d62aa130		8+7*1 17+6*1 25+7*1 34+6*1 42+6*1 50+8*1 60+4*1	0x3c494:P7c
+decomp/src/sys/objman.c		dGCPerspDefault	0	8ed511bb73378d6c		11+5*1 18+11*1 31+6*1 39+8*1 49+4*1	0x3c478:Pb5c
+decomp/src/sys/sintable.c		gSYSinTable	0	84be3c23d8817d81	2048	-	0x3c550:2048b
+decomp/src/sys/sysremixenvmap.c		sSYRemixEnvMapLookAtX	0	bf9a15c0363611e3		-	0x804e9fe4:12a
+decomp/src/sys/sysremixenvmap.c		sSYRemixEnvMapLookAtY	0	744f59bd629c0b4c		-	0x804e9ff4:12a
+decomp/src/wp/wpdisplay.c		dWPDisplayPKThunderEnvColors	0	6ce5ef78248c8efc	4	-	0x10385c:12a
+decomp/src/wp/wpdisplay.c		dWPDisplayPKThunderPrimColors	0	31fdd9eaf2cd3b9f	4	-	0x103850:12a
+decomp/src/wp/wpmario/wpmariofireball.c		dWPMarioFireballWeaponAttributes	0	9b25c3b0b3e334ca	7	29+3*1 91+5*1 162+5*1 236+4*1 297+5*1 382+19*1 466+19*1 561+19*1 654+5*1 1106+2*1 1243+5*1 1314+5*1 1449+5*1 1534+19*1 1780+5*1 2103+4*1 2455+3*1 2460+5*1 2467+5*1 2474+4*1 2480+5*1 2487+4*1 2493+5*1 2500+5*1 2507+5*1 2601+3*1 2606+5*1 2613+5*1 2620+4*1 2626+5*1 2633+10*1 2645+12*1 2659+12*1 2673+5*1 2770+2*1 2774+5*1 2781+5*1 2794+5*1 2801+10*1 2825+5*1 2849+4*1 2998+3*1 3003+5*1 3010+5*1 3017+4*1 3023+5*1 3030+9*1 3041+7*1 3050+7*1 3059+5*1 3194+3*1 3199+5*1 3206+5*1 3219+5*1 3226+10*1 3250+5*1	0x80536cc8:9CPD13CPDC12cPdc 0x80536ca4:5(9CPD4C)9cPdc 0x103870:9cPdc 0x80536cbc:3(9CPD4C)9cPdc 0x80536cb0:9CPD13CPD13CPD13CPDCC11cPdc 0x103864:9CPDCC11cPdc 0x80536c98:9CPD13CPD13CPD13CPD13CPD13CPDCC11cPdc
+decomp/src/wp/wpsamus/wpsamuschargeshot.c		dWPSamusChargeShotWeaponAttributes	0	f2ac229b82a61613	8	-	0x103950:72c
+port/audio/mixer.c		resample_table	0	113a99d49590bc27		-	0x400b0:256b
+port/remix/remix_css_data.h		kRemixCssAnnounceFgm	0	1ba9d25f07b58b08		-	0x80520214:97b
+port/remix/remix_css_data.h		kRemixCssCircleSize	0	aa4f139b1adb90c3		-	0x805202d8:97c
+port/remix/remix_css_data.h		kRemixCssLogoOffset	0	46fa1f27fb3210d0		-	0x805207c0:97c
+port/remix/remix_css_data.h		kRemixCssNameOffset	0	a5ac6ea4cfd0e4e4		-	0x80520944:97c
+port/remix/remix_css_data.h		kRemixCssPortraitOffset	0	9fbf1ec2dfdcc7f7		-	0x80520ebc:97c
+port/remix/remix_css_data.h		kRemixCssPortraitVelocity	0	dd3dabb97662f59e		-	0x80520de4:12c
+port/remix/remix_css_data.h		kRemixCssPortraitX	0	7a66b2efb1471f36		-	0x80520db4:12c
+port/remix/remix_css_data.h		kRemixCssSelectionAction	0	514d001a15f9c5ad		-	0x8052045c:97c
+port/remix/remix_css_data.h		kRemixCssSlotIds	0	e37be3b54925d9ce		-	0x80520e18:30a

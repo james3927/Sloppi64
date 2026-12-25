@@ -1,0 +1,199 @@
+diff --git a/src/if/ifremixcombometer.c b/src/if/ifremixcombometer.c
+--- a/src/if/ifremixcombometer.c
++++ b/src/if/ifremixcombometer.c
+@@ -61,4 +61,5 @@
+ 
++#ifndef SRD_OVERRIDE_ifRemixComboMeterSetup
+ /* Texture set of each port without teams (P1 red, P2 blue, P3 yellow, P4 green) */
+ static const s32 dIFRemixComboPortSets[GMCOMMON_PLAYERS_MAX] =
+ {
+@@ -77,6 +78,8 @@
+     IFRemixComboMeter *meter;
+     s32 port;
+ } IFRemixComboPlayerSlot;
++
++#endif
+ 
+ static void *sIFRemixComboFile;
+ static IFRemixComboMeter sIFRemixComboMeters[GMCOMMON_PLAYERS_MAX];
+@@ -85,6 +88,11 @@
+ static u32 sIFRemixComboTextTokens[nIFRemixComboSetCount];
+ static u32 sIFRemixComboNumberTokens[nIFRemixComboSetCount][IFREMIX_COMBO_DIGIT_COUNT];
+ 
++#if defined(SRD_OVERRIDE_ifRemixComboMeterSetup) || defined(SRD_OVERRIDE_ifRemixComboRun)
++IFRemixComboMeter *srdComboMeters(void) { return sIFRemixComboMeters; }
++s32 *srdComboColors(void) { return sIFRemixComboColorSets; }
++#endif
++
+ /** TRUE in the scenes where the asm calls ComboMeter.setup_ (VS battle and 1P game). */
+ static sb32 ifRemixComboIsSetupScene(void)
+ {
+@@ -93,6 +101,7 @@
+     return (scene == nSCKindVSBattle) || (scene == nSCKind1PGame);
+ }
+ 
++#ifndef SRD_OVERRIDE_ifRemixComboMeterSetup
+ /**
+  * Y coordinate of the meter: the low one when the Dragon King HUD applies to the current battle stage
+  * (ComboMeter.asm reads the stage of Global.match_info, gSCManagerBattleState, in VS and in 1P).
+@@ -189,6 +198,8 @@
+     return gSCManagerBattleState->players[port].pkind < IFREMIX_COMBO_PLAYER_MAX_PKIND;
+ }
+ 
++#endif
++
+ /** Player struct of a port, or NULL when the port has no fighter. */
+ static FTStruct* ifRemixComboGetFighter(s32 port)
+ {
+@@ -201,6 +212,7 @@
+     return ftGetStruct(fighter_gobj);
+ }
+ 
++#ifndef SRD_OVERRIDE_ifRemixComboMeterSetup
+ /** 1v1 swap: each meter takes the screen position of the other player, and the slots are exchanged. */
+ static void ifRemixComboSwapSingles(const IFRemixComboPlayerSlot *first, const IFRemixComboPlayerSlot *second)
+ {
+@@ -239,6 +251,14 @@
+     return player_count;
+ }
+ 
++#else
++void *srdComboFighter(u32 port) { return ifRemixComboGetFighter(port); }
++void **srdComboFile(void) { return &sIFRemixComboFile; }
++IFRemixComboMeter **srdComboSlots(void) { return sIFRemixComboSlots; }
++
++#endif
++
++#ifndef SRD_OVERRIDE_ifRemixComboRun
+ /** Digit textures of a count, or IFREMIX_COMBO_NO_DIGIT for a digit that is not shown (asm draw_hit_count_). */
+ static void ifRemixComboPickDigits(s32 count, s32 digits[3])
+ {
+@@ -265,6 +285,9 @@
+     digits[2] = IFREMIX_COMBO_NO_DIGIT;
+ }
+ 
++#endif
++
++#ifndef SRD_OVERRIDE_ifRemixComboMeterSetup
+ /**
+  * Creates one SObj of the meter from a Remix texture sprite at the given position. The sprite header is copied by
+  * lbCommonMakeSObjForGObj; its bitmap is set per frame.
+@@ -295,6 +318,9 @@
+     }
+ }
+ 
++#endif
++
++#ifndef SRD_OVERRIDE_ifRemixComboRun /* Sloppi64 twin replaces this callback */
+ static void ifRemixComboDrawMeter(IFRemixComboMeter *meter, s32 victim);
+ 
+ /** Per-frame process of the combo meters, registered once for all of them. */
+@@ -308,6 +334,17 @@
+     }
+ }
+ 
++#else
++extern void srd_twin_ifRemixComboRun(void);
++static void ifRemixComboRun(GObj *run_gobj)
++{
++    (void)run_gobj;
++    srd_twin_ifRemixComboRun();
++}
++
++#endif
++
++#ifndef SRD_OVERRIDE_ifRemixComboMeterSetup
+ /**
+  * Creates the display GObj of a meter. Only the first meter gets the run process (asm s2), the rest pass NULL.
+  * The GObj is linked to the pause queue by IFREMIX_COMBO_LINK_ID, which keeps the meter off the screen while paused.
+@@ -342,6 +379,31 @@
+     }
+ }
+ 
++#else
++/* Keep the identity of the callback for setup-only and combined builds. */
++void (*srdComboRunProc(void))(GObj *) { return ifRemixComboRun; }
++
++/* Remix maps colours to pairs of bitmap addresses. BSR stores a set
++ * index instead, with tokens registered after the sprites are fixed. */
++void srdComboBindColors(u8 **text, u8 **number)
++{
++    s32 port, set;
++    for (port = 0; port < nIFRemixComboSetCount; port++)
++    {
++        for (set = 0; set < nIFRemixComboSetCount; set++)
++        {
++            if (text[port] == (u8 *)sIFRemixComboFile + dIFRemixComboTextOffsets[set] - IFREMIX_COMBO_BITMAP_HEADER &&
++                number[port] == (u8 *)sIFRemixComboFile + dIFRemixComboNumberOffsets[set] - IFREMIX_COMBO_BITMAP_HEADER)
++            {
++                sIFRemixComboColorSets[port] = set;
++                break;
++            }
++        }
++    }
++}
++
++#endif
++
+ /**
+  * Texture token of a Remix bitmap: the 0x10-byte bitmap header lies before the texels, and the token is registered
+  * because the port resolves SObj bitmaps through tokens.
+@@ -373,6 +435,7 @@
+     }
+ }
+ 
++#ifndef SRD_OVERRIDE_ifRemixComboRun
+ /** Sets the bitmap of the three digit SObjs of the meter, starting at the first digit. */
+ static void ifRemixComboSetDigits(SObj *first_digit, s32 set, s32 count)
+ {
+@@ -423,11 +486,27 @@
+     ifRemixComboShowMeter(meter->meter_gobj, meter, count);
+ }
+ 
++#else
++#include "if/ifremixannouncer.h"
++void srdComboAnnounce(void)
++{
++    if (ifRemixAnnouncerIsActive())
++    {
++        ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallCombo);
++    }
++}
++
++u32 *srdComboTextTokens(void) { return sIFRemixComboTextTokens; }
++u32 srdComboDigit(u32 set, u32 digit) { return sIFRemixComboNumberTokens[set][digit]; }
++
++#endif
++
+ /**
+  * Setup of the combo meters for a match or a sudden death (asm ComboMeter.setup_, called by Render.asm setup_ after the
+  * scene's func_start, so the fighters and the HUD positions exist). Does nothing when the setting is off or the scene is
+  * not a VS or 1P battle.
+  */
++#ifndef SRD_OVERRIDE_ifRemixComboMeterSetup /* Sloppi64 twin replaces this setup */
+ void ifRemixComboMeterSetup(void)
+ {
+     IFRemixComboPlayerSlot slots[2];
+@@ -449,6 +528,22 @@
+     ifRemixComboLoadTokens();
+ }
+ 
++#else
++extern void srd_twin_ifRemixComboMeterSetup(void);
++void ifRemixComboMeterSetup(void)
++{
++    if (ifRemixComboIsSetupScene())
++    {
++        srd_twin_ifRemixComboMeterSetup();
++        if (gmRemixToggle(combo_meter))
++        {
++            ifRemixComboLoadTokens();
++        }
++    }
++}
++
++#endif
++
+ /**
+  * Hides the meter of a port that shows a SCORE +/-1 sprite (asm ComboMeter.hide_for_score_sprite_): clears the frame
+  * buffer of its slot in a VS battle.

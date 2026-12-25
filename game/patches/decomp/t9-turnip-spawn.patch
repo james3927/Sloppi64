@@ -1,0 +1,14 @@
+diff --git a/src/it/itremix/itremixturnip.c b/src/it/itremix/itremixturnip.c
+--- a/src/it/itremix/itremixturnip.c
++++ b/src/it/itremix/itremixturnip.c
+@@ -263,2 +263,6 @@
+     item_desc.p_file = ftRemixPowerData(fp)->p_file_special2;
++#ifdef SRD_OVERRIDE_rmxItemTurnipStageSetting
++    extern GObj *rmxItemTurnipStageSetting(GObj *, Vec3f *, Vec3f *, u32, ITDesc *);
++    return rmxItemTurnipStageSetting(parent_gobj, pos, vel, flags, &item_desc);
++#else
+     item_gobj = itManagerMakeItem(parent_gobj, &item_desc, pos, vel, flags);
+@@ -292,2 +296,3 @@
+     return item_gobj;
++#endif
+ }

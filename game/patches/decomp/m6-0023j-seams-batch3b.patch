@@ -1,0 +1,85 @@
+diff --git a/src/ft/ftchar/ftfox/ftfoxspecialhi.c b/src/ft/ftchar/ftfox/ftfoxspecialhi.c
+index 0beed38..af792ad 100644
+--- a/src/ft/ftchar/ftfox/ftfoxspecialhi.c
++++ b/src/ft/ftchar/ftfox/ftfoxspecialhi.c
+@@ -151,12 +151,17 @@ void ftFoxSpecialHiHoldSwitchStatusAir(GObj *fighter_gobj)
+ // 0x8015BFBC
+ void ftFoxSpecialHiHoldInitStatusVars(GObj *fighter_gobj)
+ {
++#if defined(REGION_REMIX) && defined(SRD_OVERRIDE_rmxFalcoUpSpecialDelay)
++    extern void rmxFalcoUpSpecialDelay(GObj *fighter_gobj);
++    rmxFalcoUpSpecialDelay(fighter_gobj);
++#else
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ #ifdef REGION_REMIX
+     fp->status_vars.fox.specialhi.launch_delay = ftFoxSpecialHiGetLaunchDelay(fp);
+ #else
+     fp->status_vars.fox.specialhi.launch_delay = FTFOX_FIREFOX_LAUNCH_DELAY;
+ #endif
++#endif
+ }
+ 
+ // 0x8015BFCC
+diff --git a/src/ft/ftchar/ftfox/ftfoxspecialn.c b/src/ft/ftchar/ftfox/ftfoxspecialn.c
+index 0bea177..6822d23 100644
+--- a/src/ft/ftchar/ftfox/ftfoxspecialn.c
++++ b/src/ft/ftchar/ftfox/ftfoxspecialn.c
+@@ -52,6 +52,10 @@ void ftFoxSpecialNProcInterrupt(GObj *fighter_gobj)
+ // 0x8015BC68
+ void ftFoxSpecialNInitStatusVars(GObj *fighter_gobj)
+ {
++#if defined(REGION_REMIX) && defined(SRD_OVERRIDE_rmxPhantasmSetVariables)
++    extern void rmxPhantasmSetVariables(GObj *fighter_gobj);
++    rmxPhantasmSetVariables(fighter_gobj);
++#else
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+ 
+     fp->motion_vars.flags.flag0 = 0;
+@@ -60,6 +64,7 @@ void ftFoxSpecialNInitStatusVars(GObj *fighter_gobj)
+     /* Remix Phantasm.asm set_variables_: arms Falco's Phantasm (INITIAL_SETUP). */
+     fp->motion_vars.flags.flag2 = 1;
+ #endif
++#endif
+ }
+ 
+ // 0x8015BC78
+diff --git a/src/ft/ftcommon/ftcommonfall.c b/src/ft/ftcommon/ftcommonfall.c
+index 094c8d0..2da45d8 100644
+--- a/src/ft/ftcommon/ftcommonfall.c
++++ b/src/ft/ftcommon/ftcommonfall.c
+@@ -42,9 +42,18 @@ void ftCommonFallSetStatus(GObj *fighter_gobj)
+             mpCommonSetFighterAir(fp);
+         }
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_rmxPeachFloatFallOverride
+         if (ftRemixPeachFallOverride(fighter_gobj) == FALSE)
++        ftMainSetStatus(fighter_gobj, ((fp->jumps_used >= fp->attr->jumps_max) ? nFTCommonStatusFallAerial : nFTCommonStatusFall), 0.0F, 1.0F, FTSTATUS_PRESERVE_FASTFALL);
++#else
++        {
++            extern void rmxPeachFloatFallOverride(GObj *gobj, s32 status_id, f32 frame_begin, f32 anim_speed);
++            rmxPeachFloatFallOverride(fighter_gobj, ((fp->jumps_used >= fp->attr->jumps_max) ? nFTCommonStatusFallAerial : nFTCommonStatusFall), 0.0F, 1.0F);
++        }
+ #endif
++#else
+         ftMainSetStatus(fighter_gobj, ((fp->jumps_used >= fp->attr->jumps_max) ? nFTCommonStatusFallAerial : nFTCommonStatusFall), 0.0F, 1.0F, FTSTATUS_PRESERVE_FASTFALL);
++#endif
+ 
+         ftPhysicsClampAirVelXMax(fp);
+ 
+diff --git a/src/mp/mpcollision.c b/src/mp/mpcollision.c
+index ce81934..c517f57 100644
+--- a/src/mp/mpcollision.c
++++ b/src/mp/mpcollision.c
+@@ -4530,5 +4530,12 @@ u16 mpCollisionGetVertexFlagsLineID(s32 line_id)
+             scManagerRunPrintGObjStatus();
+         }
+     }
++#ifndef SRD_OVERRIDE_rmxSurfaceGetClippingFlag
+     return gMPCollisionVertexData->vpos[gMPCollisionVertexIDs->vertex_id[gMPCollisionVertexLinks[line_id].vertex1]].vertex_flags;
++#else
++    {
++        extern u16 rmxSurfaceGetClippingFlag(s32 line_id);
++        return rmxSurfaceGetClippingFlag(line_id);
++    }
++#endif
+ }

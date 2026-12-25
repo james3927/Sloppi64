@@ -1,0 +1,14 @@
+--- a/src/if/ifremixannouncer.c
++++ b/src/if/ifremixannouncer.c
+@@ -234,6 +234,11 @@
+     return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallRecovery)->entries;
+ }
+ 
++void *srdBsrSingTable(void) { return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallSing); }
++
++#if defined(SRD_OVERRIDE_efManagerPurinSingMakeEffect)
++#define SRD_ANNOUNCER_MOVES
++#endif
+ #if defined(SRD_OVERRIDE_srdAnnounceBodySlam) || \
+     defined(SRD_OVERRIDE_srdAnnounceBurrow) || \
+     defined(SRD_OVERRIDE_srdAnnounceDig) || \

@@ -1,0 +1,13 @@
+diff --git a/src/ft/ftremix/peach/ftremixpeach.c b/src/ft/ftremix/peach/ftremixpeach.c
+--- a/src/ft/ftremix/peach/ftremixpeach.c
++++ b/src/ft/ftremix/peach/ftremixpeach.c
+@@ -915,6 +915,8 @@ static void ftRemixPeachUSPProcMap(GObj *fighter_gobj)
+         {
+             ftCommonCliffCatchSetStatus(fighter_gobj);
+         }
+-        else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, PEACH_USP_LANDING_FSM);
++        /* PeachUSP.collision_ replaces Mario's lui at 0x80583AF4, keeping the ori at 0x80583B18.
++         * The result is 0x3EC05C29. PeachUSP.close_main_ still uses the plain 0x3EC00000. */
++        else ftCommonLandingFallSpecialSetStatus(fighter_gobj, FALSE, 0.3757031261920929F);
+     }
+ }

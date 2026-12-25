@@ -1,0 +1,20 @@
+diff --git a/src/it/itremix/itremixflashbang.c b/src/it/itremix/itremixflashbang.c
+index cc34d89..3fbfb53 100644
+--- a/src/it/itremix/itremixflashbang.c
++++ b/src/it/itremix/itremixflashbang.c
+@@ -88,9 +88,14 @@ enum itRemixFlashbangStatus
+ /* Remix flashbang fields beyond the vanilla ITStruct union. Offsets are the Remix asm ones. */
+ typedef struct ITRemixFlashbangVars
+ {
++    /* N64 0x0350-0x0353, item_vars' first word. The explosion calls BlueShell.hit_gfx_, which stores its dust interval
++     * at byte 0x0351 (itRemixBlueShellHitGfx: item_vars.shell.dust_effect_int); the flashbang keeps nothing there on
++     * the N64 (its owner is at 0x01C4). Without this pad the byte landed inside fp, corrupting the owner pointer:
++     * replays differed run to run and sometimes crashed in gcPrepDObjMatrix (sf-peppy-r14-4, sf-peppy-r11-4). */
++    u8 n64_0x350[4];
++    s32 unk_0x354;                  /* 0x0354: written as 4 at spawn; meaning unknown */
+     FTStruct *fp;                   /* 0x01C4: owner fighter struct */
+     void **p_file;                  /* owner file 6 (p_file_special1): explosion attack events are read from it */
+-    s32 unk_0x354;                  /* 0x0354: written as 4 at spawn; meaning unknown */
+     f32 max_speed;                  /* 0x01C8: speed cap; set to the knockback when hit */
+     f32 rotation_direction;         /* 0x01CC */
+     s32 hitbox_refresh_timer;       /* 0x01D0 */

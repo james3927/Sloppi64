@@ -1,0 +1,32 @@
+diff --git a/src/sys/taskman.c b/src/sys/taskman.c
+index e2ce2d7..9e9f942 100644
+--- a/src/sys/taskman.c
++++ b/src/sys/taskman.c
+@@ -1315,6 +1315,7 @@ void syTaskmanRunTask(SYTaskFunction *tfunc)
+ extern sb32 syNetGekkoMenuSyncActive(void);
+ extern sb32 syNetGekkoIsStalled(void);
+ extern void syNetInputFuncRead(void);
++extern void syNetGekkoRunahead(void); /* netplay work: after a real tick, run ahead so the draw shows a future state */
+ 
+ static sb32 syTaskmanMenuSyncRead(void)
+ {
+@@ -1340,6 +1341,9 @@ void func_800062B4(SYTaskFunction *tfunc)
+ 	sSYTaskmanFuncController();
+ #endif
+ 	tfunc->scene_update();
++#ifdef PORT
++	syNetGekkoRunahead();
++#endif
+ }
+ 
+ // 0x800062EC
+@@ -1367,6 +1371,9 @@ void syTaskmanCommonTaskUpdate(SYTaskFunction *tfunc)
+ 	sSYTaskmanFuncController();
+ #endif
+ 	tfunc->scene_update();
++#ifdef PORT
++	syNetGekkoRunahead();
++#endif
+ 
+ 	if (syTaskmanCheckBreakLoop() != FALSE)
+ 	{

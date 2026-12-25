@@ -1,0 +1,99 @@
+diff --git a/src/ft/ftremix/ftremixstaminaguard.c b/src/ft/ftremix/ftremixstaminaguard.c
+--- a/src/ft/ftremix/ftremixstaminaguard.c
++++ b/src/ft/ftremix/ftremixstaminaguard.c
+@@ -12,6 +12,9 @@
+ #include "gm/gmremixstamina.h"
+ #include "gm/gmremixstaminarules.h"
+ #include "remix/remix_roster_data.h"
++#include <ft/ftphysics.h>
++#include <sc/scene.h>
++#include <sc/scmanager.h>
+ 
+ /* Action.asm ids read by stamina_invis_prevent and egg_crash_prevent */
+ #define FTREMIX_STAMINA_ACTION_FALCON_DIVE_PULLED 0x0B3
+@@ -114,4 +117,48 @@
+     return (fp->status_id == nFTCommonStatusYoshiEgg) ? TRUE : FALSE;
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0009): Stamina.egg_crash_prevent, split out of
++ * ftCommonDeadInitStatusVars so that a twin can replace exactly it: the rebirth wait store unless a Stamina fighter is
++ * in the egg lay, then ftPhysicsStopVelAll (0x800D9444, the line after it). The twin is the N64-verified C with its shim
++ * contract: the register image scratch rmxShimRegs_rmxShim_StaminaEggCrash ($ra out: nothing
++ * on PC reads it) and a context thunk for the call, on the fighter of this call. It reads the scene and the transfer
++ * battle state rules byte through the accessors below (pc/bind/homes.csv). */
++u32 rmxShimRegs_rmxShim_StaminaEggCrash[32];
++static GObj *sRmxStaminaEggCrashGObj;
++
++void rmxStaminaEggCrash(FTStruct *fp, u32 t6);
++
++void rmxStaminaEggCrashCall(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    ftPhysicsStopVelAll(sRmxStaminaEggCrashGObj);
++}
++
++void *srdBsrSceneCurrByte(void)
++{
++    return &gSCManagerSceneData.scene_curr;
++}
++
++void *srdBsrTransferBattleRulesByte(void)
++{
++    return &gSCManagerTransferBattleState.game_rules;
++}
++
++#ifndef SRD_OVERRIDE_rmxStaminaEggCrash /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxStaminaEggCrash(FTStruct *fp, u32 t6)
++{
++    if (ftRemixStaminaSkipsDeadWaitInit(fp) == FALSE)
++    {
++        fp->status_vars.common.dead.wait = t6;
++    }
++    rmxStaminaEggCrashCall(0, 0, 0, 0);
++}
++#endif /* SRD_OVERRIDE_rmxStaminaEggCrash */
++
++void srdRmxStaminaEggCrash(GObj *fighter_gobj, FTStruct *fp, s32 wait)
++{
++    sRmxStaminaEggCrashGObj = fighter_gobj;
++    rmxStaminaEggCrash(fp, wait);
++    sRmxStaminaEggCrashGObj = NULL;
++}
++
+ #endif
+diff --git a/src/ft/ftremix/ftremixhooks.h b/src/ft/ftremix/ftremixhooks.h
+--- a/src/ft/ftremix/ftremixhooks.h
++++ b/src/ft/ftremix/ftremixhooks.h
+@@ -717,6 +717,7 @@
+ f32 ftRemixStaminaKnockbackAfterArmor(FTStruct *fp, f32 knockback_before_squat, f32 knockback_resist);
+ sb32 ftRemixStaminaSkipsInvisible(FTStruct *fp);
+ sb32 ftRemixStaminaSkipsDeadWaitInit(FTStruct *fp);
++void srdRmxStaminaEggCrash(GObj *fighter_gobj, FTStruct *fp, s32 wait); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0009) */
+ 
+ /* Remix Stamina down and ledge guards, ftremix/ftremixstaminadown.c (Stamina.asm stamina_down_wait_down,
+  * stamina_down_wait_input, stamina_down_bounce_input, stamina_ledge): a fighter out of HP stays out of down wait and
+diff --git a/src/ft/ftcommon/ftcommondead.c b/src/ft/ftcommon/ftcommondead.c
+--- a/src/ft/ftcommon/ftcommondead.c
++++ b/src/ft/ftcommon/ftcommondead.c
+@@ -299,17 +299,14 @@
+     }
+ #endif
+ #if defined(PORT) && defined(REGION_REMIX)
+-    if (ftRemixStaminaSkipsDeadWaitInit(fp) == FALSE)
+-#endif
+-    {
+-#if defined(PORT) && defined(REGION_REMIX)
+-        fp->status_vars.common.dead.wait = rmxKothRespawnDelay(); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0004) */
++    /* Sloppi64 M6 seam (pc/patches/decomp/m6-0009): Stamina.egg_crash_prevent stores the rebirth wait
++     * (KingOfTheHill.asm delay_respawn_, m6-0004, computed first as on the N64) and stops the fighter */
++    srdRmxStaminaEggCrash(fighter_gobj, fp, rmxKothRespawnDelay());
+ #else
+-        fp->status_vars.common.dead.wait = FTCOMMON_DEAD_WAIT;
+-#endif
+-    }
++    fp->status_vars.common.dead.wait = FTCOMMON_DEAD_WAIT;
+ 
+     ftPhysicsStopVelAll(fighter_gobj);
++#endif
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+     if (ftRemixStaminaSkipsInvisible(fp) == FALSE)

@@ -1,0 +1,2 @@
+# Vendored RMG-K files stay byte-for-byte as upstream, so UPSTREAM hashes and re-syncs hold on every checkout.
+* -text

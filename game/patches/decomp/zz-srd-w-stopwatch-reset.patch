@@ -1,0 +1,20 @@
+--- a/src/it/itremix/itremixstopwatch.c
++++ b/src/it/itremix/itremixstopwatch.c
+@@ -826,4 +826,5 @@
+
+ /* Item.asm clear_active_stopwatch_. Scene-end reset of every Stopwatch flag, timer and the handler. */
++#ifndef SRD_OVERRIDE_itRemixStopwatchClearActive /* Sloppi64 twin replaces this reset */
+ void itRemixStopwatchClearActive(void)
+ {
+@@ -841,4 +842,11 @@
+     ifRemixRectangleResetAll();
+ }
++#else
++void itRemixStopwatchClearActive(void);
++void srdBsrStopwatchClearTimers(void)
++{
++    itRemixStopwatchClearTimers();
++}
++#endif
+
+ static ITDesc sITRemixStopwatchItemInfo =

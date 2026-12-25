@@ -1,0 +1,67 @@
+diff --git a/src/ft/ftmain.c b/src/ft/ftmain.c
+--- a/src/ft/ftmain.c
++++ b/src/ft/ftmain.c
+@@ -1779,16 +1779,16 @@
+         }
+         if (this_fp->proc_update != NULL)
+         {
++#ifdef REGION_REMIX
++            /* teleport_cancel_patch_ replaces the update call. AttackAirN has no interrupt callback. */
++            ftRemixSSonicUSPInterruptPatch(fighter_gobj, this_fp->proc_update);
++#else
+             this_fp->proc_update(fighter_gobj);
++#endif
+         }
+         if (this_fp->proc_interrupt != NULL)
+         {
+-#ifdef REGION_REMIX
+-            /* SonicSpecial.asm teleport_cancel_patch_ (0x800E1998) */
+-            ftRemixSSonicUSPInterruptPatch(fighter_gobj, this_fp->proc_interrupt);
+-#else
+             this_fp->proc_interrupt(fighter_gobj);
+-#endif
+         }
+ #ifdef REGION_REMIX
+         /* Combo.asm improve_meter_ (0x800E19CC): the Improved and Tech Chase Combo Meter keep the count */
+diff --git a/src/ft/ftremix/ftremixhooks.h b/src/ft/ftremix/ftremixhooks.h
+--- a/src/ft/ftremix/ftremixhooks.h
++++ b/src/ft/ftremix/ftremixhooks.h
+@@ -93,8 +93,8 @@
+ void ftRemixLankyUpSpecialDamageStatus(FTStruct *fp, s32 *status_id_set, s32 *status_id_var);
+ sb32 ftRemixLankyIsStanceBonus(s32 fkind, s32 end_status_id);
+
+-/* Super Sonic, ftremixssonicusp.c: replaces the proc_interrupt call in ftMainProcUpdateInterrupt */
+-void ftRemixSSonicUSPInterruptPatch(GObj *fighter_gobj, void (*proc_interrupt)(GObj *));
++/* Super Sonic, ftremixssonicusp.c: replaces the proc_update call in ftMainProcUpdateInterrupt */
++void ftRemixSSonicUSPInterruptPatch(GObj *fighter_gobj, void (*proc_update)(GObj *));
+
+ /* Ebisumaru, ftremixebiusp.c: the up special becomes usable again after a hit */
+ void ftRemixEbiUSPRefresh(FTStruct *fp);
+diff --git a/src/ft/ftremix/ssonic/ftremixssonicusp.c b/src/ft/ftremix/ssonic/ftremixssonicusp.c
+--- a/src/ft/ftremix/ssonic/ftremixssonicusp.c
++++ b/src/ft/ftremix/ssonic/ftremixssonicusp.c
+@@ -448,11 +448,11 @@
+
+ /*
+  * Vanilla patch entry, called from ftMainProcUpdateInterrupt in place of its
+- * proc_interrupt call (RAM 0x800E1998, see the notes file). Remix
+- * teleport_cancel_patch_ (SonicSpecial.asm:3595): cancels the interrupt into
+- * the up special, otherwise runs the original interrupt.
++ * proc_update call (RAM 0x800E1998, see the notes file). Remix
++ * teleport_cancel_patch_ (SonicSpecial.asm:3595): cancels the update into
++ * the up special, otherwise runs the original update.
+  */
+-void ftRemixSSonicUSPInterruptPatch(GObj *fighter_gobj, void (*proc_interrupt)(GObj *))
++void ftRemixSSonicUSPInterruptPatch(GObj *fighter_gobj, void (*proc_update)(GObj *))
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+
+@@ -461,7 +461,7 @@
+         ftRemixSSonicUSPAirBeginSetStatus(fighter_gobj);
+         return;
+     }
+-    proc_interrupt(fighter_gobj);
++    proc_update(fighter_gobj);
+ }
+
+ /* Remix address -> port routine for every SSonicUSP routine in the worklist. */

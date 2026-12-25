@@ -1,0 +1,30 @@
+diff --git a/src/ef/efmanager.c b/src/ef/efmanager.c
+--- a/src/ef/efmanager.c
++++ b/src/ef/efmanager.c
+@@ -1,4 +1,5 @@
+ #include <ef/effect.h>
++#include <sys/matrix.h>
+ #include <ft/fighter.h>
+ #include <it/item.h>
+ #include <wp/weapon.h>
+@@ -4166,6 +4167,20 @@
+             scale = (size < 10) ? (((10 - size) * -0.05F) + 1.0F) : (((size - 10) * 0.15F) + 1.0F);
+ 
+             xf->scale.x = xf->scale.y = xf->scale.z = scale;
++#ifdef PORT
++            /* Set-off sparks use a one-shot affine matrix. Capture the spawn
++             * pose before the update process moves xf, even when rollback
++             * skips the first draw. Camera projection remains draw-local. */
++            extern sb32 ftDisplayMainIsMagnifySim(void);
++            if (ftDisplayMainIsMagnifySim() && xf->transform_status == nLBTransformStatusReady && pc->size != 0.0F)
++            {
++                syMatrixTraRotRpyRScaF(&xf->affine,
++                    xf->translate.x, xf->translate.y, xf->translate.z,
++                    xf->rotate.x, xf->rotate.y, xf->rotate.z,
++                    xf->scale.x, xf->scale.y, xf->scale.z);
++                xf->transform_status = nLBTransformStatusFinished;
++            }
++#endif
+         }
+         else pc = efManagerDestroyParticleGObj(pc, effect_gobj);
+     }

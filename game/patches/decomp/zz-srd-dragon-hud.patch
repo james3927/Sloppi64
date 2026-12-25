@@ -1,0 +1,31 @@
+--- a/src/if/ifremixdragonkinghud.c
++++ b/src/if/ifremixdragonkinghud.c
+@@ -14,10 +14,14 @@
+
+ #define IFREMIX_DKHUD_PORT_LAST 3
+
++#ifndef SRD_OVERRIDE_ifRemixDragonKingHudIsOn /* Sloppi64 twin replaces this HUD helper */
+ sb32 ifRemixDragonKingHudIsOn(void)
+ {
+     return ifRemixDragonKingHudRulesIsOn(gmRemixToggle(dragon_king_hud), gSCManagerBattleState->gkind);
+ }
++#else
++extern sb32 ifRemixDragonKingHudIsOn(void);
++#endif
+
+ f32 ifRemixDragonKingHudPickY(f32 vanilla_y, f32 dragon_king_y)
+ {
+@@ -70,9 +74,13 @@
+     *blue = rgb[2];
+ }
+
++#ifndef SRD_OVERRIDE_ifRemixTimerGetDigitsY /* Sloppi64 twin replaces this HUD helper */
+ f32 ifRemixTimerGetDigitsY(void)
+ {
+     return ifRemixDragonKingHudRulesTimerY(ifRemixDragonKingHudIsOn(), gmRemixPanel(INPUT_DISPLAY, IFREMIX_DKHUD_PORT_LAST));
+ }
++#else
++extern f32 ifRemixTimerGetDigitsY(void);
++#endif
+
+ #endif

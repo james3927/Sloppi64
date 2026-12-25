@@ -1,0 +1,42 @@
+--- a/src/ft/ftremix/goemon/ftremixgoemonnsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+@@ -732,6 +732,18 @@
+     ftMainSetStatus(fighter_gobj, target, start_frame, 1.0F, GOEMON_NSP_CONTINUE_FLAGS);
+ }
+ 
++/* The original ground interrupts call separate two-argument transitions.
++ * BSR shares the transition and passes the matching wait status. */
++void srdBsrGoemonNSPGroundTransition(GObj *fighter_gobj, s32 target_action)
++{
++    ftRemixGoemonNSPGroundTransition(fighter_gobj, target_action, nFTRemixGoemonStatusNSPGroundWait);
++}
++
++void srdBsrGoemonNSPKirbyGroundTransition(GObj *fighter_gobj, s32 target_action)
++{
++    ftRemixGoemonNSPGroundTransition(fighter_gobj, target_action, nFTRemixGoemonKirbyStatusNSPGroundWait);
++}
++
+ /* Maps the stick direction (stick_x times the facing) to a walk slot, as ground_interrupt_ does. */
+ static s32 ftRemixGoemonNSPGroundWalkSlot(s32 stick_dir)
+ {
+--- a/src/ft/ftremix/ebi/ftremixebinsp.c
++++ b/src/ft/ftremix/ebi/ftremixebinsp.c
+@@ -356,6 +356,18 @@
+     f32 start_frame = ftRemixEbiNSPCycleStartFrame(fighter_gobj, target, wait_status);
+ 
+     ftMainSetStatus(fighter_gobj, target, start_frame, 1.0F, EBI_NSP_WALK_TRANSITION_FLAGS);
++}
++
++/* The original ground interrupts call separate two-argument transitions.
++ * BSR shares the transition and passes the matching wait status. */
++void srdBsrEbiNSPGroundTransition(GObj *fighter_gobj, s32 target_action)
++{
++    ftRemixEbiNSPGroundTransition(fighter_gobj, target_action, nFTRemixEbiStatusNSPGroundWait);
++}
++
++void srdBsrEbiNSPKirbyGroundTransition(GObj *fighter_gobj, s32 target_action)
++{
++    ftRemixEbiNSPGroundTransition(fighter_gobj, target_action, nFTRemixEbiKirbyStatusNSPGroundWait);
+ }
+ 
+ /* Maps the stick direction (stick_x times the facing) to a walk slot, as ground_interrupt_ does. */

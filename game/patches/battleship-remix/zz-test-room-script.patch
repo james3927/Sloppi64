@@ -1,0 +1,36 @@
+diff --git a/port/port_input_script.cpp b/port/port_input_script.cpp
+index 48f72a9..5fa1d40 100644
+--- a/port/port_input_script.cpp
++++ b/port/port_input_script.cpp
+@@ -136,6 +136,13 @@ static bool onlineOnly()
+     return cached != 0;
+ }
+ 
++/* With SSB64_INPUT_SCRIPT_BATTLE_ONLY=1 as well, the inputs submitted during a battle count: rooms run no online session
++ * between battles, and counting host frames there made scripts drift by hundreds of ticks (tools/regress). */
++static bool onlineScriptRuns()
++{
++    return battleOnly() ? (port_scene_is_vs_battle() != 0) : (syNetGekkoOnlineActive() != 0);
++}
++
+ extern "C" void port_input_script_tick(void)
+ {
+     if (battleOnly() && port_scene_is_vs_battle() == 0) {
+@@ -149,7 +156,7 @@ extern "C" void port_input_script_tick(void)
+ 
+ extern "C" void port_input_script_online_step(void)
+ {
+-    if (onlineOnly() && syNetGekkoOnlineActive() != 0) {
++    if (onlineOnly() && onlineScriptRuns()) {
+         sFrame++;
+     }
+ }
+@@ -160,7 +167,7 @@ extern "C" int port_input_script_override(int port, unsigned short *button, sign
+     if (battleOnly() && port_scene_is_vs_battle() == 0) {
+         return 0;
+     }
+-    if (onlineOnly() && syNetGekkoOnlineActive() == 0) {
++    if (onlineOnly() && !onlineScriptRuns()) {
+         return 0;
+     }
+     for (const ScriptLine &line : sLines) {

@@ -1,0 +1,181 @@
+diff --git a/src/ef/efmanager.c b/src/ef/efmanager.c
+--- a/src/ef/efmanager.c
++++ b/src/ef/efmanager.c
+@@ -6156,11 +6156,26 @@
+ {
+     DObj *dobj = DObjGetStruct(effect_gobj)->child;
+ 
++#ifndef SRD_OVERRIDE_rmxSizeArwingUpdateRoutineUpdate /* Sloppi64 twin replaces this site */
+     gcPlayAnimAll(effect_gobj);
+ 
+ #ifdef REGION_REMIX
+     ftRemixSizeEntryArwingUpdate(effect_gobj);
+ #endif
++#else
++    extern void rmxSizeArwingUpdateRoutineUpdate(GObj *);
++    GObj *owner = efGetStruct(effect_gobj)->fighter_gobj;
++    if (owner != NULL && ftGetStruct(owner)->player < GMCOMMON_PLAYERS_MAX)
++    {
++        rmxSizeArwingUpdateRoutineUpdate(effect_gobj);
++    }
++    else
++    {
++        gcPlayAnimAll(effect_gobj);
++    }
++#endif
++/* Preserve __LINE__ arguments to portRelocResolvePointerDebug below. */
++#line 6164
+ 
+     if (dobj->anim_frame <= 0.0F)
+     {
+diff --git a/src/ft/ftremix/ftremixsizeentrygfx.c b/src/ft/ftremix/ftremixsizeentrygfx.c
+--- a/src/ft/ftremix/ftremixsizeentrygfx.c
++++ b/src/ft/ftremix/ftremixsizeentrygfx.c
+@@ -25,6 +25,7 @@
+ extern EFDesc dEFManagerLinkEntryWaveEffectDesc;
+ extern EFDesc dEFManagerLinkEntryBeamEffectDesc;
+ 
++#ifndef SRD_OVERRIDE_rmxSizeEntryGfxUpdateRoutine
+ /** Multiplies the three scale axes of a joint by the multiplier. */
+ static void ftRemixSizeEntryMulJointScale(DObj *joint, f32 multiplier)
+ {
+@@ -32,6 +33,7 @@
+     joint->scale.vec.f.y *= multiplier;
+     joint->scale.vec.f.z *= multiplier;
+ }
++#endif
+ 
+ /** Sets the three scale axes of a joint to the multiplier. */
+ static void ftRemixSizeEntrySetJointScale(DObj *joint, f32 multiplier)
+@@ -46,6 +48,7 @@
+  * (efManagerNoStructProcUpdate), then the three scale axes of the top joint times the multiplier, and for Banjo the z
+  * offset of the top joint as well. The owner is private to the effect's root DObj.
+  */
++#ifndef SRD_OVERRIDE_rmxSizeEntryGfxUpdateRoutine /* Sloppi64 twin replaces this site */
+ static void ftRemixSizeEntryGroundGfxProcUpdate(GObj *effect_gobj)
+ {
+     DObj *top_joint = DObjGetStruct(effect_gobj);
+@@ -67,6 +70,24 @@
+     }
+     ftRemixSizeEntryMulJointScale(top_joint, multiplier);
+ }
++#else
++extern void rmxSizeEntryGfxUpdateRoutine(GObj *);
++#define ftRemixSizeEntryGroundGfxProcUpdate rmxSizeEntryGfxUpdateRoutine
++
++/* Zero means the effect was ejected and the twin must not read the owner. */
++int srdBsrSizeEntryAnimate(GObj *effect_gobj)
++{
++    DObj *top_joint = DObjGetStruct(effect_gobj);
++    gcPlayAnimAll(effect_gobj);
++    if (effect_gobj->anim_frame <= 0.0F)
++    {
++        top_joint->user_data.p = NULL;
++        gcEjectGObj(effect_gobj);
++        return 0;
++    }
++    return ((FTStruct *)top_joint->user_data.p)->player < GMCOMMON_PLAYERS_MAX;
++}
++#endif
+ 
+ /**
+  * Update of the Goemon and Ebisumaru entry beam, Size.asm entry.gfx_.scaled_render_routine_: the x and z scale of the top
+diff --git a/src/gm/gmcamera.c b/src/gm/gmcamera.c
+--- a/src/gm/gmcamera.c
++++ b/src/gm/gmcamera.c
+@@ -317,7 +317,26 @@
+             }
+ #ifdef REGION_REMIX
+             /* Size.asm adjust_camera_center_point_._1 (RAM 0x8010BD78) */
++#ifndef SRD_OVERRIDE_rmxSizeAdjustCameraCenter /* Sloppi64 twin replaces this site */
+             cams[players_num].target_pos.y += ftRemixSizeScaleValue(fp, fp->attr->cam_offset_y);
++#else
++            {
++                typedef struct RmxCameraCenter
++                {
++                    f32 offset_y;
++                    f32 multiplier;
++                    u32 table_offset;
++                } RmxCameraCenter;
++                extern void rmxSizeAdjustCameraCenter(const FTStruct *, RmxCameraCenter *);
++                RmxCameraCenter center = { fp->attr->cam_offset_y, 1.0F, 0 };
++
++                if (fp->player < GMCOMMON_PLAYERS_MAX)
++                {
++                    rmxSizeAdjustCameraCenter(fp, &center);
++                }
++                cams[players_num].target_pos.y += center.offset_y;
++            }
++#endif
+ #else
+             cams[players_num].target_pos.y += fp->attr->cam_offset_y;
+ #endif
+diff --git a/src/ft/ftcommon/ftcommonwalldamage.c b/src/ft/ftcommon/ftcommonwalldamage.c
+--- a/src/ft/ftcommon/ftcommonwalldamage.c
++++ b/src/ft/ftcommon/ftcommonwalldamage.c
+@@ -33,7 +33,25 @@
+     f32 knockback;
+ 
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_t136_size_wall_bounce /* Sloppi64 twin replaces this site */
+     ftRemixSizeAttachGroundGfx(efManagerImpactWaveMakeEffect(pos, SYVECTOR_AXIS_Z, syUtilsArcTan2(-angle->x, angle->y)), fighter_gobj);
++#else
++    {
++        typedef struct T136WallBounce
++        {
++            GObj *(*create)(Vec3f *, s32, f32);
++            FTStruct *player;
++            void (*assign)(GObj *, GObj *);
++        } T136WallBounce;
++        extern void t136_size_wall_bounce(T136WallBounce *, FTStruct *);
++        T136WallBounce hook;
++        GObj *effect;
++
++        t136_size_wall_bounce(&hook, fp);
++        effect = hook.create(pos, SYVECTOR_AXIS_Z, syUtilsArcTan2(-angle->x, angle->y));
++        hook.assign(effect, hook.player != NULL ? hook.player->fighter_gobj : NULL);
++    }
++#endif
+ #else
+     efManagerImpactWaveMakeEffect(pos, SYVECTOR_AXIS_Z, syUtilsArcTan2(-angle->x, angle->y));
+ #endif
+diff --git a/src/ft/ftremix/ftremixsizemovefx.c b/src/ft/ftremix/ftremixsizemovefx.c
+--- a/src/ft/ftremix/ftremixsizemovefx.c
++++ b/src/ft/ftremix/ftremixsizemovefx.c
+@@ -113,8 +113,10 @@
+ void ftRemixSizeFalconKickProcUpdate(GObj *effect_gobj)
+ {
+     EFStruct *ep = efGetStruct(effect_gobj);
++#ifndef SRD_OVERRIDE_t143_size_falcon_kick_apply
+     DObj *second_joint;
+     f32 multiplier;
++#endif
+ 
+     efManagerNoEjectProcUpdate(effect_gobj);
+ 
+@@ -122,6 +124,7 @@
+     {
+         return;
+     }
++#ifndef SRD_OVERRIDE_t143_size_falcon_kick_apply /* Sloppi64 twin replaces this site */
+     multiplier = ftRemixSizeGetMultiplier(ftGetStruct(ep->fighter_gobj)->player);
+     second_joint = DObjGetStruct(effect_gobj)->child;
+ 
+@@ -129,6 +132,17 @@
+     second_joint->scale.vec.f.y *= multiplier;
+     second_joint->scale.vec.f.z *= multiplier;
+     second_joint->translate.vec.f.z = FTREMIX_SIZE_FALCON_KICK_Z * multiplier;
++#else
++    extern void t143_size_falcon_kick_apply(GObj *, GObj *);
++    if (ftGetStruct(ep->fighter_gobj)->player < GMCOMMON_PLAYERS_MAX)
++    {
++        t143_size_falcon_kick_apply(effect_gobj, ep->fighter_gobj);
++    }
++    else
++    {
++        DObjGetStruct(effect_gobj)->child->translate.vec.f.z = FTREMIX_SIZE_FALCON_KICK_Z;
++    }
++#endif
+ }
+ 
+ #endif

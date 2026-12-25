@@ -1,0 +1,137 @@
+--- a/src/ft/ftremix/peach/ftremixpeach.c
++++ b/src/ft/ftremix/peach/ftremixpeach.c
+@@ -15,4 +15,5 @@
+ #include <it/item.h>
+ #include <it/itmain.h>
++#include <it/itremix/itremixpickupskip.h>
+ #include <it/itcommon/itsword.h>
+ #include <it/itcommon/itbombhei.h>
+@@ -424,9 +425,12 @@
+ }
+
+-/* Direct spawns skip the spawn gfx, which is what Item.skip_item_spawn_gfx_ does in Remix. */
++/* PeachSpecial.asm create_and_assign_item_ skips the pickup swirl and keeps the pickup sound. */
+ static void ftRemixPeachDSPCreateAndAssignItem(GObj *fighter_gobj)
+ {
+     Vec3f vel = { 0.0F, 0.0F, 0.0F };
+-    GObj *item_gobj = ftRemixPeachDSPMakePulledItem(fighter_gobj, &DObjGetStruct(fighter_gobj)->translate.vec.f, &vel);
++    GObj *item_gobj;
++
++    itRemixPickupSkipSetGfx(TRUE);
++    item_gobj = ftRemixPeachDSPMakePulledItem(fighter_gobj, &DObjGetStruct(fighter_gobj)->translate.vec.f, &vel);
+
+     if (item_gobj != NULL)
+@@ -434,4 +438,5 @@
+         itMainSetFighterHold(item_gobj, fighter_gobj);
+     }
++    itRemixPickupSkipSetGfx(FALSE);
+ }
+
+--- a/src/ft/ftremix/marina/ftremixmarinadsp.c
++++ b/src/ft/ftremix/marina/ftremixmarinadsp.c
+@@ -17,4 +17,5 @@
+ #include <it/item.h>
+ #include <it/itmain.h>
++#include <it/itremix/itremixpickupskip.h>
+ #include <it/itremix/itremixgem.h>
+ #include <it/itremix/itremixshuriken.h>
+@@ -524,6 +525,5 @@
+ }
+
+-/* create_and_assign_clanpot_item_: spawns the item at Marina's position and holds it. Direct
+- * spawns skip the spawn gfx, which is what Item.skip_item_spawn_gfx_ does in Remix. */
++/* MarinaSpecial.asm create_and_assign_clanpot_item_ skips the pickup swirl and keeps the pickup sound. */
+ static void ftRemixMarinaDSPCreateAndAssignClanpotItem(GObj *fighter_gobj)
+ {
+@@ -536,4 +536,5 @@
+         return;
+     }
++    itRemixPickupSkipSetGfx(TRUE);
+     item_gobj = ftRemixMarinaDSPMakeClanpotItem(fighter_gobj, ftRemixMarinaDSPPassiveVars(fp)->charge_level, &DObjGetStruct(fighter_gobj)->translate.vec.f, &vel);
+
+@@ -542,4 +543,5 @@
+         itMainSetFighterHold(item_gobj, fighter_gobj);
+     }
++    itRemixPickupSkipSetGfx(FALSE);
+ }
+
+--- a/src/it/itmain.c
++++ b/src/it/itmain.c
+@@ -574,5 +574,5 @@
+ #ifdef REGION_REMIX
+     /* Item.asm skip_item_spawn_gfx_._pickup (0x80172DB8) */
+-    if (itRemixPickupSkipIsActive() == FALSE)
++    if (itRemixPickupSkipGfxIsActive() == FALSE)
+ #endif
+     efManagerItemGetSwirlProcUpdate(&pos);
+@@ -603,5 +603,5 @@
+ #ifdef REGION_REMIX
+         /* Item.asm skip_item_pickup_sound_ (0x80172E10) */
+-        if (itRemixPickupSkipIsActive() == FALSE)
++        if (itRemixPickupSkipSoundIsActive() == FALSE)
+ #endif
+         func_800269C0_275C0(nSYAudioFGMItemGet);
+--- a/src/it/itremix/itremixpickupskip.c
++++ b/src/it/itremix/itremixpickupskip.c
+@@ -1,7 +1,5 @@
+ /**
+  * itremixpickupskip.c - Smash Remix Item.asm skip_item_spawn_gfx_._pickup (0x80172DB8) and skip_item_pickup_sound_
+- * (0x80172E10): while the flag is set, itMainSetFighterHold creates no pickup swirl and plays no item-get sound.
+- * create_and_assign_item_ sets both flags (it always passes the same value for the two) around the pickup and clears
+- * them afterwards, so the port keeps one flag.
++ * (0x80172E10). Item.asm sets both flags for Start With and Taunt Item. Peach and Marina set only the graphics flag.
+  */
+
+@@ -10,14 +8,26 @@
+ #include "it/itremix/itremixpickupskip.h"
+
+-static sb32 sITRemixPickupIsSkipped = FALSE;
++static sb32 sITRemixPickupSkipGfx = FALSE;
++static sb32 sITRemixPickupSkipSound = FALSE;
+
+ void itRemixPickupSkipSet(sb32 is_skip)
+ {
+-    sITRemixPickupIsSkipped = is_skip;
++    sITRemixPickupSkipGfx = is_skip;
++    sITRemixPickupSkipSound = is_skip;
+ }
+
+-sb32 itRemixPickupSkipIsActive(void)
++void itRemixPickupSkipSetGfx(sb32 is_skip)
+ {
+-    return sITRemixPickupIsSkipped;
++    sITRemixPickupSkipGfx = is_skip;
++}
++
++sb32 itRemixPickupSkipGfxIsActive(void)
++{
++    return sITRemixPickupSkipGfx;
++}
++
++sb32 itRemixPickupSkipSoundIsActive(void)
++{
++    return sITRemixPickupSkipSound;
+ }
+
+--- a/src/it/itremix/itremixpickupskip.h
++++ b/src/it/itremix/itremixpickupskip.h
+@@ -3,6 +3,5 @@
+
+ /*
+- * Smash Remix Item.asm skip_item_spawn_gfx_._pickup and skip_item_pickup_sound_: a flag that makes itMainSetFighterHold
+- * skip the pickup swirl and the item-get sound for an item handed to a fighter (Start With, Taunt Item).
++ * Item.asm skip_item_spawn_gfx_._pickup and skip_item_pickup_sound_ use separate flags in itMainSetFighterHold.
+  */
+
+@@ -12,6 +11,9 @@
+ void itRemixPickupSkipSet(sb32 is_skip);
+
+-/** TRUE while itMainSetFighterHold must skip the pickup swirl and the item-get sound. */
+-sb32 itRemixPickupSkipIsActive(void);
++/** The special moves of Peach and Marina change only Item.skip_item_spawn_gfx_.flag. */
++void itRemixPickupSkipSetGfx(sb32 is_skip);
++
++sb32 itRemixPickupSkipGfxIsActive(void);
++sb32 itRemixPickupSkipSoundIsActive(void);
+
+ #endif

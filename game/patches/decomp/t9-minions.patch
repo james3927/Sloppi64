@@ -1,0 +1,57 @@
+diff --git a/src/it/itremix/itremixwaddledee.c b/src/it/itremix/itremixwaddledee.c
+--- a/src/it/itremix/itremixwaddledee.c
++++ b/src/it/itremix/itremixwaddledee.c
+@@ -432,4 +432,8 @@
+ static void itRemixWaddleDeeBeginMain(GObj *item_gobj)
+ {
++#ifdef SRD_OVERRIDE_rmxItemWaddleDeeMinionBeginMain
++    extern void rmxItemWaddleDeeMinionBeginMain(GObj *);
++    rmxItemWaddleDeeMinionBeginMain(item_gobj);
++#else
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+@@ -440,5 +444,13 @@
+     itLinkBombCommonSetHitStatusNormal(item_gobj);
+     itMainSetStatus(item_gobj, sITRemixWaddleDeeStatusDescs, nITRemixWaddleDeeStatusAerial);
+-}
++#endif
++}
++#ifdef SRD_OVERRIDE_rmxItemWaddleDeeMinionBeginMain
++ITStatusDesc *srdWaddleDeeStatuses(void)
++{
++    return sITRemixWaddleDeeStatusDescs;
++}
++#endif
++
+ 
+ /** WaddleDee.minion_landing_initial_: plays the step sfx and enters the landing state. */
+@@ -498,4 +510,8 @@
+ static void itRemixWaddleDeeGroundMoveInitial(GObj *item_gobj, sb32 is_right)
+ {
++#ifdef SRD_OVERRIDE_rmxItemWaddleDeeGroundMoveInitial
++    extern void rmxItemWaddleDeeGroundMoveInitial(GObj *, u8);
++    rmxItemWaddleDeeGroundMoveInitial(item_gobj, (u8)(is_right != FALSE));
++#else
+     ITStruct *ip = itGetStruct(item_gobj);
+     DObj *dobj = DObjGetStruct(item_gobj);
+@@ -511,4 +527,5 @@
+     ip->physics.vel_air.x = -ITREMIX_WADDLEDEE_GROUND_SPEED;
+     dobj->dv = itGetPData(ip, ITREMIX_WADDLEDEE_ANIM_BASE, ITREMIX_WADDLEDEE_ANIM_LEFT);
++#endif
+ }
+ 
+@@ -699,4 +716,8 @@
+ static sb32 itRemixWaddleDeeMinionDetectCollision(MPCollData *coll_data, GObj *item_gobj, u32 coll_flags)
+ {
++#ifdef SRD_OVERRIDE_rmxWaddleDeeMinionDetectCollision
++    extern sb32 rmxWaddleDeeMinionDetectCollision(MPCollData *, GObj *, u32);
++    return rmxWaddleDeeMinionDetectCollision(coll_data, item_gobj, coll_flags);
++#else
+     if (mpProcessCheckTestLWallCollisionAdjNew(coll_data) != FALSE)
+     {
+@@ -720,4 +741,5 @@
+     }
+     return (coll_data->mask_curr & coll_flags) != 0;
++#endif
+ }
+ 

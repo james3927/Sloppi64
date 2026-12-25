@@ -1,0 +1,364 @@
+diff --git a/port/ux/ux_settings.cpp b/port/ux/ux_settings.cpp
+new file mode 100644
+--- /dev/null
++++ b/port/ux/ux_settings.cpp
+@@ -0,0 +1,359 @@
++/**
++ * ux_settings.cpp - CONTROLS / VIDEO / SOUND rows for the in-game Sloppi options pages (menu work, 20 Dec 2026).
++ *
++ * PR #41 took the ESC port menu away from players; these pages bring its player settings back in the Smash 64
++ * style. The menu (decomp/src/mn/mncommon/mnnetplay.c) draws the rows and
++ * calls the C API at the bottom. Each setting is applied and saved the way port/gui/PortMenu.cpp does it.
++ */
++#include <libultraship/libultraship.h>
++#include <ship/Context.h>
++#include <ship/window/Window.h>
++#include <ship/controller/controldeck/ControlDeck.h>
++#include <ship/controller/controldevice/controller/Controller.h>
++#include <ship/controller/controldevice/controller/ControllerButton.h>
++#include <ship/controller/controldevice/controller/ControllerStick.h>
++
++#include "../input/raphnet_raw.h"
++#include "../interpolation/frame_interpolation.h"
++#include "../port_log.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <string>
++#include <vector>
++
++namespace {
++
++enum Page { kControls = 0, kVideo = 1, kSound = 2 };
++
++/* ---- Controls (port 1) ---- */
++struct ButtonRow { const char *label; uint16_t bitmask; };
++const ButtonRow kButtons[] = {
++    { "A", 0x8000 },        { "B", 0x4000 },         { "Z", 0x2000 },          { "START", 0x1000 },
++    { "L", 0x0020 },        { "R", 0x0010 },         { "C-UP", 0x0008 },       { "C-DOWN", 0x0004 },
++    { "C-LEFT", 0x0002 },   { "C-RIGHT", 0x0001 },   { "D-PAD UP", 0x0800 },   { "D-PAD DOWN", 0x0400 },
++    { "D-PAD LEFT", 0x0200 }, { "D-PAD RIGHT", 0x0100 },
++};
++constexpr int kButtonCount = sizeof(kButtons) / sizeof(kButtons[0]);
++const struct { const char *label; Ship::Direction dir; } kStick[] = {
++    { "STICK UP", Ship::UP }, { "STICK DOWN", Ship::DOWN }, { "STICK LEFT", Ship::LEFT }, { "STICK RIGHT", Ship::RIGHT },
++};
++constexpr int kStickCount = 4;
++enum ControlExtra { kRowDeadzone = kButtonCount + kStickCount, kRowAdapter, kRowReset, kControlRows };
++constexpr int32_t kCaptureBlockId = 0x55580001; /* "UX" capture: game input blocked while waiting */
++constexpr int kCaptureDelayFrames = 20;          /* let go of the A that started the capture */
++constexpr int kCaptureTimeoutFrames = 60 * 6;
++
++struct Capture {
++    int row = -1;
++    int frames = 0;
++    std::vector<std::string> before; /* mapping ids to drop once the new one is in */
++} gCapture;
++
++std::shared_ptr<Ship::ControlDeck> Deck() { return Ship::Context::GetInstance()->GetControlDeck(); }
++std::shared_ptr<Ship::Controller> Pad() { return Deck()->GetControllerByPort(0); }
++std::shared_ptr<Ship::Window> Win() { return Ship::Context::GetInstance()->GetWindow(); }
++
++/* Upper case, ASCII only: the N64 menu font has no glyphs for pad symbols such as the Start/Menu icon. */
++std::string Upper(const std::string &s) {
++    std::string out;
++    for (unsigned char c : s)
++        if (c >= 0x20 && c < 0x7F) out += (char)std::toupper(c);
++    while (!out.empty() && out.back() == ' ') out.pop_back();
++    return out;
++}
++
++template <typename Map> std::string Describe(const Map &mappings) {
++    std::string out;
++    int n = 0;
++    for (auto &[id, m] : mappings) {
++        const std::string name = Upper(m->GetPhysicalInputName());
++        if (name.empty()) continue;
++        if (n++ == 2) { out += " +"; break; }
++        if (!out.empty()) out += " / ";
++        out += name;
++    }
++    return out.empty() ? "-" : Upper(out);
++}
++
++std::vector<std::string> CurrentIds(int row) {
++    std::vector<std::string> ids;
++    if (row < kButtonCount) {
++        for (auto &[id, m] : Pad()->GetButton(kButtons[row].bitmask)->GetAllButtonMappings()) ids.push_back(id);
++    } else {
++        for (auto &[id, m] : Pad()->GetLeftStick()->GetAllAxisDirectionMappingByDirection(kStick[row - kButtonCount].dir))
++            ids.push_back(id);
++    }
++    return ids;
++}
++
++int gHoldFrames = 0; /* keep game input blocked a little after a capture, as LUS's input editor does */
++
++void EndCapture() {
++    gCapture.row = -1;
++    gHoldFrames = 20;
++}
++
++const char *kAdapterNames[] = { "AUTO", "OFF", "ON" }; /* raphnet modes -1, 0, 1 */
++
++/* ---- Video ---- */
++enum VideoRow { kFullscreen, kWindowedFs, kResolution, kVsync, kFrameRate, kMsaa, kVideoRowCount };
++std::vector<int> VideoRows() {
++    std::vector<int> rows = { kFullscreen };
++    auto w = Win();
++    if (w && w->SupportsWindowedFullscreen()) rows.push_back(kWindowedFs);
++    rows.push_back(kResolution);
++    if (w && w->CanDisableVerticalSync()) rows.push_back(kVsync);
++    rows.push_back(kFrameRate);
++    rows.push_back(kMsaa);
++    return rows;
++}
++const int kFpsSteps[] = { 0, 120, 180, 240 };
++const int kMsaaSteps[] = { 1, 2, 4, 8 };
++
++template <typename T, size_t N> int StepIndex(const T (&steps)[N], T value) {
++    for (size_t i = 0; i < N; ++i) if (steps[i] == value) return (int)i;
++    return 0;
++}
++
++/* ---- Sound ---- */
++const struct { const char *label; const char *cvar; } kVolumes[] = {
++    { "MASTER VOLUME", "gSettings.Audio.MasterVolume" }, { "MUSIC", "gSettings.Audio.MusicVolume" },
++    { "EFFECTS", "gSettings.Audio.SFXVolume" },          { "VOICES", "gSettings.Audio.VoiceVolume" },
++};
++constexpr int kSoundRows = 5; /* four volumes + mute on focus loss */
++
++std::string gValue; /* the last value string handed to C */
++
++} // namespace
++
++extern "C" {
++
++int ux_opt_count(int page) {
++    switch (page) {
++    case kControls: return kControlRows;
++    case kVideo: return (int)VideoRows().size();
++    case kSound: return kSoundRows;
++    default: return 0;
++    }
++}
++
++const char *ux_opt_label(int page, int row) {
++    if (page == kControls) {
++        if (row < kButtonCount) return kButtons[row].label;
++        if (row < kButtonCount + kStickCount) return kStick[row - kButtonCount].label;
++        if (row == kRowDeadzone) return "STICK DEADZONE";
++        if (row == kRowAdapter) return "N64 ADAPTER (RAPHNET)";
++        return "RESET TO DEFAULTS";
++    }
++    if (page == kVideo) {
++        static const char *kLabels[kVideoRowCount] = { "FULLSCREEN", "WINDOWED FULLSCREEN", "RESOLUTION", "VSYNC",
++                                                       "FRAME RATE", "ANTI-ALIASING" };
++        auto rows = VideoRows();
++        return (row >= 0 && row < (int)rows.size()) ? kLabels[rows[row]] : "";
++    }
++    if (page == kSound) return (row < 4) ? kVolumes[row].label : "MUTE WHEN UNFOCUSED";
++    return "";
++}
++
++const char *ux_opt_value(int page, int row) {
++    char buf[64];
++    gValue.clear();
++    if (page == kControls) {
++        if (row < kButtonCount) gValue = Describe(Pad()->GetButton(kButtons[row].bitmask)->GetAllButtonMappings());
++        else if (row < kButtonCount + kStickCount)
++            gValue = Describe(Pad()->GetLeftStick()->GetAllAxisDirectionMappingByDirection(kStick[row - kButtonCount].dir));
++        else if (row == kRowDeadzone) {
++            std::snprintf(buf, sizeof(buf), "%d%%", (int)Pad()->GetLeftStick()->GetDeadzonePercentage());
++            gValue = buf;
++        } else if (row == kRowAdapter) gValue = kAdapterNames[std::clamp(raphnet::mode() + 1, 0, 2)];
++        else gValue = "PRESS A";
++    } else if (page == kVideo) {
++        auto rows = VideoRows();
++        if (row < 0 || row >= (int)rows.size()) return "";
++        auto w = Win();
++        switch (rows[row]) {
++        case kFullscreen: gValue = (w && w->IsFullscreen()) ? "ON" : "OFF"; break;
++        case kWindowedFs: gValue = CVarGetInteger("gSdlWindowedFullscreen", 0) ? "ON" : "OFF"; break;
++        case kResolution:
++            std::snprintf(buf, sizeof(buf), "%d%%", (int)std::lround(CVarGetFloat("gInternalResolution", 1.0f) * 100.0f));
++            gValue = buf;
++            break;
++        case kVsync: gValue = CVarGetInteger("gVsyncEnabled", 1) ? "ON" : "OFF"; break;
++        case kFrameRate: {
++            if (CVarGetInteger("gEnhancedFpsMatchDisplay", 0)) gValue = "MATCH DISPLAY";
++            else {
++                int fps = CVarGetInteger("gEnhancedFps", 0);
++                std::snprintf(buf, sizeof(buf), "%d FPS", fps == 0 ? 60 : fps);
++                gValue = buf;
++            }
++            break;
++        }
++        case kMsaa: {
++            int m = CVarGetInteger("gMSAAValue", 1);
++            if (m <= 1) gValue = "OFF";
++            else { std::snprintf(buf, sizeof(buf), "%dX", m); gValue = buf; }
++            break;
++        }
++        }
++    } else if (page == kSound) {
++        if (row < 4) {
++            std::snprintf(buf, sizeof(buf), "%d%%", (int)std::lround(CVarGetFloat(kVolumes[row].cvar, 1.0f) * 100.0f));
++            gValue = buf;
++        } else gValue = CVarGetInteger("gSettings.FocusControl.MuteOnFocusLoss", 0) ? "ON" : "OFF";
++    }
++    return gValue.c_str();
++}
++
++const char *ux_opt_help(int page, int row) {
++    if (page == kControls) {
++        if (row < kButtonCount + kStickCount) return "A: MAP A NEW KEY OR BUTTON (PLAYER 1)";
++        if (row == kRowDeadzone) return "HOW FAR THE STICK MOVES BEFORE IT COUNTS";
++        if (row == kRowAdapter) return "RAPHNET N64 ADAPTER: AUTO FINDS IT WHEN PLUGGED IN";
++        return "A: PUT BACK THE DEFAULT KEYBOARD AND PAD BUTTONS";
++    }
++    if (page == kVideo) {
++        auto rows = VideoRows();
++        if (row >= 0 && row < (int)rows.size()) {
++            switch (rows[row]) {
++            case kFullscreen: return "F11 ALSO SWITCHES FULLSCREEN";
++            case kResolution: return "HIGHER IS SHARPER, LOWER IS FASTER";
++            case kFrameRate: return "SMOOTHER MOTION; THE GAME STILL RUNS AT 60";
++            default: return "";
++            }
++        }
++    }
++    return "";
++}
++
++void ux_opt_change(int page, int row, int dir) {
++    if (page == kControls) {
++        if (row == kRowDeadzone) {
++            auto stick = Pad()->GetLeftStick();
++            stick->SetDeadzone((uint8_t)std::clamp((int)stick->GetDeadzonePercentage() + dir * 5, 0, 50));
++        } else if (row == kRowAdapter) {
++            int next = ((raphnet::mode() + 1) + dir + 3) % 3; /* AUTO, OFF, ON */
++            raphnet::set_mode(next - 1);
++        }
++        return;
++    }
++    if (page == kVideo) {
++        auto rows = VideoRows();
++        if (row < 0 || row >= (int)rows.size()) return;
++        auto w = Win();
++        switch (rows[row]) {
++        case kFullscreen:
++            if (w) w->SetFullscreen(!w->IsFullscreen());
++            break;
++        case kWindowedFs: {
++            CVarSetInteger("gSdlWindowedFullscreen", CVarGetInteger("gSdlWindowedFullscreen", 0) ? 0 : 1);
++            if (w && w->IsFullscreen()) { w->SetFullscreen(false); w->SetFullscreen(true); }
++            break;
++        }
++        case kResolution: {
++            float v = std::clamp(CVarGetFloat("gInternalResolution", 1.0f) + dir * 0.25f, 0.5f, 2.0f);
++            CVarSetFloat("gInternalResolution", v);
++            if (w) w->SetResolutionMultiplier(v);
++            break;
++        }
++        case kVsync: CVarSetInteger("gVsyncEnabled", CVarGetInteger("gVsyncEnabled", 1) ? 0 : 1); break;
++        case kFrameRate: {
++            /* 60, 120, 180, 240, MATCH DISPLAY */
++            int idx = CVarGetInteger("gEnhancedFpsMatchDisplay", 0) ? 4 : StepIndex(kFpsSteps, CVarGetInteger("gEnhancedFps", 0));
++            idx = (idx + dir + 5) % 5;
++            CVarSetInteger("gEnhancedFpsMatchDisplay", idx == 4 ? 1 : 0);
++            if (idx < 4) CVarSetInteger("gEnhancedFps", kFpsSteps[idx]);
++            portInterpApplyConfig();
++            break;
++        }
++        case kMsaa: {
++            int idx = (StepIndex(kMsaaSteps, CVarGetInteger("gMSAAValue", 1)) + dir + 4) % 4;
++            CVarSetInteger("gMSAAValue", kMsaaSteps[idx]);
++            if (w) w->SetMsaaLevel(kMsaaSteps[idx]);
++            break;
++        }
++        }
++        CVarSave();
++        return;
++    }
++    if (page == kSound) {
++        if (row < 4) CVarSetFloat(kVolumes[row].cvar, std::clamp(CVarGetFloat(kVolumes[row].cvar, 1.0f) + dir * 0.1f, 0.0f, 1.0f));
++        else CVarSetInteger("gSettings.FocusControl.MuteOnFocusLoss", CVarGetInteger("gSettings.FocusControl.MuteOnFocusLoss", 0) ? 0 : 1);
++        CVarSave();
++    }
++}
++
++void ux_opt_activate(int page, int row) {
++    if (page == kControls) {
++        if (row < kButtonCount + kStickCount) {
++            gCapture.row = row;
++            gCapture.frames = 0;
++            gCapture.before = CurrentIds(row);
++            Deck()->BlockGameInput(kCaptureBlockId);
++            port_log("SSB64 UX: remap capture started for %s\n", ux_opt_label(page, row));
++            return;
++        }
++        if (row == kRowReset) {
++            auto pad = Pad();
++            pad->ClearAllMappings();
++            pad->AddDefaultMappings(Ship::PhysicalDeviceType::Keyboard);
++            pad->AddDefaultMappings(Ship::PhysicalDeviceType::SDLGamepad);
++            return;
++        }
++        ux_opt_change(page, row, 1);
++        return;
++    }
++    ux_opt_change(page, row, 1); /* A acts like RIGHT on value rows */
++}
++
++int ux_opt_capturing(void) { return (gCapture.row >= 0 || gHoldFrames > 0) ? 1 : 0; }
++
++void ux_opt_cancel_capture(void) {
++    if (gCapture.row >= 0) EndCapture();
++}
++
++/* Once per menu frame: poll the raw press for the row being remapped. The new mapping replaces the old ones. */
++void ux_opt_tick(void) {
++    if (gCapture.row < 0) {
++        if (gHoldFrames > 0 && --gHoldFrames == 0) Deck()->UnblockGameInput(kCaptureBlockId);
++        return;
++    }
++    Deck()->BlockGameInput(kCaptureBlockId);
++    if (++gCapture.frames < kCaptureDelayFrames) return;
++    if (gCapture.frames > kCaptureTimeoutFrames) {
++        port_log("SSB64 UX: remap capture timed out\n");
++        EndCapture();
++        return;
++    }
++    const int row = gCapture.row;
++    bool done;
++    if (row < kButtonCount) done = Pad()->GetButton(kButtons[row].bitmask)->AddOrEditButtonMappingFromRawPress(kButtons[row].bitmask, "");
++    else done = Pad()->GetLeftStick()->AddOrEditAxisDirectionMappingFromRawPress(kStick[row - kButtonCount].dir, "");
++    if (!done) return;
++    /* The new mapping replaces the old ones on the same kind of device only (a new key keeps the pad's button). */
++    if (row < kButtonCount) {
++        auto btn = Pad()->GetButton(kButtons[row].bitmask);
++        auto all = btn->GetAllButtonMappings();
++        int newType = -1;
++        for (auto &[id, m] : all)
++            if (std::find(gCapture.before.begin(), gCapture.before.end(), id) == gCapture.before.end())
++                newType = (int)m->GetPhysicalDeviceType();
++        for (const auto &id : gCapture.before)
++            if (all.count(id) && (int)all[id]->GetPhysicalDeviceType() == newType) btn->ClearButtonMapping(id);
++    } else {
++        auto stick = Pad()->GetLeftStick();
++        const auto dir = kStick[row - kButtonCount].dir;
++        auto all = stick->GetAllAxisDirectionMappingByDirection(dir);
++        int newType = -1;
++        for (auto &[id, m] : all)
++            if (std::find(gCapture.before.begin(), gCapture.before.end(), id) == gCapture.before.end())
++                newType = (int)m->GetPhysicalDeviceType();
++        for (const auto &id : gCapture.before)
++            if (all.count(id) && (int)all[id]->GetPhysicalDeviceType() == newType) stick->ClearAxisDirectionMapping(dir, id);
++    }
++    port_log("SSB64 UX: remapped %s to %s\n", ux_opt_label(kControls, row), ux_opt_value(kControls, row));
++    EndCapture();
++}
++
++} // extern "C"

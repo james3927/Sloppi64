@@ -1,0 +1,20 @@
+--- a/src/if/ifremixcombometer.c
++++ b/src/if/ifremixcombometer.c
+@@ -201,6 +201,7 @@
+ #endif
+
+ /** Player struct of a port, or NULL when the port has no fighter. */
++#ifndef SRD_OVERRIDE_ifRemixComboGetFighter /* Sloppi64 twin replaces this port lookup */
+ static FTStruct* ifRemixComboGetFighter(s32 port)
+ {
+     GObj *fighter_gobj = gSCManagerBattleState->players[port].fighter_gobj;
+@@ -211,6 +212,9 @@
+     }
+     return ftGetStruct(fighter_gobj);
+ }
++#else
++extern FTStruct *ifRemixComboGetFighter(s32 port);
++#endif
+
+ #ifndef SRD_OVERRIDE_ifRemixComboMeterSetup
+ /** 1v1 swap: each meter takes the screen position of the other player, and the slots are exchanged. */

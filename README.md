@@ -1,0 +1,83 @@
+<p align="center"><img src="brand/sloppi64_logo_transparent.png" width="520" alt="Sloppi64"></p>
+
+# Sloppi64
+
+Sloppi64 is a Windows PC port of **Smash Remix 2.0.1** with online play built in: rollback netcode, ranked matchmaking,
+rooms and tournaments. It is in **beta**.
+
+You need your own Smash Remix 2.0.1 ROM. Neither this repository nor the game's download contains a ROM, or graphics, sound,
+models, animations or levels from one. The program is built from decompiled game code:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) says what that means.
+
+## What is in this repository
+
+| Folder | What it is | Can you build and run it from here? |
+| --- | --- | --- |
+| `server/sloppi` | The online service and website: accounts, Quick Play, ratings, relay, tournaments (Python) | Yes |
+| `server/rooms` | Set-up for the ROOMS server, which is Jay-Day's lobby server (Go) | Yes; a script downloads its source |
+| `game` | Our changes to the game, our C versions of Smash Remix's routines, and the script that builds `Sloppi64.exe` | Yes, on Windows |
+| `client` | The game's online code: server client, lobby, netcode glue, raphnet adapter input, vendored RMG-K netcode (C++) | Yes: built into the game, and its tests build alone |
+| `docs` | Playing, building, running a server, the Quick Play protocol | |
+| `scripts` | The check that keeps personal data, secrets and ROM content out | Yes |
+| `brand` | The Sloppi64 logo and icon | |
+
+`python game/build.py` downloads the PC port and the decompilation this is based on from their own public repositories,
+applies our changes and builds the game. It needs no ROM: you choose yours the first time you play.
+
+## What works
+
+- **Quick Play**, ranked or unranked, with separate Global, US and AU queues and ladders.
+- **Friend Code** matches, and **ROOMS** for 2 to 4 players with passwords and invites.
+- Shared online character and stage select, with rematches.
+- **Rollback netcode** (RMG-K's), with input delay chosen from your ping.
+- A relay when two players can't connect directly.
+- **WHO'S ONLINE**, and watching a live match in the game.
+- **Tournaments** through start.gg: import an event, play your set in the game, results reported for you.
+- Website with leaderboards, match history, and replays if you turn uploads on.
+- raphnet N64 adapters are detected and read directly.
+- First-run set-up that checks your ROM and builds the game files from it.
+- The game can update itself: it asks first, and refuses updates that aren't signed with one of our keys.
+
+How it was checked: beta4 passed all 21 suites of the project's own regression run (online
+matches, hits in 2- to 4-player games, relay, rooms, spectating, first run, start-up). On Dream Land 1v1, 1,171 of
+1,172 recorded console matches play out exactly as they did on the console. The recordings and the test rig are not part
+of this repository.
+
+### Not tested yet
+- Two players on two different home networks. Online tests so far ran two copies on one PC.
+- A clean PC with no developer tools installed.
+- An update downloaded from GitHub. The tests used a stand-in server on the same PC, and no clean PC's antivirus.
+- A real raphnet adapter with the latest R button fix (tested with simulated input only).
+- Stages other than Dream Land, and modes other than 1v1, compared with the console.
+
+### Not in this build
+- Playing against RMG-K or other emulator players: parked, coming soon.
+- Watching matches on the website.
+
+## Play
+Download the game from the [Releases page](https://github.com/james3927/Sloppi64/releases), or build it yourself. Then follow
+[docs/how-to-play.md](docs/how-to-play.md). Questions: **kkmartt** on Discord.
+
+## Develop
+```sh
+python game/build.py --package Sloppi64          # the game (Windows)
+python -m pip install --require-hashes -r server/sloppi/requirements-dev.txt
+cd server/sloppi && python -m pytest -q
+```
+More in [docs/building.md](docs/building.md), [docs/server-setup.md](docs/server-setup.md) and
+[CONTRIBUTING.md](CONTRIBUTING.md). What an account stores: [PRIVACY.md](PRIVACY.md). Changes:
+[CHANGELOG.md](CHANGELOG.md).
+
+## Licence and credits
+Code written for Sloppi64 is under the [GNU GPL, version 3](LICENSE), because it uses RMG-K's GPL-3 netcode: you may use,
+change and share it if you keep the source open too. Other projects' code keeps its own licence.
+
+**Not all of `game/` is ours to license.** Its patches and C routines contain or follow code decompiled from Super Smash
+Bros. and Smash Remix. The decompilation it builds on publishes no licence, and we claim no rights over that code and can't
+grant you any. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) says what is what.
+
+Sloppi64 stands on the work of the Smash Remix team, the Super Smash Bros. 64 decompilation, BattleShip and
+BattleShip-Remix, libultraship, Torch, RMG and RMG-K, GekkoNet, and Jay-Day's lobby server.
+
+This is a fan project. It is not made, endorsed or supported by Nintendo or HAL Laboratory, and their names, characters
+and games belong to them.

@@ -1,0 +1,110 @@
+diff --git a/src/it/itremix/itremixstopwatch.c b/src/it/itremix/itremixstopwatch.c
+--- a/src/it/itremix/itremixstopwatch.c
++++ b/src/it/itremix/itremixstopwatch.c
+@@ -110,6 +110,9 @@
+     2, 2, 2, 2, 2, 2, 2, 2
+ };
+ 
++#ifdef SRD_OVERRIDE_itRemixStopwatchCheckFunction
++_Alignas(u32)
++#endif
+ static ITRemixStopwatchTimer sITRemixStopwatchTimers[ITREMIX_STOPWATCH_MAX_PORTS];
+ static const ITRemixStopwatchTimer sITRemixStopwatchNoTimer = { 0 };
+ static GObj *sITRemixStopwatchWatchGObj;
+@@ -120,6 +123,9 @@
+ static sb32 sITRemixStopwatchIsPlayerAffected;
+ static sb32 sITRemixStopwatchIsFastRoll;
+ static sb32 sITRemixStopwatchFunctionAbbr;
++#ifdef SRD_OVERRIDE_itRemixStopwatchCheckFunction
++_Alignas(u32)
++#endif
+ static s16 sITRemixStopwatchProjectileLimit[2];
+ static u32 sITRemixStopwatchSavedMotionVars[3];
+ static u8 sITRemixStopwatchSavedHitboxFlags;
+@@ -648,6 +654,7 @@
+     return itRemixStopwatchCheckSlow(update_proc, timer);
+ }
+ 
++#ifndef SRD_OVERRIDE_itRemixStopwatchCheckFunction /* Sloppi64 twin replaces this dispatch */
+ /* Stopwatch: PK Thunder actions of Ness, Jeff and Lucas, and the Crash DSP dig start, run at normal speed. */
+ static sb32 itRemixStopwatchIsExemptAction(FTStruct *fp)
+ {
+@@ -732,6 +739,78 @@
+     }
+     return ITREMIX_STOPWATCH_CHECK_RUN_NORMAL;
+ }
++
++#else
++#include <stddef.h>
++
++/* The verified prefix tests the combined timer word for zero only. Both
++ * halfwords are zero on expiry. Keep the live entry for the speed tail. */
++typedef struct
++{
++    u32 frames;
++    u32 timer;
++} StopwatchEntry;
++
++_Static_assert(sizeof(StopwatchEntry) == sizeof(ITRemixStopwatchTimer), "Stopwatch timer stride");
++_Static_assert(offsetof(ITRemixStopwatchTimer, remaining_time) == 4, "Stopwatch timer word");
++_Static_assert(sizeof(sITRemixStopwatchProjectileLimit) == sizeof(u32), "Stopwatch limit word");
++
++GObj **srdWatchRoutine(void) { return &sITRemixStopwatchWatchGObj; }
++StopwatchEntry (*srdWatchPlayers(void))[] { return (StopwatchEntry (*)[])sITRemixStopwatchTimers; }
++u32 *srdWatchAbbr(void) { return (u32 *)&sITRemixStopwatchFunctionAbbr; }
++u32 *srdWatchLimit(void) { return (u32 *)sITRemixStopwatchProjectileLimit; }
++
++/* The four return addresses are compared for identity, never executed. */
++static const u8 srdWatchExits[4] = { 0, 1, 2, 3 };
++u8 (*srdWatchCrash(void))[] { return (u8 (*)[])&srdWatchExits[0]; }
++u8 (*srdWatchThunder(void))[] { return (u8 (*)[])&srdWatchExits[1]; }
++u8 (*srdWatchCapture(void))[] { return (u8 (*)[])&srdWatchExits[2]; }
++u8 (*srdWatchSpeed(void))[] { return (u8 (*)[])&srdWatchExits[3]; }
++
++extern u8 *srd_twin_itRemixStopwatchCheckFunction(GObj *, void (*)(GObj *), StopwatchEntry **);
++
++s32 itRemixStopwatchCheckFunction(GObj *gobj, void (*update_proc)(GObj *))
++{
++    StopwatchEntry *entry;
++    u8 *next = srd_twin_itRemixStopwatchCheckFunction(gobj, update_proc, &entry);
++
++    /* The asm writes the low half to the fast slot even for ownerless
++     * projectiles. No watch means neither flag was touched. */
++    if (sITRemixStopwatchWatchGObj != NULL)
++    {
++        u32 limit = *srdWatchLimit();
++        sITRemixStopwatchProjectileLimit[0] = (s16)(limit >> 16);
++        sITRemixStopwatchProjectileLimit[1] = (s16)limit;
++    }
++    if (next == NULL)
++    {
++        return ITREMIX_STOPWATCH_CHECK_RUN_NORMAL;
++    }
++    if (next != *srdWatchSpeed())
++    {
++        FTStruct *fp = ftGetStruct(gobj);
++
++        s32 status = fp->status_id;
++
++        if (next == *srdWatchCrash() && status == ITREMIX_STOPWATCH_ACTION_CRASH_DIGGIN_BEGIN)
++        {
++            return ITREMIX_STOPWATCH_CHECK_RUN_NORMAL;
++        }
++        if (next == *srdWatchThunder() &&
++            (status == ITREMIX_STOPWATCH_ACTION_PK_THUNDER_START1 || status == ITREMIX_STOPWATCH_ACTION_PK_THUNDER_START2 ||
++             status == ITREMIX_STOPWATCH_ACTION_PK_THUNDER_START_AIR || status == ITREMIX_STOPWATCH_ACTION_PK_THUNDER_AIR))
++        {
++            return ITREMIX_STOPWATCH_CHECK_RUN_NORMAL;
++        }
++        /* Both action checks fall through to the same capture test. */
++        if (fp->capture_gobj != NULL)
++        {
++            return ITREMIX_STOPWATCH_CHECK_RUN_NORMAL;
++        }
++    }
++    return itRemixStopwatchCheckSpeedType(gobj, update_proc, (ITRemixStopwatchTimer *)entry);
++}
++#endif
+ 
+ /* Read by the vanilla hitlag patches, see the notes file. */
+ sb32 itRemixStopwatchIsFunctionAbbr(void)

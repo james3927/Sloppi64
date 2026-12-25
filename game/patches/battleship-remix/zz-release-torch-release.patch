@@ -1,0 +1,14 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8d126e3..7081662 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -296,6 +296,9 @@ else()
+             -DBUILD_MARIO_ARTIST=OFF
+             -DBUILD_NAUDIO=ON
+             -DBUILD_SSB64=ON
++            # Sloppi64 release (22 Dec): torch ships to players for the first-run extract (D2); a Debug torch
++            # imports the non-redistributable debug VC++ runtime and fails on a clean PC.
++            -DCMAKE_BUILD_TYPE=Release
+     )
+ 
+     ExternalProject_Get_Property(TorchExternal install_dir)

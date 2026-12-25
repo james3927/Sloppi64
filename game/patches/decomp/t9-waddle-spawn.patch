@@ -1,0 +1,14 @@
+diff --git a/src/it/itremix/itremixwaddledee.c b/src/it/itremix/itremixwaddledee.c
+--- a/src/it/itremix/itremixwaddledee.c
++++ b/src/it/itremix/itremixwaddledee.c
+@@ -270,2 +270,6 @@
+     spawn_desc.p_file = ftRemixPowerData(fp)->p_file_special1;
++#ifdef SRD_OVERRIDE_rmxItemWaddleDeeStageSetting
++    extern GObj *rmxItemWaddleDeeStageSetting(GObj *, ITDesc *, Vec3f *, Vec3f *);
++    return rmxItemWaddleDeeStageSetting(parent_gobj, &spawn_desc, pos, vel);
++#else
+     item_gobj = itManagerMakeItem(parent_gobj, &spawn_desc, pos, vel, FALSE);
+@@ -278,2 +282,3 @@
+     return item_gobj;
++#endif
+ }

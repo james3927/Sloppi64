@@ -1,0 +1,39 @@
+--- a/src/ef/efmanager.c
++++ b/src/ef/efmanager.c
+@@ -2257,4 +2257,19 @@
+ }
+
++#ifdef PORT
++/* Both native tables at 0x8012DF20 have four player bytes. The load at
++ * 0x800FDC80 for the no-attacker slot reads 0x8012DF24, the first byte
++ * of dEFManagerDamageSlashEffectDesc (flags 0x04 | 0x01). Preserve the
++ * measured script explicitly without reading past the array. */
++static u8 efManagerDamageNormalLightScriptID(s32 player)
++{
++    if (player == 4)
++    {
++        return 0x05;
++    }
++    return dEFManagerDamageNormalLightIDs[(u32)player < ARRAY_COUNT(dEFManagerDamageNormalLightIDs) ? player : 0];
++}
++#endif
++
+ // 0x800FDC04
+ LBParticle* efManagerDamageNormalLightMakeEffect(Vec3f *pos, s32 player, s32 size, sb32 is_static)
+@@ -2284,13 +2299,9 @@
+     effect_gobj->user_data.p = ep;
+
+-    pc = lbParticleMakeScriptID(gEFManagerParticleBankID, dEFManagerDamageNormalLightIDs[
+ #ifdef PORT
+-        /* sibling per-player tables (Heavy/ImpactWave) have 5 entries to handle attacker_player == 4
+-           (boss / no-attacker / 5th-slot); this IDs table was authored 4-wide. clamp instead of OOB. */
+-        (u32)player < ARRAY_COUNT(dEFManagerDamageNormalLightIDs) ? player : 0
++    pc = lbParticleMakeScriptID(gEFManagerParticleBankID, efManagerDamageNormalLightScriptID(player));
+ #else
+-        player
+-#endif
+-    ]);
++    pc = lbParticleMakeScriptID(gEFManagerParticleBankID, dEFManagerDamageNormalLightIDs[player]);
++#endif
+
+     if (pc != NULL)

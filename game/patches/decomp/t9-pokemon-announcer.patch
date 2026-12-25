@@ -1,0 +1,395 @@
+diff --git a/src/ft/ftchar/ftpikachu/ftpikachuspecialhi.c b/src/ft/ftchar/ftpikachu/ftpikachuspecialhi.c
+--- a/src/ft/ftchar/ftpikachu/ftpikachuspecialhi.c
++++ b/src/ft/ftchar/ftpikachu/ftpikachuspecialhi.c
+@@ -108,10 +108,15 @@ void ftPikachuSpecialHiInitMiscVars(GObj *fighter_gobj)
+ void ftPikachuSpecialHiStartSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceQuick
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallQuick);
+     }
++#else
++    extern void srdAnnounceQuick(void);
++    srdAnnounceQuick();
++#endif
+ #endif
+     ftPikachuSpecialHiStartInitStatusVars(fighter_gobj);
+     ftMainSetStatus(fighter_gobj, nFTPikachuStatusSpecialHiStart, 0.0F, 0.0F, FTSTATUS_PRESERVE_NONE);
+@@ -123,10 +128,15 @@ void ftPikachuSpecialHiStartSetStatus(GObj *fighter_gobj)
+ void ftPikachuSpecialAirHiStartSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceQuick
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallQuick);
+     }
++#else
++    extern void srdAnnounceQuick(void);
++    srdAnnounceQuick();
++#endif
+ #endif
+     ftPikachuSpecialHiStartInitStatusVars(fighter_gobj);
+     ftMainSetStatus(fighter_gobj, nFTPikachuStatusSpecialAirHiStart, 0.0F, 0.0F, FTSTATUS_PRESERVE_NONE);
+diff --git a/src/ft/ftchar/ftpikachu/ftpikachuspeciallw.c b/src/ft/ftchar/ftpikachu/ftpikachuspeciallw.c
+--- a/src/ft/ftchar/ftpikachu/ftpikachuspeciallw.c
++++ b/src/ft/ftchar/ftpikachu/ftpikachuspeciallw.c
+@@ -111,10 +111,15 @@ void ftPikachuSpecialLwStartInitStatusVars(GObj *fighter_gobj)
+ void ftPikachuSpecialLwStartSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceThunder
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallThunder);
+     }
++#else
++    extern void srdAnnounceThunder(void);
++    srdAnnounceThunder();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTPikachuStatusSpecialLwStart, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+@@ -125,10 +130,15 @@ void ftPikachuSpecialLwStartSetStatus(GObj *fighter_gobj)
+ void ftPikachuSpecialAirLwStartSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceThunder
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallThunder);
+     }
++#else
++    extern void srdAnnounceThunder(void);
++    srdAnnounceThunder();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTPikachuStatusSpecialAirLwStart, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+diff --git a/src/ft/ftchar/ftpurin/ftpurinspeciallw.c b/src/ft/ftchar/ftpurin/ftpurinspeciallw.c
+--- a/src/ft/ftchar/ftpurin/ftpurinspeciallw.c
++++ b/src/ft/ftchar/ftpurin/ftpurinspeciallw.c
+@@ -49,10 +49,15 @@ void ftPurinSpecialLwSwitchStatusAir(GObj *fighter_gobj)
+ void ftPurinSpecialLwSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceRest
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallRest);
+     }
++#else
++    extern void srdAnnounceRest(void);
++    srdAnnounceRest();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTPurinStatusSpecialLw, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+@@ -62,10 +67,15 @@ void ftPurinSpecialLwSetStatus(GObj *fighter_gobj)
+ void ftPurinSpecialAirLwSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceRest
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallRest);
+     }
++#else
++    extern void srdAnnounceRest(void);
++    srdAnnounceRest();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTPurinStatusSpecialAirLw, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+diff --git a/src/ft/ftchar/ftpurin/ftpurinspecialn.c b/src/ft/ftchar/ftpurin/ftpurinspecialn.c
+--- a/src/ft/ftchar/ftpurin/ftpurinspecialn.c
++++ b/src/ft/ftchar/ftpurin/ftpurinspecialn.c
+@@ -120,10 +120,15 @@ void ftPurinSpecialNSwitchStatusAir(GObj *fighter_gobj)
+ void ftPurinSpecialNSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnouncePound
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallPound);
+     }
++#else
++    extern void srdAnnouncePound(void);
++    srdAnnouncePound();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTPurinStatusSpecialN, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftPurinSpecialNInitStatusVars(fighter_gobj);
+@@ -134,10 +139,15 @@ void ftPurinSpecialNSetStatus(GObj *fighter_gobj)
+ void ftPurinSpecialAirNSetStatus(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnouncePound
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallPound);
+     }
++#else
++    extern void srdAnnouncePound(void);
++    srdAnnouncePound();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTPurinStatusSpecialAirN, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftPurinSpecialNInitStatusVars(fighter_gobj);
+diff --git a/src/ft/ftremix/crash/ftremixcrashdsp.c b/src/ft/ftremix/crash/ftremixcrashdsp.c
+--- a/src/ft/ftremix/crash/ftremixcrashdsp.c
++++ b/src/ft/ftremix/crash/ftremixcrashdsp.c
+@@ -400,10 +400,15 @@ void ftRemixCrashDSPBeginInitial(GObj *fighter_gobj)
+     if (dig_gfx != NULL)
+     {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceBurrow
+         if (ifRemixAnnouncerIsActive())
+         {
+             ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallBurrow);
+         }
++#else
++        extern void srdAnnounceBurrow(GObj *);
++        srdAnnounceBurrow(fighter_gobj);
++#endif
+ #endif
+ #ifndef SRD_OVERRIDE_ftRemixCrashDSPSetupDigGfx
+         ftRemixCrashDSPSetupDigGfx(fp, dig_gfx);
+@@ -532,10 +537,15 @@ void ftRemixCrashDSPEndInitial(GObj *fighter_gobj, sb32 is_slide_off)
+     DObj *root;
+ 
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceDig
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallDig);
+     }
++#else
++    extern void srdAnnounceDig(void);
++    srdAnnounceDig();
++#endif
+ #endif
+     ftRemixCrashDSPSetStatus(fighter_gobj, nFTRemixCrashStatusDSPEnd, 0.0F);
+     if (dig_gfx != NULL)
+diff --git a/src/ft/ftremix/crash/ftremixcrashusp.c b/src/ft/ftremix/crash/ftremixcrashusp.c
+--- a/src/ft/ftremix/crash/ftremixcrashusp.c
++++ b/src/ft/ftremix/crash/ftremixcrashusp.c
+@@ -115,10 +115,15 @@ static void ftRemixCrashUSPProcUpdate(GObj *fighter_gobj)
+     mpCommonSetFighterAir(fp);
+     fp->jumps_used = fp->attr->jumps_max;
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceBodySlam
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallBodySlam);
+     }
++#else
++    extern void srdAnnounceBodySlam(void);
++    srdAnnounceBodySlam();
++#endif
+ #endif
+ }
+ 
+diff --git a/src/ft/ftremix/ftremixdkcaptainshared.c b/src/ft/ftremix/ftremixdkcaptainshared.c
+--- a/src/ft/ftremix/ftremixdkcaptainshared.c
++++ b/src/ft/ftremix/ftremixdkcaptainshared.c
+@@ -114,11 +114,20 @@ EFDesc* ftRemixCaptainSharedPunchDesc(FTStruct *fp, EFDesc *vanilla_desc)
+ /* captainshared.asm get_punch_anim_struct_: calls PokemonAnnouncer.firepunch_announcement_ for every power except GND, WOLF and MTWO */
+ void ftRemixCaptainSharedPunchAnnounce(FTStruct *fp)
+ {
++#ifndef SRD_OVERRIDE_srdAnnounceFirePunch
+     if (!ftRemixEffectsRulesPunchAnnounces(ftRemixNessSharedPowerKind(fp)) || !ifRemixAnnouncerIsActive())
+     {
+         return;
+     }
+     ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallFirePunch);
++#else
++    if (ftRemixEffectsRulesPunchAnnounces(ftRemixNessSharedPowerKind(fp)))
++    {
++        /* Neither saved register is consumed by this void C caller. */
++        extern u32 srdAnnounceFirePunch(u32, u32);
++        (void)srdAnnounceFirePunch(0, 0);
++    }
++#endif
+ }
+ 
+ #endif
+diff --git a/src/ft/ftremix/mewtwo/ftremixmewtwodsp.c b/src/ft/ftremix/mewtwo/ftremixmewtwodsp.c
+--- a/src/ft/ftremix/mewtwo/ftremixmewtwodsp.c
++++ b/src/ft/ftremix/mewtwo/ftremixmewtwodsp.c
+@@ -45,10 +45,15 @@ static void ftRemixMewtwoDSPAirTransition(GObj *fighter_gobj)
+ static void ftRemixMewtwoDSPGroundInitial(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceDisable
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallDisable);
+     }
++#else
++    extern void srdAnnounceDisable(void);
++    srdAnnounceDisable();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTRemixMewtwoStatusDSPGround, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+@@ -60,10 +65,15 @@ static void ftRemixMewtwoDSPAirInitial(GObj *fighter_gobj)
+     FTStruct *fp;
+ 
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceDisable
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallDisable);
+     }
++#else
++    extern void srdAnnounceDisable(void);
++    srdAnnounceDisable();
++#endif
+ #endif
+     ftMainSetStatus(fighter_gobj, nFTRemixMewtwoStatusDSPAir, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+diff --git a/src/ft/ftremix/mewtwo/ftremixmewtwousp.c b/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
+--- a/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
++++ b/src/ft/ftremix/mewtwo/ftremixmewtwousp.c
+@@ -213,10 +213,15 @@ static void ftRemixMewtwoUSPMoveSetStatus(GObj *fighter_gobj)
+     s32 stick_magnitude;
+ 
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceTeleport
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallTeleport);
+     }
++#else
++    extern void srdAnnounceTeleport(void);
++    srdAnnounceTeleport();
++#endif
+ #endif
+     if (ABS(fp->input.pl.stick_range.x) >= MTWO_USP_MIN_STICK_MAGNITUDE)
+     {
+diff --git a/src/ft/ftremix/ssonic/ftremixssonicusp.c b/src/ft/ftremix/ssonic/ftremixssonicusp.c
+--- a/src/ft/ftremix/ssonic/ftremixssonicusp.c
++++ b/src/ft/ftremix/ssonic/ftremixssonicusp.c
+@@ -224,10 +224,15 @@ static void ftRemixSSonicUSPMoveSetStatus(GObj *fighter_gobj)
+     s32 stick_magnitude;
+ 
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceTeleport
+     if (ifRemixAnnouncerIsActive())
+     {
+         ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallTeleport);
+     }
++#else
++    extern void srdAnnounceTeleport(void);
++    srdAnnounceTeleport();
++#endif
+ #endif
+     if (ABS(fp->input.pl.stick_range.x) >= SSONIC_USP_MIN_STICK_MAGNITUDE)
+     {
+diff --git a/src/ft/ftremix/wolf/ftremixwolf.c b/src/ft/ftremix/wolf/ftremixwolf.c
+--- a/src/ft/ftremix/wolf/ftremixwolf.c
++++ b/src/ft/ftremix/wolf/ftremixwolf.c
+@@ -527,10 +527,15 @@ static u32 ftRemixWolfSpecialUSlashGraphics(FTStruct *fp)
+     if (slash_state == 0)
+     {
+ #ifdef REGION_REMIX
++#ifndef SRD_OVERRIDE_srdAnnounceSlash
+         if (ifRemixAnnouncerIsActive())
+         {
+             ifRemixAnnouncerPlayCall(nIFRemixAnnouncerCallSlash);
+         }
++#else
++        extern void srdAnnounceSlash(void);
++        srdAnnounceSlash();
++#endif
+ #endif
+         efManagerCaptainFalconPunchMakeEffect(fp->fighter_gobj);
+         fp->is_effect_attach = TRUE;
+diff --git a/src/if/ifremixannouncer.c b/src/if/ifremixannouncer.c
+--- a/src/if/ifremixannouncer.c
++++ b/src/if/ifremixannouncer.c
+@@ -39,12 +39,15 @@ static u32 sIFRemixAnnouncerGlobalTimer;
+ static u32 sIFRemixAnnouncerGeneralTimer;
+ static sb32 sIFRemixAnnouncerSleepRequested;
+ 
++#ifndef SRD_OVERRIDE_srdAnnouncerSilent
+ /** TRUE for the three stages where the Pokemon Stadium announcer speaks in the Pokemon-stages mode. */
+ static sb32 ifRemixAnnouncerIsPokemonStage(s32 gkind)
+ {
+     return (gkind == nGRRemixStage_POKEMON_STADIUM) || (gkind == nGRRemixStage_GYM_LEADER_CASTLE) || (gkind == nGRRemixStage_POKEMON_STADIUM_2);
+ }
+ 
++#endif
++
+ /** TRUE on the Gym Leader Castle, which has its own opening call. */
+ static sb32 ifRemixAnnouncerIsGymStage(void)
+ {
+@@ -53,6 +56,7 @@ static sb32 ifRemixAnnouncerIsGymStage(void)
+ 
+ sb32 ifRemixAnnouncerIsActive(void)
+ {
++#ifndef SRD_OVERRIDE_srdAnnouncerSilent
+     s32 mode = gmRemixToggle(announcer_mode);
+ 
+     if (mode == IFREMIX_ANNOUNCER_MODE_OFF)
+@@ -64,6 +68,10 @@ sb32 ifRemixAnnouncerIsActive(void)
+         return TRUE;
+     }
+     return ifRemixAnnouncerIsPokemonStage(gSCManagerBattleState->gkind);
++#else
++    extern s32 srdAnnouncerSilent(void);
++    return !srdAnnouncerSilent();
++#endif
+ }
+ 
+ /**
+@@ -226,8 +234,22 @@ void *srdBsrMagnetRecovery(void)
+     return ifRemixAnnouncerTablesGet(nIFRemixAnnouncerCallRecovery)->entries;
+ }
+ 
+-#if defined(SRD_OVERRIDE_ftMainUpdateAbsorbStatWeapon) || defined(SRD_OVERRIDE_ftParamSetHealDamage)
+-/* Both recovery hooks pass (STANDARD, 1, recovery_call).
++#if defined(SRD_OVERRIDE_srdAnnounceBodySlam) || \
++    defined(SRD_OVERRIDE_srdAnnounceBurrow) || \
++    defined(SRD_OVERRIDE_srdAnnounceDig) || \
++    defined(SRD_OVERRIDE_srdAnnounceDisable) || \
++    defined(SRD_OVERRIDE_srdAnnounceFirePunch) || \
++    defined(SRD_OVERRIDE_srdAnnouncePound) || \
++    defined(SRD_OVERRIDE_srdAnnounceQuick) || \
++    defined(SRD_OVERRIDE_srdAnnounceRest) || \
++    defined(SRD_OVERRIDE_srdAnnounceSlash) || \
++    defined(SRD_OVERRIDE_srdAnnounceTeleport) || \
++    defined(SRD_OVERRIDE_srdAnnounceThunder) || defined(SRD_OVERRIDE_ftMainSetHitInteractStats)
++#define SRD_ANNOUNCER_MOVES
++#endif
++
++#if defined(SRD_ANNOUNCER_MOVES) || defined(SRD_OVERRIDE_ftMainUpdateAbsorbStatWeapon) || defined(SRD_OVERRIDE_ftParamSetHealDamage)
++/* The recovery hooks and the move announcements all use STANDARD.
+  * Return the status and FGM in the two native words read by the parent. It
+  * issues the only sound call, so do the pick and timer updates without playback. */
+ u64 srdBsrMagnetAnnouncerPick(s32 mode, s32 count, void *calls)
+@@ -238,7 +260,20 @@ u64 srdBsrMagnetAnnouncerPick(s32 mode, s32 count, void *calls)
+ 
+     result.w.v0 = 1;
+     result.w.v1 = 0;
+-    if ((mode != 3) || (count != 1) || (table->pick_count != count) || (calls != table->entries) ||
++#ifdef SRD_ANNOUNCER_MOVES
++    /* The move homes pass the native table. The older recovery twins
++     * pass its entries. Neither path plays a sound until the caller does. */
++    if (calls != table->entries)
++    {
++        table = calls;
++    }
++#else
++    if (calls != table->entries)
++    {
++        return result.d;
++    }
++#endif
++    if ((mode != 3) || (table->pick_count != count) ||
+         !ifRemixAnnouncerIsGlobalReady() || ifRemixAnnouncerRulesIsSpent(table))
+     {
+         return result.d;

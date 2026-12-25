@@ -1,0 +1,248 @@
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -56,6 +56,9 @@
+ 
+ // 0x80130D8C
+ FTParts *sFTManagerPartsAllocBuf;
++#ifdef PORT
++static s32 sFTManagerAllocsNum;
++#endif
+ 
+ // 0x80130D90
+ u32 gFTManagerPlayersNum;
+@@ -263,6 +266,42 @@
+ #endif
+ }
+ 
++#ifdef PORT
++#include <sys/netreplay.h>
++/* Sloppi64: the N64 address of a fighter struct / joint parts entry, for registers the N64 leaves holding
++ * one (DededeNSP.spit_shoot_check_). The two pools are one block each, allocated back to back (0x800D7194), entries
++ * handed out in index order on both machines: N64 FTStruct 0xB50 bytes, FTParts 0xE0 (pc/layout/n64.txt). Only
++ * the pool address is machine state; the replay carries it (EXT tag 4). FALSE without it. */
++#define FTMANAGER_N64_FTSTRUCT_SIZE 0xB50U
++#define FTMANAGER_N64_FTPARTS_SIZE 0xE0U
++sb32 ftManagerGetN64StructAddress(FTStruct *fp, u32 *out)
++{
++    u32 pool;
++
++    if ((syNetReplayGetN64FighterPool(&pool) == FALSE) || (fp < sFTManagerStructsAllocBuf) ||
++        (fp >= sFTManagerStructsAllocBuf + sFTManagerAllocsNum))
++    {
++        return FALSE;
++    }
++    *out = pool + FTMANAGER_N64_FTSTRUCT_SIZE * (u32)(fp - sFTManagerStructsAllocBuf);
++    return TRUE;
++}
++
++sb32 ftManagerGetN64PartsAddress(FTParts *parts, u32 *out)
++{
++    u32 pool;
++
++    if ((syNetReplayGetN64FighterPool(&pool) == FALSE) || (parts < sFTManagerPartsAllocBuf) ||
++        (parts >= sFTManagerPartsAllocBuf + sFTManagerAllocsNum * FTPARTS_JOINT_NUM_MAX))
++    {
++        return FALSE;
++    }
++    *out = ((pool + FTMANAGER_N64_FTSTRUCT_SIZE * sFTManagerAllocsNum + 7U) & ~7U) +
++           FTMANAGER_N64_FTPARTS_SIZE * (u32)(parts - sFTManagerPartsAllocBuf);
++    return TRUE;
++}
++#endif
++
+ // 0x800D7194
+ void ftManagerAllocFighter(u32 data_flags, s32 allocs_num)
+ {
+@@ -277,6 +316,7 @@
+ 
+     sFTManagerStructsAllocBuf = sFTManagerStructsAllocFree = syTaskmanMalloc(sizeof(FTStruct) * allocs_num, 0x8);
+ #ifdef PORT
++    sFTManagerAllocsNum = allocs_num;
+     srdSideFreeRange(sFTManagerStructsAllocBuf, sizeof(FTStruct) * allocs_num); /* Sloppi64 side storage (pc/patches/decomp/m6-0022): a new pool */
+ #endif
+ 
+--- a/src/ft/ftmanager.h
++++ b/src/ft/ftmanager.h
+@@ -16,6 +16,10 @@
+ 
+ extern void ftManagerSetupFileSize();
+ extern void ftManagerAllocFighter(u32 data_flags, s32 allocs_num);
++#ifdef PORT
++extern sb32 ftManagerGetN64StructAddress(FTStruct *fp, u32 *out);
++extern sb32 ftManagerGetN64PartsAddress(FTParts *parts, u32 *out);
++#endif
+ extern FTStruct* ftManagerGetNextStructAlloc();
+ extern void ftManagerSetPrevStructAlloc(FTStruct* fp);
+ extern FTParts* ftManagerGetNextPartsAlloc();
+--- a/src/ft/ftremix/dedede/ftremixdededensp.c
++++ b/src/ft/ftremix/dedede/ftremixdededensp.c
+@@ -19,6 +19,8 @@
+ #include <ft/ftmain.h>
+ #include <ft/ftparam.h>
+ #include <ft/ftphysics.h>
++#include <ft/ftmanager.h>
++#include <gm/gmcollision.h>
+ #include <gm/gmcollision.h>
+ #include <it/itcommon/itstarrod.h>
+ #include <mp/mpcommon.h>
+@@ -394,11 +396,23 @@
+     }
+     /* The asm also unsuspends a projectile stored in last_reflected_object_table here, but Reflect.asm keeps the suspend call
+      * commented out ("not suspending projectiles"), so the table stays empty and a star is always spat. */
+-    gmCollisionGetFighterPartsWorldPosition(fp->joints[DEDEDE_NSP_SPIT_JOINT], &spit_pos);
+-    /* Sloppi64: the asm leaves is_smash (a2) as 0x800EDF24 left it, a pointer. 0x80178474 reads its low byte
+-     * (`lbu 0x2B(sp)`): nonzero, so the smash speed (120, all 17 N64 spits in the M3 set), and not 1 (4-aligned), so the
+-     * tilt attributes. Any value other than 0 and TRUE gives exactly that. */
+-    itStarRodWeaponStarMakeWeapon(fighter_gobj, &spit_pos, 2);
++    /* Sloppi64: the asm leaves is_smash (a2) as 0x800EDF24 left it: the N64 address of the last joint matrix
++     * its walk recomputed (the root's &unk_dobjtrans_0x10 in every probed spit), else the caller's a2, this fighter's
++     * struct. 0x80178474 reads its low byte (`lbu 0x2B(sp)`): 0 gives the tilt speed (80, set1#292: N64 pool
++     * 0x80269CD0, root parts 0x8026DFF0), anything else the smash speed (120); never 1 (16-aligned), so the tilt
++     * attributes. Without the N64 pool address (live play, replays without EXT tag 4) 2, the common case. */
++    {
++        u32 a2;
++        ub8 is_smash = 2;
++
++        if ((ftManagerGetN64StructAddress(fp, &a2) != FALSE) &&
++            (gmCollisionGetFighterPartsWorldPositionN64A2(fp->joints[DEDEDE_NSP_SPIT_JOINT], a2, &a2) != FALSE))
++        {
++            is_smash = (u8)a2;
++        }
++        gmCollisionGetFighterPartsWorldPosition(fp->joints[DEDEDE_NSP_SPIT_JOINT], &spit_pos);
++        itStarRodWeaponStarMakeWeapon(fighter_gobj, &spit_pos, is_smash);
++    }
+ }
+ 
+ /* DededeNSP.ground_spit_main_ and air_spit_main_ */
+--- a/src/gm/gmcollision.c
++++ b/src/gm/gmcollision.c
+@@ -513,6 +513,46 @@
+     }
+ }
+ 
++#ifdef PORT
++/* Sloppi64: the a2 the N64 leaves after 0x800EDF24 (below), for callers that pass it on unset
++ * (DededeNSP.spit_shoot_check_). 0x800EDF24 never writes a2 itself; each gmCollisionTransformMatrixAll
++ * (0x800ECDE4) of the walk gets a2 = &parts->unk_dobjtrans_0x10, and neither it (nor lbCommonSin/Cos inside) nor
++ * gmCollisionGetWorldPosition (0x800ED3C0) writes a2. So a2 is the N64 address of the last matrix the walk
++ * recomputes, or a2_in when it recomputes none. Call before the real function (it sets the flags). The anim lock
++ * path (func_ovl2_800EDBA4) is not modelled: FALSE, as without the N64 pool address. */
++sb32 gmCollisionGetFighterPartsWorldPositionN64A2(DObj *main_dobj, u32 a2_in, u32 *a2_out)
++{
++    FTParts *parts;
++    u32 a2 = a2_in;
++
++    if (ftGetStruct(main_dobj->parent_gobj)->is_use_animlocks != FALSE)
++    {
++        return FALSE;
++    }
++    while (main_dobj != DOBJ_PARENT_NULL)
++    {
++        parts = ftGetParts(main_dobj);
++
++        if (parts->unk_dobjtrans_0x5 != 0)
++        {
++            break;
++        }
++        if (parts->transform_update_mode == 0)
++        {
++            if (ftManagerGetN64PartsAddress(parts, &a2) == FALSE)
++            {
++                return FALSE;
++            }
++            a2 += 0x10; /* unk_dobjtrans_0x10 */
++        }
++        main_dobj = main_dobj->parent;
++    }
++    *a2_out = a2;
++
++    return TRUE;
++}
++#endif
++
+ // 0x800EDF24
+ void gmCollisionGetFighterPartsWorldPosition(DObj *main_dobj, Vec3f *vec)
+ {
+--- a/src/gm/gmcollision.h
++++ b/src/gm/gmcollision.h
+@@ -20,6 +20,9 @@
+ extern void func_ovl2_800EDE00(DObj *main_dobj);
+ extern void func_ovl2_800EDE5C(DObj *main_dobj);
+ extern void gmCollisionGetFighterPartsWorldPosition(DObj *main_dobj, Vec3f *vec);
++#ifdef PORT
++extern sb32 gmCollisionGetFighterPartsWorldPositionN64A2(DObj *main_dobj, u32 a2_in, u32 *a2_out);
++#endif
+ extern void func_ovl2_800EE018(DObj *main_dobj, Vec3f *vec);
+ extern void func_ovl2_800EE050(s32 arg0, Vec3f *arg1, Vec3f *arg2, sb32 *arg3, Mtx44f mtx, f32 *p_scale);
+ extern u32 func_ovl2_800EE24C(Vec3f *lhs, Vec3f *rhs);
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -506,6 +506,10 @@
+ extern s32 remix_panel_is_overridden(s32 option, s32 port);
+ 
+ static u32 *sSYNetReplayLoadedN64AudioTic;
++/* Sloppi64: EXT tag 4 (ssb64r.py): u32 version 1, u32 the N64 address of the fighter struct pool
++ * (sFTManagerStructsAllocBuf, 0x80130D84) the capture read in battle; 0 = the replay has none. */
++#define SYNETREPLAY_EXT_TAG_N64_FIGHTER_POOL 4U
++static u32 sSYNetReplayLoadedN64FighterPool;
+ static u32 sSYNetReplayLoadedN64AudioTicCount;
+ 
+ static void syNetReplayClearExtTrailer(void)
+@@ -513,6 +517,7 @@
+ 	free(sSYNetReplayLoadedN64AudioTic);
+ 	sSYNetReplayLoadedN64AudioTic = NULL;
+ 	sSYNetReplayLoadedN64AudioTicCount = 0;
++	sSYNetReplayLoadedN64FighterPool = 0;
+ }
+ 
+ /* Reads one tag 2 chunk of `length` bytes and applies it; FALSE when the file cannot be read on. */
+@@ -663,6 +668,21 @@
+ 			}
+ 			continue;
+ 		}
++		if ((chunk[0] == SYNETREPLAY_EXT_TAG_N64_FIGHTER_POOL) && (chunk[1] == 2 * sizeof(u32)))
++		{
++			u32 pool[2];
++
++			if (fread(pool, sizeof(u32), 2, fp) != 2)
++			{
++				return;
++			}
++			if ((pool[0] == 1) && (pool[1] >= 0x80000000U) && (pool[1] < 0x80800000U))
++			{
++				sSYNetReplayLoadedN64FighterPool = pool[1];
++			}
++			port_log("SSB64 Replay: N64 fighter pool chunk version=%u address=0x%08X\n", pool[0], pool[1]);
++			continue;
++		}
+ 		if (chunk[0] == SYNETREPLAY_EXT_TAG_REMIX_PANEL)
+ 		{
+ 			if (syNetReplayLoadRemixPanel(fp, chunk[1]) == FALSE)
+@@ -680,6 +700,17 @@
+ 
+ /* The N64 audio tic replay tick `tick` reads, for the food roll (mnRemixRandomIntSafe). Only on the verification rig
+  * (SSB64_RIG_EXIT) and only when the replay carries the trailer; otherwise FALSE and the caller keeps its own counter. */
++sb32 syNetReplayGetN64FighterPool(u32 *out)
++{
++	if ((sSYNetReplayIsPlaybackActive == FALSE) || (sSYNetReplayLoadedN64FighterPool == 0))
++	{
++		return FALSE;
++	}
++	*out = sSYNetReplayLoadedN64FighterPool;
++	return TRUE;
++}
++
++/* The N64 audio tic replay tick `tick` reads (see above). */
+ sb32 syNetReplayGetN64AudioTic(u32 tick, u32 *out)
+ {
+ 	if ((sSYNetReplayRigExit == FALSE) || (sSYNetReplayLoadedN64AudioTic == NULL) || (tick >= sSYNetReplayLoadedN64AudioTicCount))
+--- a/src/sys/netreplay.h
++++ b/src/sys/netreplay.h
+@@ -17,6 +17,7 @@
+ extern sb32 syNetReplayLoadDebugFile(const char *path);
+ #ifdef PORT
+ extern sb32 syNetReplayGetN64AudioTic(u32 tick, u32 *out);
++extern sb32 syNetReplayGetN64FighterPool(u32 *out);
+ #endif
+ 
+ #endif /* _SYNETREPLAY_H_ */

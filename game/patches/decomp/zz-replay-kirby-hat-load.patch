@@ -1,0 +1,26 @@
+diff --git a/src/ft/ftremix/ftremixkirbyhats.c b/src/ft/ftremix/ftremixkirbyhats.c
+--- a/src/ft/ftremix/ftremixkirbyhats.c
++++ b/src/ft/ftremix/ftremixkirbyhats.c
+@@ -69,5 +69,11 @@ static void* ftRemixKirbyHatsGetFile(s32 index)
++    /* A resident hat already has a scene-owned relocation. A redundant
++     * size query changes loader scratch only on the first cache miss. */
++    if (sFTRemixKirbyHatsFiles[index] == NULL)
++    {
++        sFTRemixKirbyHatsFiles[index] = lbRelocFindStatusBufferFile(file_id);
++    }
+     if (sFTRemixKirbyHatsFiles[index] == NULL)
+     {
+         sFTRemixKirbyHatsFiles[index] = lbRelocGetExternHeapFile(file_id, syTaskmanMalloc(lbRelocGetFileSize(file_id), 0x10));
+         port_log("[remix-kirbyhat] loaded file 0x%X at %p\n", file_id, sFTRemixKirbyHatsFiles[index]);
+     }
+diff --git a/src/ef/efdisplay.c b/src/ef/efdisplay.c
+--- a/src/ef/efdisplay.c
++++ b/src/ef/efdisplay.c
+@@ -117,4 +117,7 @@
+     );
+ #ifdef REGION_REMIX
++    /* Link the Remix color scripts before the first match snapshot.
++     * A lazy allocation during resimulation would change script pointers. */
++    gmRemixColScriptsEnsureLoaded();
+     gmRemixColScriptsClearOverrides();
+     lbRemixGfxDebugStart();

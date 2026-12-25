@@ -1,0 +1,46 @@
+diff --git a/src/ft/ftremix/peppy/ftremixpeppynsp.c b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+--- a/src/ft/ftremix/peppy/ftremixpeppynsp.c
++++ b/src/ft/ftremix/peppy/ftremixpeppynsp.c
+@@ -558,4 +558,5 @@
+
+ /* PeppyNSP.laser_stage_setting_: spawns the laser at pos, moving at 300 along the fighter's facing. */
++#ifndef SRD_OVERRIDE_ftRemixPeppyNSPLaserStageSetting /* Sloppi64 callee twin replaces this (pc/bind/overrides-nsp-lasers.csv) */
+ static void ftRemixPeppyNSPLaserStageSetting(GObj *fighter_gobj, FTStruct *fp, Vec3f *pos)
+ {
+@@ -576,4 +577,15 @@
+     ftRemixPeppyNSPCreateBlastGfx(pos);
+ }
++#else
++void ftRemixPeppyNSPLaserStageSetting(GObj *fighter_gobj, FTStruct *fp, Vec3f *pos);
++void srdBsrPeppyLaserDesc(WPDesc *desc, FTStruct *fp)
++{
++    ftRemixPeppyNSPFillLaserDesc(desc, fp);
++}
++void srdBsrPeppyLaserFlash(Vec3f *pos)
++{
++    ftRemixPeppyNSPCreateBlastGfx(pos);
++}
++#endif
+
+ /* Laser spawn point: a fixed offset chosen by Peppy or Kirby, then the gun joint's world position. */
+diff --git a/src/ft/ftremix/slippy/ftremixslippy.c b/src/ft/ftremix/slippy/ftremixslippy.c
+--- a/src/ft/ftremix/slippy/ftremixslippy.c
++++ b/src/ft/ftremix/slippy/ftremixslippy.c
+@@ -75,4 +75,5 @@
+
+ /* SlippyNSP.laser_stage_setting_: spawns one laser at `spawn_pos`, launched at SLIPPY_NSP_LASER_SPEED in the facing direction. */
++#ifndef SRD_OVERRIDE_ftRemixSlippyNSPCreateLaser /* Sloppi64 callee twin replaces this (pc/bind/overrides-nsp-lasers.csv) */
+ static void ftRemixSlippyNSPCreateLaser(GObj *fighter_gobj, FTStruct *fp, Vec3f *spawn_pos)
+ {
+@@ -92,4 +93,11 @@
+     efManagerFoxBlasterGlowMakeEffect(spawn_pos);
+ }
++#else
++void ftRemixSlippyNSPCreateLaser(GObj *fighter_gobj, FTStruct *fp, Vec3f *spawn_pos);
++void srdBsrSlippyLaserDesc(WPDesc *desc, FTStruct *fp)
++{
++    ftRemixSlippyNSPFillLaserDesc(desc, fp);
++}
++#endif
+
+ /* SlippyNSP.air_to_ground_: landing transition; Kirby and J Kirby copy the ground move under their own action id. */

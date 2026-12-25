@@ -1,0 +1,30 @@
+{
+  "about": "Values and files a person has looked at and accepted as public. Emails and addresses are matched exactly. Files are matched by SHA-256, so any change needs a new look.",
+  "values": [
+    "admin@analogueone.com",
+    "rosalie@mailbox.org",
+    "slouken@libsdl.org",
+    "noreply@anthropic.com",
+    "38871283+james3927@users.noreply.github.com",
+    "192.168.1.1",
+    "192.168.1.2",
+    "192.168.1.10",
+    "192.168.1.20",
+    "192.168.1.42",
+    "1234567890123456789",
+    "203.0.113.138"
+  ],
+  "authors": [
+    "Sloppi64 Maintainers <38871283+james3927@users.noreply.github.com>"
+  ],
+  "files": {
+    "0e6290f7a186e0b05b4e39492bf3c0877699c518dee0c1b3bde634187b2baa49": "brand/sloppi64_icon_256.png: original logo art (icon; also the website icon)",
+    "1ed68c7c953e8c8fa88d5cc4c94eeb9d61b51c023bbb14a48b76efe6d6469abb": "brand/sloppi64_logo_transparent.png: original logo art",
+    "1280fb921aa95fd569dfd964c9333dd50d6647f40fa6e96e261536abccc7a67c": "brand/icon-sloppi64.ico: original logo art (the game's icon)",
+    "5472c3a2b83ef8c74a2a1b2a0288ea5f8be0c819a7dedac3bd66424b8a18e777": "brand/icon-sloppi64.png: original logo art (the game's icon)",
+    "ad6d7f102e4a2bb51c10dc77eac1398627052f3a0bdaf95c7e97047ebf60e91b": "server/sloppi/sloppi_server/static/favicon-32.png: original logo art",
+    "358278e463db58278dcffa3e0e6c7d7322c870565e82e15837b69c2b5626baf8": "server/sloppi/sloppi_server/static/logo-1040.webp: original logo art",
+    "b579ba4bbac05a30e6afd6d9b25e36acfb01e55e091aa47908dd92e778dd1209": "server/sloppi/sloppi_server/static/logo-320.webp: original logo art",
+    "7e9accfa3d48e2191c376efe480f2c7b7c073b0e6f4a769a43a3ffd6951b1486": "client/port/netplay/sloppi_brand_data.h: pixels generated from the logo art and an original bracket icon"
+  }
+}

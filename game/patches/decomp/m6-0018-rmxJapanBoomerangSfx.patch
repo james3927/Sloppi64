@@ -1,0 +1,64 @@
+diff --git a/src/wp/wpmanager.c b/src/wp/wpmanager.c
+--- a/src/wp/wpmanager.c
++++ b/src/wp/wpmanager.c
+@@ -21,6 +21,49 @@
+ 
+ // 0x8018CFF0 - Points to next available weapon struct
+ WPStruct *sWPManagerStructsAllocFree;
++
++#ifdef REGION_REMIX
++#include <stdint.h>
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0018): Japan.japanese_sfx_link_boomerang_collide_ as a boundary. The twin
++ * (pc/twins/rmxJapanBoomerangSfx.c) keeps the N64 shape: a register file, a frame whose word 8 holds the owner's
++ * user_data, a callee that rewrites $t2 (the fgm id), and the halfword +0x156 saved around it (bound to a scratch:
++ * the PC callee clobbers nothing). Default: the projectile hit sound rule on the owner, as before. */
++#define RMX_JAPAN_REG_T2 9
++#define RMX_JAPAN_REG_T3 10
++u32 rmxShimRegs_rmxShim_JapanBoomerangSfx[32];
++static uintptr_t sSRDJapanFrame[12];
++static WPStruct *sSRDJapanWp;
++static s16 sSRDJapanHalf;
++void rmxJapanBoomerangSfx(WPStruct *wp, WPStruct *a0, uintptr_t *frame);
++void rmxJapanBoomerangCall(u32 a0, u32 a1, u32 a2, u32 a3);
++s16 *srdJapanSavedHalf(void *wp);
++
++s16 *srdJapanSavedHalf(void *wp)
++{
++    return &sSRDJapanHalf;
++}
++
++/* The callee (0x804E7F60): $t2 = the hit sound for the owner whose user_data the frame holds. */
++void rmxJapanBoomerangCall(u32 a0, u32 a1, u32 a2, u32 a3)
++{
++    u32 *regs = rmxShimRegs_rmxShim_JapanBoomerangSfx;
++    GObj *owner_gobj = sSRDJapanWp->owner_gobj;
++    void *owner = (void*)sSRDJapanFrame[8];
++
++    if ((owner_gobj == NULL) || (owner == NULL) || (owner_gobj->user_data.p != owner))
++    {
++        owner_gobj = NULL;
++    }
++    regs[RMX_JAPAN_REG_T2] = ftRemixJapaneseProjectileSoundFgm(owner_gobj, (u16)regs[RMX_JAPAN_REG_T2]);
++}
++
++#ifndef SRD_OVERRIDE_rmxJapanBoomerangSfx /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++void rmxJapanBoomerangSfx(WPStruct *wp, WPStruct *a0, uintptr_t *frame)
++{
++    wp->attack_coll.fgm_id = ftRemixJapaneseProjectileSoundFgm(wp->owner_gobj, (u16)rmxShimRegs_rmxShim_JapanBoomerangSfx[RMX_JAPAN_REG_T3]);
++}
++#endif /* SRD_OVERRIDE_rmxJapanBoomerangSfx */
++#endif
+ #ifdef REGION_REMIX
+ WPStruct *gWPManagerRemixPoolBase; /* Sloppi64 M6 seam (pc/patches/decomp/m6-0017): the pool, for per-weapon side slots */
+ #endif
+@@ -265,7 +308,9 @@
+ #endif
+ 
+ #ifdef REGION_REMIX
+-    wp->attack_coll.fgm_id = ftRemixJapaneseProjectileSoundFgm(wp->owner_gobj, attr->sfx);
++    rmxShimRegs_rmxShim_JapanBoomerangSfx[RMX_JAPAN_REG_T3] = attr->sfx; /* Sloppi64 M6 seam (pc/patches/decomp/m6-0018) */
++    sSRDJapanWp = wp;
++    rmxJapanBoomerangSfx(wp, wp, sSRDJapanFrame);
+ #else
+     wp->attack_coll.fgm_id = attr->sfx;
+ #endif

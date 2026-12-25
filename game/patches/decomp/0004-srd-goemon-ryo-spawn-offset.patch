@@ -1,0 +1,18 @@
+diff --git a/src/ft/ftremix/goemon/ftremixgoemonnsp.c b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+index 97e9e49..f84da54 100644
+--- a/src/ft/ftremix/goemon/ftremixgoemonnsp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonnsp.c
+@@ -508,7 +508,12 @@ static void ftRemixGoemonNSPStartCharge(GObj *fighter_gobj, FTRemixGoemonChargeV
+ /* GoemonNSP.end_main_ spawn path: the Ryo starts at the right hand joint, raised by a fixed offset. */
+ static void ftRemixGoemonNSPCreateRyo(GObj *fighter_gobj, FTStruct *fp)
+ {
+-    Vec3f spawn_pos = { 0.0F, 0.0F, 0.0F };
++    /* Sloppi64: end_main_ "clears" the coordinate space with `swc1 f0` x3 before 0x800EDF24, which takes the
++     * vector as an offset in the joint's local space. f0 still holds the animation frame there (probe: offset 10.0 at
++     * frame 10 reproduces the N64 Ryo position exactly), so the Ryo starts at the hand plus (frame, frame, frame).
++     * Kirby's copy reaches it with f0 = 0 (the M3 Kirby-Goemon recordings agree only with no offset). */
++    f32 stale_f0 = ftRemixGoemonIsKirbyKind(fp) ? 0.0F : fighter_gobj->anim_frame;
++    Vec3f spawn_pos = { stale_f0, stale_f0, stale_f0 };
+ 
+     gmCollisionGetFighterPartsWorldPosition(fp->joints[GOEMON_NSP_JOINT_RIGHT_HAND], &spawn_pos);
+     spawn_pos.y += GOEMON_NSP_SPAWN_Y_OFFSET;

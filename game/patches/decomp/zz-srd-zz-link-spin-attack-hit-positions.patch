@@ -1,0 +1,50 @@
+--- a/src/ft/ftchar/ftlink/ftlinkspecialhi.c
++++ b/src/ft/ftchar/ftlink/ftlinkspecialhi.c
+@@ -58,6 +58,11 @@
+      * It is absolutely ridiculous how close HAL were to casually making the game collapse from Link's specials on two occasions.
+      */
+ 
++    /* Sloppi64 (PORT): the N64 passes fighter_gobj here, so wpProcessUpdateHitPositions reads the FTStruct as a
++     * WPStruct: attack_count is attack1_followup_frames (0 outside jabs) and the call does nothing. Calling it on the
++     * weapon instead turns the new hitbox to Transfer during Link's physics, so the weapon process makes it Interpolate
++     * (a sweep from the pre-move position) where the N64 checks a Transfer hitbox at the new position on its first
++     * tick (i35-46-L9-s0, E-Link spin attack vs Jigglypuff, tick 664: +5% on the N64, a miss on PC). */
+     switch (fp->motion_vars.flags.flag2) 
+     {
+     case 0:
+@@ -69,7 +74,7 @@
+ 
+     #if !defined (AVOID_UB)
+         wpProcessUpdateHitPositions(fighter_gobj);
+-    #elif !defined (DAIRANTOU_OPT0)
++    #elif !defined (DAIRANTOU_OPT0) && !defined (PORT)
+         wpProcessUpdateHitPositions(wp->weapon_gobj);
+     #endif
+         break;
+@@ -80,7 +85,7 @@
+ 
+     #if !defined (AVOID_UB)
+         wpProcessUpdateHitPositions(fighter_gobj);
+-    #elif !defined (DAIRANTOU_OPT0)
++    #elif !defined (DAIRANTOU_OPT0) && !defined (PORT)
+         wpProcessUpdateHitPositions(wp->weapon_gobj);
+     #endif
+         break;
+@@ -91,7 +96,7 @@
+ 
+     #if !defined (AVOID_UB)
+         wpProcessUpdateHitPositions(fighter_gobj);
+-    #elif !defined (DAIRANTOU_OPT0)
++    #elif !defined (DAIRANTOU_OPT0) && !defined (PORT)
+         wpProcessUpdateHitPositions(wp->weapon_gobj);
+     #endif
+         break;
+@@ -102,7 +107,7 @@
+ 
+     #if !defined (AVOID_UB)
+         wpProcessUpdateHitPositions(fighter_gobj);
+-    #elif !defined (DAIRANTOU_OPT0)
++    #elif !defined (DAIRANTOU_OPT0) && !defined (PORT)
+         wpProcessUpdateHitPositions(wp->weapon_gobj);
+     #endif
+         break;

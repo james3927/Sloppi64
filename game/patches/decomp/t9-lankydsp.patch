@@ -1,0 +1,169 @@
+diff --git a/src/ft/ftremix/lanky/ftremixlankydsp.c b/src/ft/ftremix/lanky/ftremixlankydsp.c
+--- a/src/ft/ftremix/lanky/ftremixlankydsp.c
++++ b/src/ft/ftremix/lanky/ftremixlankydsp.c
+@@ -133,10 +133,18 @@ static void ftRemixLankyDSPGroundSetStatus(GObj *fighter_gobj)
+ }
+ 
+ /* LankyDSP.air_initial_ (DSPABegin entry). */
++#ifndef SRD_OVERRIDE_ftRemixLankyDSPAirSetStatus
+ static void ftRemixLankyDSPAirSetStatus(GObj *fighter_gobj)
+ {
+     ftRemixLankyDSPBeginStatusWithTemps(fighter_gobj, nFTRemixLankyStatusDSPABegin);
+ }
++#else
++extern void srd_twin_ftRemixLankyDSPAirSetStatus(GObj *fighter_gobj);
++static void ftRemixLankyDSPAirSetStatus(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixLankyDSPAirSetStatus(fighter_gobj);
++}
++#endif
+ 
+ /* LankyDSP.wait_initial_: picks DSPAWait, DSPGWait, or hands grounded movement to move/turn. */
+ static void ftRemixLankyDSPWaitSetStatus(GObj *fighter_gobj);
+@@ -285,6 +293,60 @@ static void ftRemixLankyDSPEndSetStatus(GObj *fighter_gobj)
+     ftRemixLankyDSPBeginStatus(fighter_gobj, status_id);
+ }
+ 
++/* T9-8. The verified updates call the same status setters as the shared interrupt chain. */
++#if defined(SRD_OVERRIDE_ftRemixLankyDSPGroundWaitProcUpdate) || defined(SRD_OVERRIDE_ftRemixLankyDSPMoveProcUpdate)
++void rmxLankyDSPEndInitial(GObj *fighter_gobj)
++{
++    ftRemixLankyDSPEndSetStatus(fighter_gobj);
++}
++
++void rmxLankyDSPCancelInitial(GObj *fighter_gobj, sb32 is_jumpsquat)
++{
++    ftRemixLankyDSPCancelSetStatus(fighter_gobj, is_jumpsquat);
++}
++
++void rmxLankyDSPTauntInitial(GObj *fighter_gobj)
++{
++    ftRemixLankyDSPTauntSetStatus(fighter_gobj);
++}
++
++void rmxLankyDSPJumpsquatInitial(GObj *fighter_gobj, s32 jump_type)
++{
++    ftRemixLankyDSPJumpSquatSetStatus(fighter_gobj, jump_type);
++}
++
++void rmxLankyDSPPlatDropInitial(GObj *fighter_gobj)
++{
++    ftRemixLankyDSPPlatDropSetStatus(fighter_gobj);
++}
++
++void rmxLankyDSPTurnInitial(GObj *fighter_gobj)
++{
++    ftRemixLankyDSPTurnSetStatus(fighter_gobj);
++}
++#endif
++
++#if defined(SRD_OVERRIDE_ftRemixLankyDSPGroundWaitProcUpdate)
++void rmxLankyDSPMoveInitial(GObj *fighter_gobj)
++{
++    ftRemixLankyDSPMoveSetStatus(fighter_gobj);
++}
++#endif
++
++#if defined(SRD_OVERRIDE_ftRemixLankyDSPMoveProcUpdate) || defined(SRD_OVERRIDE_ftRemixLankyDSPLandingProcUpdate)
++void rmxLankyDSPWaitInitial(GObj *fighter_gobj)
++{
++    ftRemixLankyDSPWaitSetStatus(fighter_gobj);
++}
++#endif
++
++#if defined(SRD_OVERRIDE_ftRemixLankyDSPAirToGround)
++void rmxLankyDSPLandingInitial(GObj *fighter_gobj)
++{
++    ftRemixLankyDSPLandingSetStatus(fighter_gobj);
++}
++#endif
++
+ /* LankyDSP.ground_to_air_: leaves the ground into the wait action, then clamps air speed. */
+ static void ftRemixLankyDSPGroundToAir(GObj *fighter_gobj)
+ {
+@@ -294,11 +356,19 @@ static void ftRemixLankyDSPGroundToAir(GObj *fighter_gobj)
+ }
+ 
+ /* LankyDSP.air_to_ground_: lands into DSPLanding. */
++#ifndef SRD_OVERRIDE_ftRemixLankyDSPAirToGround
+ static void ftRemixLankyDSPAirToGround(GObj *fighter_gobj)
+ {
+     mpCommonSetFighterGround(ftGetStruct(fighter_gobj));
+     ftRemixLankyDSPLandingSetStatus(fighter_gobj);
+ }
++#else
++extern void srd_twin_ftRemixLankyDSPAirToGround(GObj *fighter_gobj);
++static void ftRemixLankyDSPAirToGround(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixLankyDSPAirToGround(fighter_gobj);
++}
++#endif
+ 
+ /* LankyDSP.ground_collision_. */
+ static void ftRemixLankyDSPGroundProcMap(GObj *fighter_gobj)
+@@ -415,6 +485,7 @@ static void ftRemixLankyDSPBeginProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ /* LankyDSP.ground_wait_main_. */
++#ifndef SRD_OVERRIDE_ftRemixLankyDSPGroundWaitProcUpdate
+ static void ftRemixLankyDSPGroundWaitProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -434,6 +505,13 @@ static void ftRemixLankyDSPGroundWaitProcUpdate(GObj *fighter_gobj)
+     }
+     ftRemixLankyDSPTurnSetStatus(fighter_gobj);
+ }
++#else
++extern void srd_twin_ftRemixLankyDSPGroundWaitProcUpdate(GObj *fighter_gobj);
++static void ftRemixLankyDSPGroundWaitProcUpdate(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixLankyDSPGroundWaitProcUpdate(fighter_gobj);
++}
++#endif
+ 
+ /* LankyDSP.air_wait_main_. */
+ static void ftRemixLankyDSPAirWaitProcUpdate(GObj *fighter_gobj)
+@@ -452,6 +530,7 @@ static void ftRemixLankyDSPAirWaitProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ /* LankyDSP.move_main_. */
++#ifndef SRD_OVERRIDE_ftRemixLankyDSPMoveProcUpdate
+ static void ftRemixLankyDSPMoveProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -475,6 +554,13 @@ static void ftRemixLankyDSPMoveProcUpdate(GObj *fighter_gobj)
+         ftRemixLankyDSPTurnSetStatus(fighter_gobj);
+     }
+ }
++#else
++extern void srd_twin_ftRemixLankyDSPMoveProcUpdate(GObj *fighter_gobj);
++static void ftRemixLankyDSPMoveProcUpdate(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixLankyDSPMoveProcUpdate(fighter_gobj);
++}
++#endif
+ 
+ /* LankyDSP.turn_main_. */
+ static void ftRemixLankyDSPTurnProcUpdate(GObj *fighter_gobj)
+@@ -566,6 +652,7 @@ static void ftRemixLankyDSPJumpProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ /* LankyDSP.landing_main_ (DSPLanding and DSPTaunt). */
++#ifndef SRD_OVERRIDE_ftRemixLankyDSPLandingProcUpdate
+ static void ftRemixLankyDSPLandingProcUpdate(GObj *fighter_gobj)
+ {
+     if (fighter_gobj->anim_frame <= 0.0F)
+@@ -573,6 +660,13 @@ static void ftRemixLankyDSPLandingProcUpdate(GObj *fighter_gobj)
+         ftRemixLankyDSPWaitSetStatus(fighter_gobj);
+     }
+ }
++#else
++extern void srd_twin_ftRemixLankyDSPLandingProcUpdate(GObj *fighter_gobj);
++static void ftRemixLankyDSPLandingProcUpdate(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixLankyDSPLandingProcUpdate(fighter_gobj);
++}
++#endif
+ 
+ /* LankyDSP.cancel_main_: replays the buffered buttons, then returns to the wait action. */
+ static void ftRemixLankyDSPCancelProcUpdate(GObj *fighter_gobj)

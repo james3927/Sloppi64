@@ -1,0 +1,209 @@
+diff --git a/src/ft/ftremix/dragonking/ftremixdragonkingusp.c b/src/ft/ftremix/dragonking/ftremixdragonkingusp.c
+--- a/src/ft/ftremix/dragonking/ftremixdragonkingusp.c
++++ b/src/ft/ftremix/dragonking/ftremixdragonkingusp.c
+@@ -62,6 +62,7 @@ static void ftRemixDragonKingUSPSetStatus(GObj *fighter_gobj, s32 status_id, f32
+ }
+ 
+ /* Capture immune mask and copies search_gobj to catch_gobj (0x830 -> 0x840). */
++#ifndef SRD_OVERRIDE_rmxDragonKingUSPThrowSetup /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPThrowSetup(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -69,8 +70,22 @@ static void ftRemixDragonKingUSPThrowSetup(GObj *fighter_gobj)
+     ftParamSetCaptureImmuneMask(fp, DRAGONKING_USP_CAPTURE_IMMUNE_MASK);
+     fp->catch_gobj = fp->search_gobj;
+ }
++#if defined(SRD_OVERRIDE_ftRemixDragonKingUSPGroundThrowInitial) || defined(SRD_OVERRIDE_rmxDragonKingUSPAirPullInitial)
++void rmxDragonKingUSPThrowSetup(GObj *fighter_gobj)
++{
++    ftRemixDragonKingUSPThrowSetup(fighter_gobj);
++}
++#endif
++#else
++extern void rmxDragonKingUSPThrowSetup(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPThrowSetup(GObj *fighter_gobj)
++{
++    rmxDragonKingUSPThrowSetup(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_rmxDragonKingUSPThrowSetup */
+ 
+ /* DragonKingUSP.ground_throw_initial_: grounded throw after the command grab. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPGroundThrowInitial /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPGroundThrowInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -82,8 +97,22 @@ static void ftRemixDragonKingUSPGroundThrowInitial(GObj *fighter_gobj)
+     ftRemixDragonKingUSPClearTempVariables(fp);
+     *ftRemixFighterWord(fp, DRAGONKING_USP_TURN_TIMER_OFFSET) = 0;
+ }
++#if defined(SRD_OVERRIDE_ftRemixDragonKingUSPGroundInitial)
++void srd_twin_ftRemixDragonKingUSPGroundThrowInitial(GObj *fighter_gobj)
++{
++    ftRemixDragonKingUSPGroundThrowInitial(fighter_gobj);
++}
++#endif
++#else
++extern void srd_twin_ftRemixDragonKingUSPGroundThrowInitial(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPGroundThrowInitial(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixDragonKingUSPGroundThrowInitial(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPGroundThrowInitial */
+ 
+ /* DragonKingUSP.air_pull_initial_: aerial throw entry. Scales the velocity and adds the pull rise. */
++#ifndef SRD_OVERRIDE_rmxDragonKingUSPAirPullInitial /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPAirPullInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -96,8 +125,16 @@ static void ftRemixDragonKingUSPAirPullInitial(GObj *fighter_gobj)
+     fp->physics.vel_air.y =
+         (fp->physics.vel_air.y * DRAGONKING_USP_AIR_PULL_Y_SCALE) + DRAGONKING_USP_AIR_PULL_Y_SPEED;
+ }
++#else
++extern void rmxDragonKingUSPAirPullInitial(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPAirPullInitial(GObj *fighter_gobj)
++{
++    rmxDragonKingUSPAirPullInitial(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_rmxDragonKingUSPAirPullInitial */
+ 
+ /* DragonKingUSP.landing_throw_initial_: landing throw entry, set grounded. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPLandingThrowInitial /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPLandingThrowInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -107,6 +144,19 @@ static void ftRemixDragonKingUSPLandingThrowInitial(GObj *fighter_gobj)
+                                   FTSTATUS_PRESERVE_COLANIM);
+     ftRemixDragonKingUSPClearTempVariables(fp);
+ }
++#if defined(SRD_OVERRIDE_ftRemixDragonKingUSPAirPullCollision)
++void srd_twin_ftRemixDragonKingUSPLandingThrowInitial(GObj *fighter_gobj)
++{
++    ftRemixDragonKingUSPLandingThrowInitial(fighter_gobj);
++}
++#endif
++#else
++extern void srd_twin_ftRemixDragonKingUSPLandingThrowInitial(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPLandingThrowInitial(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixDragonKingUSPLandingThrowInitial(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPLandingThrowInitial */
+ 
+ /* Clears is_absorb, absorb_lr, is_goto_attack100 and is_fastfall (asm: and with 0x07 on the 0x18D byte).
+  * The asm masks the struct pointer in v1 rather than the byte; see the notes for this deviation. */
+@@ -132,6 +182,7 @@ static void ftRemixDragonKingUSPAirInitial(GObj *fighter_gobj)
+ }
+ 
+ /* DragonKingUSP.ground_initial_: grounded up special entry. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPGroundInitial /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPGroundInitial(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -141,6 +192,13 @@ static void ftRemixDragonKingUSPGroundInitial(GObj *fighter_gobj)
+     ftMainPlayAnimEventsAll(fighter_gobj);
+     ftRemixDragonKingUSPClearTempVariables(fp);
+ }
++#else
++extern void srd_twin_ftRemixDragonKingUSPGroundInitial(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPGroundInitial(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixDragonKingUSPGroundInitial(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPGroundInitial */
+ 
+ /* DragonKingUSP.ground_to_air_: ground to air transition, keeps the current animation frame. */
+ static void ftRemixDragonKingUSPGroundToAir(GObj *fighter_gobj)
+@@ -155,6 +213,7 @@ static void ftRemixDragonKingUSPGroundToAir(GObj *fighter_gobj)
+ }
+ 
+ /* Air friction of 1.75F for the air pull. ftPhysicsApplyAirVelXFriction reads only air_friction. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPAirPullFriction /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPAirPullFriction(FTStruct *fp)
+ {
+     FTAttributes friction_attr = { 0 };
+@@ -162,9 +221,17 @@ static void ftRemixDragonKingUSPAirPullFriction(FTStruct *fp)
+     friction_attr.air_friction = DRAGONKING_USP_AIR_PULL_FRICTION;
+     ftPhysicsApplyAirVelXFriction(fp, &friction_attr);
+ }
++#else
++extern void srd_twin_ftRemixDragonKingUSPAirPullFriction(FTStruct *fp);
++static void ftRemixDragonKingUSPAirPullFriction(FTStruct *fp)
++{
++    srd_twin_ftRemixDragonKingUSPAirPullFriction(fp);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPAirPullFriction */
+ 
+ /* DragonKingUSP.air_pull_physics_: vanilla air drift (0x800D90E0) with the pull gravity and friction.
+  * Fast fall is skipped. Temp variable 2 selects the stronger gravity. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPAirPullPhysics /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPAirPullPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -183,6 +250,13 @@ static void ftRemixDragonKingUSPAirPullPhysics(GObj *fighter_gobj)
+         ftRemixDragonKingUSPAirPullFriction(fp);
+     }
+ }
++#else
++extern void srd_twin_ftRemixDragonKingUSPAirPullPhysics(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPAirPullPhysics(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixDragonKingUSPAirPullPhysics(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPAirPullPhysics */
+ 
+ /* Drain while temp variable 1 is 1: heal the attacker by 1 and damage the captured player by 1.
+  * The captured player is skipped while it has a super star. */
+@@ -209,17 +283,33 @@ static void ftRemixDragonKingUSPDrain(FTStruct *fp)
+ }
+ 
+ /* DragonKingUSP.throw_main_: vanilla grab update (0x8014A0C0), then the drain. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPThrowMain /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPThrowMain(GObj *fighter_gobj)
+ {
+     ftCommonThrowProcUpdate(fighter_gobj);
+     ftRemixDragonKingUSPDrain(ftGetStruct(fighter_gobj));
+ }
++#else
++extern void srd_twin_ftRemixDragonKingUSPThrowMain(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPThrowMain(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixDragonKingUSPThrowMain(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPThrowMain */
+ 
+ /* DragonKingUSP.air_pull_main_: air pull update, the drain only. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPAirPullMain /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPAirPullMain(GObj *fighter_gobj)
+ {
+     ftRemixDragonKingUSPDrain(ftGetStruct(fighter_gobj));
+ }
++#else
++extern void srd_twin_ftRemixDragonKingUSPAirPullMain(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPAirPullMain(GObj *fighter_gobj)
++{
++    srd_twin_ftRemixDragonKingUSPAirPullMain(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPAirPullMain */
+ 
+ /* DragonKingUSP.ground_collision_: grounded collision, transition to air when there is no floor. */
+ static void ftRemixDragonKingUSPGroundCollision(GObj *fighter_gobj)
+@@ -228,10 +318,18 @@ static void ftRemixDragonKingUSPGroundCollision(GObj *fighter_gobj)
+ }
+ 
+ /* DragonKingUSP.air_pull_collision_: aerial collision, transition to the landing throw on landing. */
++#ifndef SRD_OVERRIDE_ftRemixDragonKingUSPAirPullCollision /* SRD feature twin replaces this callback */
+ static void ftRemixDragonKingUSPAirPullCollision(GObj *fighter_gobj)
+ {
+     mpCommonProcFighterLanding(fighter_gobj, ftRemixDragonKingUSPLandingThrowInitial);
+ }
++#else
++extern sb32 srd_twin_ftRemixDragonKingUSPAirPullCollision(GObj *fighter_gobj);
++static void ftRemixDragonKingUSPAirPullCollision(GObj *fighter_gobj)
++{
++    (void)srd_twin_ftRemixDragonKingUSPAirPullCollision(fighter_gobj);
++}
++#endif /* SRD_OVERRIDE_ftRemixDragonKingUSPAirPullCollision */
+ 
+ /* Called by the vanilla damage digits hook (drain_flash_fix_, docs/remix/deviations.md). `player_gobj` is the
+  * gobj read from the hook's a1 + 0x78. Returns TRUE while a Dragon King capture keeps the % colour. */

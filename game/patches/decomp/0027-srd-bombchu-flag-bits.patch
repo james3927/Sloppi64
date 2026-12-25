@@ -1,0 +1,48 @@
+diff --git a/src/ft/ftremix/younglink/ftremixyounglink.c b/src/ft/ftremix/younglink/ftremixyounglink.c
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -47,10 +47,14 @@
+ #define BOMBCHU_WALL_FLAGS 0x0021
+ #define BOMBCHU_LEFT_WALL_FLAG 0x0001
+ 
+-/* Bits of the N64 0x2CE/0x2CF bytes, which the decomp names pickup_wait (12 bits from 0x2CE). */
+-#define BOMBCHU_PICKUP_WAIT_CLEARED_ON_MOVE 0x300  /* andi 0xCF on 0x2CE clears 0x30 of that byte */
+-#define BOMBCHU_PICKUP_WAIT_BONUS_DAMAGE 0x002     /* ori 0x20 on 0x2CF */
+-#define BOMBCHU_PICKUP_WAIT_UNKNOWN_FLAG 0x008     /* ori 0x80 on 0x2CF */
++/*
++ * N64 bytes 0x2CE/0x2CF are the ITStruct flag bitfield, MSB first from 0x2CE: is_allow_pickup 0x80, is_hold 0x40,
++ * times_landed 0x30, times_thrown 0x0E, weight 0x01; then 0x2CF: is_damage_all 0x80, is_attach_surface 0x40,
++ * is_thrown 0x20. pickup_wait comes later. So begin_moving_'s andi 0xCF on 0x2CE clears times_landed, its ori 0x20 on
++ * 0x2CF ("bonus damage") sets is_thrown, and begin_falling_'s ori 0x80 on 0x2CF sets is_damage_all. Mapping them to
++ * pickup_wait bits left a moving Bombchu without its speed bonus in itMainGetDamageOutput: damage 2 instead of 5, so
++ * 5 tics of hitlag instead of 6 when two Bombchus met (sf-ylink-r5-4 tick 2043).
++ */
+ 
+ enum
+ {
+@@ -123,7 +127,7 @@
+     ip->item_vars.linkbomb.drop_update_wait = 0; /* asm sh r0, 0x0352: ROM 0x352 is drop_update_wait, so the
+                                                  * dropped/falling Bombchu's ProcUpdate/ProcHit/ProcDamage run
+                                                  * immediately (U6 in the notes file misnamed it scale_int). */
+-    ip->pickup_wait |= BOMBCHU_PICKUP_WAIT_UNKNOWN_FLAG;
++    ip->is_damage_all = TRUE;
+     itMainSetStatus(item_gobj, dFTRemixYoungLinkBombchuStatusDescs, BOMBCHU_STATUS_DROPPED_FALLING);
+     ip->physics.vel_air.y = BOMBCHU_FALL_SPEED;
+     ip->ga = TRUE;
+@@ -142,14 +146,14 @@
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+ 
+-    ip->pickup_wait &= ~BOMBCHU_PICKUP_WAIT_CLEARED_ON_MOVE;
++    ip->times_landed = 0;
+     ip->ga = FALSE;
+     ip->physics.vel_air.y = 0.0F;
+     ip->physics.vel_air.z = 0.0F;
+     ip->physics.vel_air.x = BOMBCHU_MOVING_SPEED * (f32)ip->lr;
+     itLinkBombCommonSetHitStatusNormal(item_gobj);
+     itMainSetStatus(item_gobj, dFTRemixYoungLinkBombchuStatusDescs, BOMBCHU_STATUS_MOVING);
+-    ip->pickup_wait |= BOMBCHU_PICKUP_WAIT_BONUS_DAMAGE;
++    ip->is_thrown = TRUE;
+     ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
+     *ftRemixYoungLinkBombchuFgmHandle(ip) = func_800269C0_275C0(BOMBCHU_FGM_ID);
+ }

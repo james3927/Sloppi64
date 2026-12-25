@@ -1,0 +1,13 @@
+diff --git a/src/libultraship/controller/controldevice/controller/mapping/ControllerDefaultMappings.cpp b/src/libultraship/controller/controldevice/controller/mapping/ControllerDefaultMappings.cpp
+--- a/src/libultraship/controller/controldevice/controller/mapping/ControllerDefaultMappings.cpp
++++ b/src/libultraship/controller/controldevice/controller/mapping/ControllerDefaultMappings.cpp
+@@ -75,6 +75,9 @@
+         { BTN_A, { SDL_CONTROLLER_BUTTON_A } },
+         { BTN_B, { SDL_CONTROLLER_BUTTON_B } },
+         { BTN_L, { SDL_CONTROLLER_BUTTON_LEFTSHOULDER } },
++        // Sloppi64: raphnet N64 adapters report R as the right shoulder button, so the right trigger alone (below)
++        // left their R dead. Pads with both keep both.
++        { BTN_R, { SDL_CONTROLLER_BUTTON_RIGHTSHOULDER } },
+         { BTN_START, { SDL_CONTROLLER_BUTTON_START } },
+         { BTN_DUP, { SDL_CONTROLLER_BUTTON_DPAD_UP } },
+         { BTN_DDOWN, { SDL_CONTROLLER_BUTTON_DPAD_DOWN } },

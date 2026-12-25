@@ -1,0 +1,41 @@
+{"dir":"c2s","msg":{"type":"HELLO","id":"h1","data":{"username":"alice","clientVersion":"0.9.14","romHashes":["b0d5fa1d1a0a6b9c8e1f2d3c4b5a6978"],"localIp":"192.168.1.20","connection":"lan","tzOffset":-18000,"iceSupported":true,"lateJoin":true,"saveData":true,"gameOptions":true,"gameOptionsMax":16,"pingCheck":true,"social":true}}}
+{"dir":"s2c","msg":{"type":"HELLO_OK","id":"h1","data":{"userId":7,"username":"alice","observedIp":"203.0.113.5","udpAnchor":"198.51.100.1:6364","region":"us-east","ice":{"stun":{"host":"198.51.100.1","port":3478},"turn":[]},"pingCheck":true}}}
+{"dir":"s2c","msg":{"type":"HELLO_FAIL","id":"h1","data":{"reason":"version_mismatch","message":"example text"}}}
+{"dir":"c2s","msg":{"type":"HEARTBEAT","data":{"pingToServer":31}}}
+{"dir":"s2c","msg":{"type":"HEARTBEAT_ACK","data":{"serverTime":1766000000000}}}
+{"dir":"c2s","msg":{"type":"ROOM_CREATE","id":"r1","data":{"name":"Remix 1v1","rom":{"name":"Smash Remix","md5":"b0d5fa1d1a0a6b9c8e1f2d3c4b5a6978","region":"U"},"maxPlayers":2,"delay":2,"prediction":7,"pacing":1,"visibility":"public","maxPing":120}}}
+{"dir":"s2c","msg":{"type":"ROOM_CREATED","id":"r1","data":{"roomId":3}}}
+{"dir":"c2s","msg":{"type":"ROOM_JOIN","id":"j1","data":{"roomId":3,"pingMs":48,"pingMeasured":true}}}
+{"dir":"s2c","msg":{"type":"ROOM_JOIN_FAIL","id":"j1","data":{"reason":"wrong_password"}}}
+{"dir":"s2c","msg":{"type":"ROOM_STATE","data":{"id":3,"name":"Remix 1v1","hostId":7,"rom":{"name":"Smash Remix","md5":"b0d5fa1d1a0a6b9c8e1f2d3c4b5a6978","region":"U"},"maxPlayers":2,"delay":2,"prediction":7,"pacing":1,"delayAuto":true,"predictionAuto":true,"liveReplayEnabled":false,"players":[{"userId":7,"username":"alice","slot":1,"frameDelay":2,"delayAuto":true,"predictionWindow":7,"predictionAuto":true,"iceSupported":true,"inMatch":false,"peerId":7},{"userId":9,"username":"bob","slot":2,"frameDelay":3,"delayAuto":true,"predictionWindow":7,"predictionAuto":true,"iceSupported":true,"inMatch":false,"peerId":9}],"state":"waiting","inGameSettings":true}}}
+{"dir":"c2s","msg":{"type":"ROOM_UPDATE_DELAY","data":{"delay":3,"delayAuto":false}}}
+{"dir":"c2s","msg":{"type":"ROOM_START","data":{}}}
+{"dir":"s2c","msg":{"type":"MATCH_BEGIN","data":{"matchId":12,"peers":[{"userId":7,"username":"alice","publicIp":"203.0.113.5","publicPort":51000,"localIp":"192.168.1.20","slot":1,"iceSupported":true,"peerId":7},{"userId":9,"username":"bob","publicIp":"","publicPort":0,"slot":2,"iceSupported":true,"peerId":9}],"keyframeIntervalSec":30}}}
+{"dir":"c2s","msg":{"type":"ICE_SIGNAL","data":{"targetUserId":9,"roomId":3,"kind":"candidate","value":"candidate:1 1 UDP 2130706431 192.168.1.20 51000 typ host","generation":0}}}
+{"dir":"s2c","msg":{"type":"ICE_SIGNAL","data":{"fromUserId":7,"roomId":3,"kind":"candidate","value":"candidate:1 1 UDP 2130706431 192.168.1.20 51000 typ host","generation":0}}}
+{"dir":"c2s","msg":{"type":"MATCH_CONNECTED","data":{}}}
+{"dir":"c2s","msg":{"type":"MATCH_FINISHED","data":{}}}
+{"dir":"c2s","msg":{"type":"QUICK_MATCH_JOIN","data":{"rom":{"name":"Smash Remix","md5":"b0d5fa1d1a0a6b9c8e1f2d3c4b5a6978","region":"U"}}}}
+{"dir":"s2c","msg":{"type":"QUICK_MATCH_STATUS","data":{"searching":true,"queueSize":1}}}
+{"dir":"s2c","msg":{"type":"ROOM_LIST","data":{"rooms":[{"id":3,"name":"Remix 1v1","hostId":7,"hostName":"alice","rom":{"name":"Smash Remix","md5":"b0d5fa1d1a0a6b9c8e1f2d3c4b5a6978","region":"U"},"players":1,"maxPlayers":2,"state":"waiting","hasPassword":false}]}}}
+{"dir":"s2c","msg":{"type":"ROOM_LIST","data":{"rooms":null}}}
+{"dir":"s2c","msg":{"type":"ROOM_CREATE_FAIL","id":"r1","data":{"reason":"already_in_room"}}}
+{"dir":"c2s","msg":{"type":"ROOM_LEAVE","data":{}}}
+{"dir":"s2c","msg":{"type":"ROOM_LEFT","data":{"reason":"left"}}}
+{"dir":"s2c","msg":{"type":"PRESENCE_FULL","data":{"users":[{"id":7,"username":"alice","state":"browsing","region":"us-east","clientVersion":"0.9.14","pingToServer":38,"social":true},{"id":9,"username":"bob","state":"in_room","region":"eu-west","country":"DE","pingToServer":21,"currentRoomId":3,"currentRoomName":"bob's room","social":true}]}}}
+{"dir":"s2c","msg":{"type":"PRESENCE_DELTA","data":{"added":[{"id":12,"username":"carol","state":"browsing","region":"ap-southeast","pingToServer":140}],"removed":[4],"updated":[{"id":9,"username":"bob","state":"playing","region":"eu-west","pingToServer":21}]}}}
+{"dir":"c2s","msg":{"type":"ROOM_CREATE","id":"r2","data":{"name":"locked room","rom":{"name":"Smash Remix (Sloppi64)","md5":"00000000000000000000000000000000","region":"U"},"maxPlayers":4,"delay":2,"prediction":7,"visibility":"public","password":"hunter2"}}}
+{"dir":"c2s","msg":{"type":"ROOM_JOIN","id":"j3","data":{"roomId":3,"pingMs":45,"pingMeasured":false,"password":"hunter2"}}}
+{"dir":"s2c","msg":{"type":"ROOM_JOIN_FAIL","id":"j3","data":{"reason":"wrong_password"}}}
+{"dir":"s2c","msg":{"type":"ROOM_JOIN_OK","id":"j3","data":{"id":3,"name":"locked room","hostId":9,"rom":{"name":"Smash Remix (Sloppi64)","md5":"00000000000000000000000000000000","region":"U"},"maxPlayers":4,"delay":2,"prediction":7,"pacing":1,"state":"waiting","players":[{"userId":9,"username":"bob","slot":1},{"userId":7,"username":"alice","slot":2}]}}}
+{"dir":"c2s","msg":{"type":"CHALLENGE_SEND","id":"c1","data":{"toUserId":9,"rom":{"name":"Smash Remix (Sloppi64)","md5":"00000000000000000000000000000000","region":"U"},"note":"bo3?"}}}
+{"dir":"s2c","msg":{"type":"CHALLENGE_SENT","id":"c1","data":{"challengeId":41,"toUserId":9,"toUsername":"bob","rom":{"name":"Smash Remix (Sloppi64)","md5":"00000000000000000000000000000000","region":"U"},"expiresInMs":30000}}}
+{"dir":"s2c","msg":{"type":"CHALLENGE_INCOMING","data":{"challengeId":41,"fromUserId":7,"fromUsername":"alice","toUserId":9,"toUsername":"bob","rom":{"name":"Smash Remix (Sloppi64)","md5":"00000000000000000000000000000000","region":"U"},"note":"bo3?","expiresInMs":30000,"invite":true,"roomName":"locked room","roomPlayers":1,"roomMaxPlayers":4}}}
+{"dir":"c2s","msg":{"type":"CHALLENGE_RESPOND","data":{"challengeId":41,"accept":true}}}
+{"dir":"c2s","msg":{"type":"CHALLENGE_CANCEL","data":{"challengeId":41}}}
+{"dir":"s2c","msg":{"type":"CHALLENGE_RESULT","data":{"challengeId":41,"toUserId":9,"result":"accepted"}}}
+{"dir":"c2s","msg":{"type":"ROOM_KICK","data":{"userId":12}}}
+{"dir":"c2s","msg":{"type":"ROOM_SWAP_SLOTS","data":{"slotA":1,"slotB":3}}}
+{"dir":"c2s","msg":{"type":"ROOM_UPDATE_MAX_PLAYERS","data":{"maxPlayers":3}}}
+{"dir":"c2s","msg":{"type":"ROOM_UPDATE_LATE_JOIN","data":{"enabled":true}}}
+{"dir":"s2c","msg":{"type":"MATCH_PEER_LEFT","data":{"matchId":88,"userId":12,"username":"carol","reason":"kicked","slot":3}}}

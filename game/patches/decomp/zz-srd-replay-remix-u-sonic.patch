@@ -1,0 +1,26 @@
+--- a/src/sys/netreplay.c
++++ b/src/sys/netreplay.c
+@@ -493,5 +493,6 @@
+ #define SYNETREPLAY_REMIX_SETTINGS_VERSION 1U
+ #define SYNETREPLAY_REMIX_SETTINGS_MAX 4096U
+ 
++extern void ftRemixSonicSetClassic(s32 player, sb32 is_classic);
+ extern void remix_toggle_set_runtime(u32 entry_addr, s32 value);
+ extern s32 remix_toggle_get_runtime(u32 entry_addr, s32 *value);
+@@ -530,6 +531,16 @@
+ 		{
+ 			return FALSE;
+ 		}
++		if (pair[0] == 0x80563BC0U)
++		{
++			s32 p;
++			for (p = 0; p < 4; p++)
++			{
++				ftRemixSonicSetClassic(p, ((((u32)pair[1]) >> ((3 - p) * 8)) & 0xFFU) != 0 ? TRUE : FALSE);
++			}
++			applied++;
++			continue;
++		}
+ 		if (remix_toggle_get_runtime(pair[0], &held) != 0)
+ 		{
+ 			env_kept++;

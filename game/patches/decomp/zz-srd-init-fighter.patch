@@ -1,0 +1,122 @@
+--- a/src/ft/ftremix/ftremixsize.c
++++ b/src/ft/ftremix/ftremixsize.c
+@@ -124,6 +124,19 @@
+  * Called from ftManagerInitFighter.
+  */
+ void ftRemixSizeInitMultipliers(FTStruct *fp, f32 size);
++
++#ifdef SRD_OVERRIDE_ftManagerInitFighter
++/* Refresh host panel inputs before the twin writes the gameplay tables. */
++void srdInitSizePanel(FTStruct *fp)
++{
++    if (!ftRemixSizePlayerIsValid(fp->player))
++    {
++        return;
++    }
++    ftRemixSizeSetMatchState(fp->player, (sFTRemixSizeForcedState[fp->player] != FTREMIX_SIZE_STATE_UNFORCED) ? sFTRemixSizeForcedState[fp->player]
++                                                                                                           : gmRemixPanel(SIZE, fp->player));
++}
++#endif
+ 
+ void ftRemixSizeInitFighter(FTStruct *fp)
+ {
+--- a/src/ft/ftremix/ftremixvisibility.c
++++ b/src/ft/ftremix/ftremixvisibility.c
+@@ -61,6 +61,24 @@
+  * Sets the env colour state of the fighter's port from the Visibility panel, then applies that state as the override.
+  * Called from ftManagerInitFighter (asm initialize_override_table_). Moveset overrides are not touched.
+  */
++#ifdef SRD_OVERRIDE_ftManagerInitFighter
++/* Refresh host panel inputs before the twin writes the gameplay tables. */
++void srdInitColorPanel(FTStruct *fp)
++{
++    FTRemixEnvColorState state = nFTRemixEnvColorStateNormal;
++
++    if ((fp->player < 0) || (fp->player >= FTREMIX_ENVCOLOR_PORTS))
++    {
++        return;
++    }
++    if (!ftRemixVisibilityIsDemoScene())
++    {
++        state = ftRemixVisibilityStateOfValue(gmRemixPanel(VISIBILITY, fp->player));
++    }
++    ftRemixEnvColorSetState(fp->player, state);
++}
++#endif
++
+ void ftRemixVisibilityInitFighter(FTStruct *fp)
+ {
+     FTRemixEnvColorState state = nFTRemixEnvColorStateNormal;
+--- a/src/ft/ftremix/ftremixkirbypower.c
++++ b/src/ft/ftremix/ftremixkirbypower.c
+@@ -57,6 +57,25 @@
+ }
+ 
+ /* Size.asm initialize_base_multiplier_table_ (0x800D7CB4, lines 358-381): every fighter spawn rewrites both flags of its port. */
++#ifdef SRD_OVERRIDE_ftManagerInitFighter
++/* Refresh host panel inputs before the twin writes the gameplay tables. */
++void srdInitHatPanel(FTStruct *fp)
++{
++    s32 panel_value;
++
++    if (ftRemixKirbyPowerHasPort(fp) == FALSE)
++    {
++        return;
++    }
++    panel_value = gmRemixPanel(KIRBY_HAT, fp->player);
++    sFTRemixKirbySpawnWithHat[fp->player] = panel_value;
++    if (panel_value == FTREMIX_KIRBYSPAWN_PANEL_MAGIC)
++    {
++        ftRemixKirbyMagicHatClearCharge(fp->player);
++    }
++}
++#endif
++
+ void ftRemixKirbyPowerInitFighter(FTStruct *fp, s32 spawn_copy_kind)
+ {
+     s32 panel_value;
+--- a/src/sc/sc1pmode/sc1premixallstar.c
++++ b/src/sc/sc1pmode/sc1premixallstar.c
+@@ -410,6 +410,11 @@
+     return &port;
+ }
+ 
++void *srdBsrSPAllstarLimbo(void)
++{
++    return &sSC1PRemixAllstarIsLimbo;
++}
++
+ void *srdBsrSPAllstarPercent(void)
+ {
+     return &sSC1PRemixAllstarPercent;
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -674,6 +674,28 @@
+     return spawn->damage;
+ }
+ #endif /* SRD_OVERRIDE_rmxSPPlayerPercent */
++#endif
++
++#ifdef SRD_OVERRIDE_ftManagerInitFighter
++extern void srd_twin_ftManagerInitFighter(GObj *, FTDesc *);
++
++/* Keep the native inhale file's id/model halfwords in host order. N-Kirby
++ * can be loaded without Kirby, so use the fresh polygon file in that case. */
++void srdInitKirbyFixup(FTStruct *fp)
++{
++    FTKirbyCopy *copy;
++    s32 i;
++
++    if (fp->fkind == nFTKindNKirby)
++        copy = lbRelocGetFileData(FTKirbyCopy*, gFTDataNKirbySubMotion, llKirbyMainMotionSpecialNFTKirbyCopy);
++    else
++        copy = lbRelocGetFileData(FTKirbyCopy*, gFTDataKirbyMainMotion, llKirbyMainMotionSpecialNFTKirbyCopy);
++    if (copy != NULL)
++    {
++        for (i = 0; i < FTKIRBY_COPY_TABLE_COUNT; i++)
++            portFixupStructU16(&copy[i], 0, 1);
++    }
++}
+ #endif
+ 
+ // 0x800D79F0

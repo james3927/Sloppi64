@@ -1,0 +1,30 @@
+--- a/src/ft/ftremix/ftremixentry.c
++++ b/src/ft/ftremix/ftremixentry.c
+@@ -453,7 +453,12 @@
+     if (ftRemixEntryBeginEffect(fp, &dEFManagerCaptainEntryCarEffectDesc, nFTKindCaptain, nFTRemixEntryEffectCaptainCar, &saved) != FALSE)
+     {
+         sFTRemixEntryCarFighter = fp;
++#ifdef SRD_OVERRIDE_efManagerCaptainEntryCarMakeEffect
++        /* The twin applies Size.entry.gfx_ itself. Do not add Bowser's Y offset twice. */
++        efManagerCaptainEntryCarMakeEffect(&fp->entry_pos, fp->status_vars.common.entry.lr);
++#else
+         ftRemixSizeEntryCaptainCar(efManagerCaptainEntryCarMakeEffect(&fp->entry_pos, fp->status_vars.common.entry.lr), fp);
++#endif
+         sFTRemixEntryCarFighter = NULL;
+     }
+     ftRemixEntryEndEffect(&dEFManagerCaptainEntryCarEffectDesc, &saved);
+--- a/src/ft/ftport.c
++++ b/src/ft/ftport.c
+@@ -152,7 +152,12 @@
+             fp->status_vars.common.entry.is_rotate = TRUE;
+         }
+ #ifdef REGION_REMIX
++#ifdef SRD_OVERRIDE_efManagerCaptainEntryCarMakeEffect
++        /* The twin applies Size.entry.gfx_ itself. Do not add Bowser's Y offset twice. */
++        efManagerCaptainEntryCarMakeEffect(&fp->entry_pos, fp->status_vars.common.entry.lr);
++#else
+         ftRemixSizeEntryCaptainCar(efManagerCaptainEntryCarMakeEffect(&fp->entry_pos, fp->status_vars.common.entry.lr), fp);
++#endif
+ #else
+         efManagerCaptainEntryCarMakeEffect(&fp->entry_pos, fp->status_vars.common.entry.lr);
+ #endif

@@ -1,0 +1,45 @@
+--- a/src/sys/audio.c
++++ b/src/sys/audio.c
+@@ -1672,4 +1672,7 @@
+ #endif
+
++#ifdef SRD_OVERRIDE_syAudioPlayBGM
++extern s32 srd_twin_syAudioPlayBGM(s32, u32);
++#endif
+ // 0x80020AB4
+ s32 syAudioPlayBGM(s32 sngplayer, u32 bgm)
+@@ -1697,4 +1700,5 @@
+ #endif
+     syNetSyncNoteBgm(1, (void *)(intptr_t)sngplayer, (s32)bgm); /* Sloppi64 item 22 (pc/patches/decomp/m6-0012): per-tick bgm column */
++#ifndef SRD_OVERRIDE_syAudioPlayBGM /* Sloppi64 twin replaces this body */
+ #if defined(PORT) && defined(REGION_REMIX)
+     if (gmRemixToggle(play_music) == 0)
+@@ -1703,4 +1707,14 @@
+         return -1;
+     }
++#endif
++#else
++    return srd_twin_syAudioPlayBGM(sngplayer, bgm);
++}
++
++/* Resolve the track through the original native path only after the
++ * selected guard has accepted the request. */
++s32 srdBsrResolveBGM(s32 sngplayer, u32 *requested)
++{
++    u32 bgm = *requested;
+ #endif
+ #ifdef PORT
+@@ -1725,4 +1739,8 @@
+
+ #endif
++#ifdef SRD_OVERRIDE_syAudioPlayBGM
++    *requested = bgm;
++    return 0;
++#else
+     if (bgm < sSYAudioSeqFile->seqCount)
+     {
+@@ -1737,3 +1755,4 @@
+     }
+     else return -1;
++#endif
+ }

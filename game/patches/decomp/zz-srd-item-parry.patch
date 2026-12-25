@@ -1,0 +1,27 @@
+--- a/src/ft/ftremix/ftremixparry.c
++++ b/src/ft/ftremix/ftremixparry.c
+@@ -144,6 +144,24 @@
+     ftParamMakeEffect(fighter_gobj, FTREMIX_PARRY_SHOCKWAVE_EFFECT, 0, NULL, NULL, fp->lr, FALSE, 0);
+ }
+ 
++/* Keep the direct-hit counter in the same rollback storage as attacker hitlag. */
++void *srdBsrParryHitCounter(void) { return sFTRemixParryIsHitParry; }
++
++#if defined(SRD_OVERRIDE_ftMainSearchHitItem) || defined(SRD_OVERRIDE_ftMainSearchHitFighter)
++/* Both verified parents pass the raw float word through an integer argument. */
++s32 srdBsrItemParryCollision(FTStruct *fp, Vec3f *curr, Vec3f *prev, u32 size_bits, s32 state)
++{
++    union { u32 bits; f32 value; } size;
++    size.bits = size_bits;
++    return ftRemixParryCollides(fp, curr, prev, size.value, state);
++}
++
++void srdBsrItemParryActivate(GObj *fighter_gobj)
++{
++    ftRemixParryActivate(fighter_gobj);
++}
++#endif
++
+ /* Parry.asm _calculate_hitlag of the weapon and item hits: hitlag of the damage, minus one tic when it is not zero */
+ static s32 ftRemixParryDamageHitlag(FTStruct *fp, s32 damage)
+ {

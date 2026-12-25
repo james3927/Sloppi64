@@ -1,0 +1,47 @@
+diff --git a/src/ft/ftremix/ftremixkirbyhats.c b/src/ft/ftremix/ftremixkirbyhats.c
+--- a/src/ft/ftremix/ftremixkirbyhats.c
++++ b/src/ft/ftremix/ftremixkirbyhats.c
+@@ -190,6 +190,22 @@
+     return ftRemixKirbySpawnPanelFighter(panel_value, random_roll);
+ }
+ 
++/* Sloppi64 M6 seam (pc/patches/decomp/m6-0013): Character.setup.get_extended_inhale_struct_ gives the base of
++ * the Kirby copy rows (kirby_inhale_struct.table) that the spawn indexes for the hat modelpart. BSR keeps a host-order
++ * FTKirbyCopy copy of that table (ftremixkirbycopy.c); the twin reads it through srdBsrKirbyCopyTable (pc/bind/homes.csv
++ * rmxKirbyInhaleTable). */
++void *srdBsrKirbyCopyTable(void)
++{
++    return ftRemixKirbyGetCopyTable();
++}
++
++#ifndef SRD_OVERRIDE_rmxKirbyInhaleStructTable /* Sloppi64 twin replaces this (pc/bind/overrides-m6.csv) */
++FTKirbyCopy *rmxKirbyInhaleStructTable(void)
++{
++    return ftRemixKirbyGetCopyTable();
++}
++#endif /* SRD_OVERRIDE_rmxKirbyInhaleStructTable */
++
+ void ftRemixKirbyHatSpawnInit(GObj *fighter_gobj, s32 spawn_copy_id)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -211,7 +227,7 @@
+         ftManagerSetupFilesAllKind(panel_fighter);
+     }
+ 
+-    copy_table = ftRemixKirbyGetCopyTable();
++    copy_table = rmxKirbyInhaleStructTable(); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0013) */
+     ftParamSetModelPartDefaultID(fighter_gobj, FTKIRBY_COPY_MODELPARTS_JOINT, copy_table[((copy_id >= 0) && (copy_id < FTREMIX_KIRBYHATS_COPY_ROWS)) ? copy_id : nFTKindKirby].copy_modelpart_id);
+ }
+ 
+diff --git a/src/ft/ftremix/ftremixkirbyhooks.h b/src/ft/ftremix/ftremixkirbyhooks.h
+--- a/src/ft/ftremix/ftremixkirbyhooks.h
++++ b/src/ft/ftremix/ftremixkirbyhooks.h
+@@ -34,6 +34,8 @@
+  */
+ void ftRemixKirbyPowerInitFighter(FTStruct *fp, s32 spawn_copy_kind);
+ void rmxKirbyHatSelect(u32 index, FTStruct *fp); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0011) */
++FTKirbyCopy *rmxKirbyInhaleStructTable(void); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0013) */
++void *srdBsrKirbyCopyTable(void); /* Sloppi64 M6 seam (pc/patches/decomp/m6-0013) */
+ 
+ /**
+  * Begin routine Kirby runs for a copied Slippy or Dragon King neutral special (SlippyNSP.kirby_*_begin_initial,

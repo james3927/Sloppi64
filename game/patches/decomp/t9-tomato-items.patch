@@ -1,0 +1,90 @@
+diff --git a/src/it/itremix/itremixdango.c b/src/it/itremix/itremixdango.c
+--- a/src/it/itremix/itremixdango.c
++++ b/src/it/itremix/itremixdango.c
+@@ -50,4 +50,8 @@
+ GObj* itRemixDangoMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+ {
++#ifdef SRD_OVERRIDE_rmxItemSpawnCustomItemBasedOnTomato
++    extern GObj *rmxItemSpawnCustomItemBasedOnTomato(GObj *, Vec3f *, Vec3f *, u32, ITDesc *);
++    return rmxItemSpawnCustomItemBasedOnTomato(parent_gobj, pos, vel, flags, &sITRemixDangoDesc);
++#else
+     GObj *item_gobj = itManagerMakeItem(parent_gobj, &sITRemixDangoDesc, pos, vel, flags);
+     DObj *joint;
+@@ -70,4 +74,5 @@
+ 
+     return item_gobj;
++#endif
+ }
+ 
+diff --git a/src/it/itremix/itremixfranklinbadge.c b/src/it/itremix/itremixfranklinbadge.c
+--- a/src/it/itremix/itremixfranklinbadge.c
++++ b/src/it/itremix/itremixfranklinbadge.c
+@@ -270,4 +270,8 @@
+ GObj* itRemixFranklinBadgeMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+ {
++#ifdef SRD_OVERRIDE_rmxItemSpawnCustomItemBasedOnTomato
++    extern GObj *rmxItemSpawnCustomItemBasedOnTomato(GObj *, Vec3f *, Vec3f *, u32, ITDesc *);
++    return rmxItemSpawnCustomItemBasedOnTomato(parent_gobj, pos, vel, flags, &sITRemixFranklinBadgeItemInfo);
++#else
+     GObj *item_gobj = itManagerMakeItem(parent_gobj, &sITRemixFranklinBadgeItemInfo, pos, vel, flags);
+     DObj *joint;
+@@ -289,4 +293,5 @@
+ 
+     return item_gobj;
++#endif
+ }
+ 
+diff --git a/src/it/itremix/itremixpwing.c b/src/it/itremix/itremixpwing.c
+--- a/src/it/itremix/itremixpwing.c
++++ b/src/it/itremix/itremixpwing.c
+@@ -110,4 +110,8 @@
+ GObj* itRemixPwingMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+ {
++#ifdef SRD_OVERRIDE_rmxItemSpawnCustomItemBasedOnTomato
++    extern GObj *rmxItemSpawnCustomItemBasedOnTomato(GObj *, Vec3f *, Vec3f *, u32, ITDesc *);
++    return rmxItemSpawnCustomItemBasedOnTomato(parent_gobj, pos, vel, flags, &sITRemixPwingItemInfo);
++#else
+     GObj *item_gobj = itManagerMakeItem(parent_gobj, &sITRemixPwingItemInfo, pos, vel, flags);
+     DObj *joint;
+@@ -129,4 +133,5 @@
+ 
+     return item_gobj;
++#endif
+ }
+ 
+diff --git a/src/it/itremix/itremixcloakingdevice.c b/src/it/itremix/itremixcloakingdevice.c
+--- a/src/it/itremix/itremixcloakingdevice.c
++++ b/src/it/itremix/itremixcloakingdevice.c
+@@ -69,4 +69,8 @@
+ GObj* itRemixCloakingDeviceMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+ {
++#ifdef SRD_OVERRIDE_rmxItemSpawnCustomItemBasedOnTomato
++    extern GObj *rmxItemSpawnCustomItemBasedOnTomato(GObj *, Vec3f *, Vec3f *, u32, ITDesc *);
++    return rmxItemSpawnCustomItemBasedOnTomato(parent_gobj, pos, vel, flags, &sITRemixCloakingDeviceItemInfo);
++#else
+     GObj *item_gobj = itManagerMakeItem(parent_gobj, &sITRemixCloakingDeviceItemInfo, pos, vel, flags);
+     DObj *joint;
+@@ -89,4 +93,5 @@
+ 
+     return item_gobj;
++#endif
+ }
+ 
+diff --git a/src/it/itremix/itremixlightning.c b/src/it/itremix/itremixlightning.c
+--- a/src/it/itremix/itremixlightning.c
++++ b/src/it/itremix/itremixlightning.c
+@@ -78,4 +78,8 @@
+ GObj* itRemixLightningMakeItem(GObj *parent_gobj, Vec3f *pos, Vec3f *vel, u32 flags)
+ {
++#ifdef SRD_OVERRIDE_rmxItemSpawnCustomItemBasedOnTomato
++    extern GObj *rmxItemSpawnCustomItemBasedOnTomato(GObj *, Vec3f *, Vec3f *, u32, ITDesc *);
++    return rmxItemSpawnCustomItemBasedOnTomato(parent_gobj, pos, vel, flags, &sITRemixLightningItemInfo);
++#else
+     GObj *item_gobj = itManagerMakeItem(parent_gobj, &sITRemixLightningItemInfo, pos, vel, flags);
+     DObj *joint;
+@@ -98,4 +102,5 @@
+ 
+     return item_gobj;
++#endif
+ }
+ 

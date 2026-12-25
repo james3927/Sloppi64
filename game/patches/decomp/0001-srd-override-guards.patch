@@ -1,0 +1,5243 @@
+diff --git a/src/ef/efground.c b/src/ef/efground.c
+--- a/src/ef/efground.c
++++ b/src/ef/efground.c
+@@ -1805,6 +1805,7 @@ void efGroundSetupRandomWeights(void)
+ }
+ 
+ // 0x80116AD0
++#ifndef SRD_OVERRIDE_efGroundMakeAppearActor /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void efGroundMakeAppearActor(void)
+ {
+     GObj *effect_gobj;
+@@ -1848,3 +1849,6 @@ void efGroundMakeAppearActor(void)
+         }
+     }
+ }
++#else
++void efGroundMakeAppearActor(void);
++#endif /* SRD_OVERRIDE_efGroundMakeAppearActor */
+diff --git a/src/ef/efmanager.c b/src/ef/efmanager.c
+--- a/src/ef/efmanager.c
++++ b/src/ef/efmanager.c
+@@ -3961,6 +3961,7 @@ void efManagerQuakeFuncRun(GObj *effect_gobj)
+ }
+ 
+ // 0x801008F4
++#ifndef SRD_OVERRIDE_efManagerQuakeMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerQuakeMakeEffect(s32 magnitude)
+ {
+     s32 unused[2];
+@@ -4014,6 +4015,9 @@ GObj* efManagerQuakeMakeEffect(s32 magnitude)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerQuakeMakeEffect(s32 magnitude);
++#endif /* SRD_OVERRIDE_efManagerQuakeMakeEffect */
+ 
+ // 0x80100A58
+ void efManagerDamageCoinProcDead(LBTransform *xf)
+@@ -4230,6 +4234,7 @@ void efManagerFoxReflectorProcUpdate(GObj *effect_gobj)
+ }
+ 
+ // 0x80100FA4
++#ifndef SRD_OVERRIDE_efManagerFoxReflectorMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerFoxReflectorMakeEffect(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
+@@ -4254,6 +4259,9 @@ GObj* efManagerFoxReflectorMakeEffect(GObj *fighter_gobj)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerFoxReflectorMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerFoxReflectorMakeEffect */
+ 
+ // 0x80101008
+ void efManagerShieldProcUpdate(GObj *effect_gobj)
+@@ -4267,6 +4275,7 @@ void efManagerShieldProcUpdate(GObj *effect_gobj)
+ }
+ 
+ // 0x80101024
++#ifndef SRD_OVERRIDE_efManagerShieldProcDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void efManagerShieldProcDisplay(GObj *effect_gobj)
+ {
+     EFStruct *ep = efGetStruct(effect_gobj);
+@@ -4284,8 +4293,12 @@ void efManagerShieldProcDisplay(GObj *effect_gobj)
+ 
+     gcDrawDObjTreeDLLinksForGObj(effect_gobj);
+ }
++#else
++void efManagerShieldProcDisplay(GObj *effect_gobj);
++#endif /* SRD_OVERRIDE_efManagerShieldProcDisplay */
+ 
+ // 0x80101108
++#ifndef SRD_OVERRIDE_efManagerShieldMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerShieldMakeEffect(GObj *fighter_gobj)
+ {
+     GObj *effect_gobj;
+@@ -4317,8 +4330,12 @@ GObj* efManagerShieldMakeEffect(GObj *fighter_gobj)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerShieldMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerShieldMakeEffect */
+ 
+ // 0x80101180
++#ifndef SRD_OVERRIDE_efManagerYoshiShieldProcDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void efManagerYoshiShieldProcDisplay(GObj *effect_gobj)
+ {
+     EFStruct *ep = efGetStruct(effect_gobj);
+@@ -4346,6 +4363,9 @@ void efManagerYoshiShieldProcDisplay(GObj *effect_gobj)
+ 
+     efDisplayCLDProcDisplay(effect_gobj);
+ }
++#else
++void efManagerYoshiShieldProcDisplay(GObj *effect_gobj);
++#endif /* SRD_OVERRIDE_efManagerYoshiShieldProcDisplay */
+ 
+ // 0x80101374
+ GObj* efManagerYoshiShieldMakeEffect(GObj *fighter_gobj)
+@@ -4550,6 +4570,7 @@ LBGenerator* efManagerShieldBreakMakeEffect(Vec3f *pos)
+ }
+ 
+ // 0x801017E8
++#ifndef SRD_OVERRIDE_func_ovl2_801017E8 /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void func_ovl2_801017E8(GObj *effect_gobj)
+ {
+     EFStruct *ep = efGetStruct(effect_gobj);
+@@ -4563,6 +4584,9 @@ void func_ovl2_801017E8(GObj *effect_gobj)
+     }
+     else ep->effect_vars.unknown1.efvars_unk1_0x0--;
+ }
++#else
++void func_ovl2_801017E8(GObj *effect_gobj);
++#endif /* SRD_OVERRIDE_func_ovl2_801017E8 */
+ 
+ // 0x8010183C
+ GObj* func_ovl2_8010183C(Vec3f *pos, s32 arg1)
+@@ -4851,6 +4875,7 @@ GObj* efManagerKirbyVulcanJabMakeEffect(Vec3f *pos, s32 lr, f32 rotate, f32 vel,
+ }
+ 
+ // 0x80101E80
++#ifndef SRD_OVERRIDE_efManagerSamusGrappleBeamGlowMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerSamusGrappleBeamGlowMakeEffect(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
+@@ -4875,6 +4900,9 @@ GObj* efManagerSamusGrappleBeamGlowMakeEffect(GObj *fighter_gobj)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerSamusGrappleBeamGlowMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerSamusGrappleBeamGlowMakeEffect */
+ 
+ // 0x80101ED8
+ GObj* efManagerCaptainFalconKickMakeEffect(GObj *fighter_gobj)
+@@ -4913,6 +4941,7 @@ GObj* efManagerCaptainFalconKickMakeEffect(GObj *fighter_gobj)
+ }
+ 
+ // 0x80101F84
++#ifndef SRD_OVERRIDE_efManagerCaptainFalconPunchMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerCaptainFalconPunchMakeEffect(GObj *fighter_gobj)
+ {
+     FTStruct *fp;
+@@ -4951,6 +4980,9 @@ GObj* efManagerCaptainFalconPunchMakeEffect(GObj *fighter_gobj)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerCaptainFalconPunchMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerCaptainFalconPunchMakeEffect */
+ 
+ // 0x80102018
+ LBGenerator* efManagerKirbyStarMakeEffect(Vec3f *pos)
+@@ -4981,6 +5013,7 @@ LBGenerator* efManagerStarSplashMakeEffect(Vec3f *pos, s32 lr)
+ }
+ 
+ // 0x801020F4
++#ifndef SRD_OVERRIDE_efManagerPurinSingMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerPurinSingMakeEffect(GObj *fighter_gobj)
+ {
+     GObj *effect_gobj;
+@@ -5028,8 +5061,12 @@ GObj* efManagerPurinSingMakeEffect(GObj *fighter_gobj)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerPurinSingMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerPurinSingMakeEffect */
+ 
+ // 0x801021C0
++#ifndef SRD_OVERRIDE_efManagerDeadExplodeMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerDeadExplodeMakeEffect(Vec3f *pos, s32 player, u32 type)
+ {
+     s32 unused[4];
+@@ -5104,6 +5141,9 @@ GObj* efManagerDeadExplodeMakeEffect(Vec3f *pos, s32 player, u32 type)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerDeadExplodeMakeEffect(Vec3f *pos, s32 player, u32 type);
++#endif /* SRD_OVERRIDE_efManagerDeadExplodeMakeEffect */
+ 
+ // 0x801023D4
+ void func_ovl2_801023D4(Vec3f *pos) // Unused?
+@@ -5217,6 +5257,7 @@ GObj* efManagerKirbyCutterTrailMakeEffect(GObj *fighter_gobj)
+ }
+ 
+ // 0x801025D8
++#ifndef SRD_OVERRIDE_efManagerNessPsychicMagnetMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerNessPsychicMagnetMakeEffect(GObj *fighter_gobj)
+ {
+     GObj *effect_gobj;
+@@ -5247,6 +5288,9 @@ GObj* efManagerNessPsychicMagnetMakeEffect(GObj *fighter_gobj)
+ #endif
+     return effect_gobj;
+ }
++#else
++GObj* efManagerNessPsychicMagnetMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerNessPsychicMagnetMakeEffect */
+ 
+ // 0x80102630
+ void efManagerNessPKThunderTrailProcUpdate(GObj *effect_gobj)
+@@ -5299,6 +5343,7 @@ void efManagerNessPKThunderTrailProcDisplay(GObj *effect_gobj)
+ }
+ 
+ // 0x80102848
++#ifndef SRD_OVERRIDE_efManagerNessPKThunderTrailMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerNessPKThunderTrailMakeEffect(GObj *fighter_gobj)
+ {
+     GObj *effect_gobj;
+@@ -5333,6 +5378,9 @@ GObj* efManagerNessPKThunderTrailMakeEffect(GObj *fighter_gobj)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerNessPKThunderTrailMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerNessPKThunderTrailMakeEffect */
+ 
+ // 0x801028C0
+ void efManagerNessPKReflectTrailProcUpdate(GObj *effect_gobj)
+@@ -5447,6 +5495,7 @@ GObj* efManagerNessPKFlashMakeEffect(Vec3f *pos)
+ }
+ 
+ // 0x80102AE4
++#ifndef SRD_OVERRIDE_efManagerLinkEntryWaveMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerLinkEntryWaveMakeEffect(Vec3f *pos)
+ {
+     GObj *effect_gobj;
+@@ -5464,8 +5513,12 @@ GObj* efManagerLinkEntryWaveMakeEffect(Vec3f *pos)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerLinkEntryWaveMakeEffect(Vec3f *pos);
++#endif /* SRD_OVERRIDE_efManagerLinkEntryWaveMakeEffect */
+ 
+ // 0x80102B40
++#ifndef SRD_OVERRIDE_efManagerLinkEntryBeamMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerLinkEntryBeamMakeEffect(Vec3f *pos)
+ {
+     GObj *effect_gobj;
+@@ -5483,6 +5536,9 @@ GObj* efManagerLinkEntryBeamMakeEffect(Vec3f *pos)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerLinkEntryBeamMakeEffect(Vec3f *pos);
++#endif /* SRD_OVERRIDE_efManagerLinkEntryBeamMakeEffect */
+ 
+ // 0x80102B9C
+ GObj* efManagerKirbyEntryStarMakeEffect(Vec3f *pos, s32 lr)
+@@ -5748,6 +5804,7 @@ GObj* efManagerYoshiEggLayMakeEffect(GObj *fighter_gobj)
+ }
+ 
+ // 0x80103150
++#ifndef SRD_OVERRIDE_efManagerYoshiEggEscapeMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerYoshiEggEscapeMakeEffect(GObj *fighter_gobj)
+ {
+     FTStruct *fp;
+@@ -5779,6 +5836,9 @@ GObj* efManagerYoshiEggEscapeMakeEffect(GObj *fighter_gobj)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerYoshiEggEscapeMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerYoshiEggEscapeMakeEffect */
+ 
+ // 0x801031E0
+ LBParticle* func_ovl2_801031E0(Vec3f *pos)
+@@ -5909,6 +5969,7 @@ GObj* efManagerDonkeyEntryTaruMakeEffect(Vec3f *pos)
+ /* Dark Samus (file 6) and Crash (file 8) entry glows get their owner file from ftRemixEntryBeginEffect
+  * (ftremixentry.c, rows in ftremixentrydata.c, samusshared.asm get_entry_anim_gfx_struct). Remix fighters reach
+  * this maker through ftRemixEntryMakeEffect, so the signature needs no fighter. Resolved, see docs/remix/deviations.md (vanilla hook sites). */
++#ifndef SRD_OVERRIDE_efManagerSamusEntryPointMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerSamusEntryPointMakeEffect(Vec3f *pos)
+ {
+     GObj *effect_gobj;
+@@ -5926,6 +5987,9 @@ GObj* efManagerSamusEntryPointMakeEffect(Vec3f *pos)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerSamusEntryPointMakeEffect(Vec3f *pos);
++#endif /* SRD_OVERRIDE_efManagerSamusEntryPointMakeEffect */
+ 
+ // 0x801034D0
+ void efManagerCaptainEntryCarProcUpdate(GObj *effect_gobj)
+@@ -5947,6 +6011,7 @@ void efManagerCaptainEntryCarProcUpdate(GObj *effect_gobj)
+ }
+ 
+ // 0x8010356C
++#ifndef SRD_OVERRIDE_efManagerCaptainEntryCarMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerCaptainEntryCarMakeEffect(Vec3f *pos, s32 lr)
+ {
+     DObj *node_dobj;
+@@ -6013,6 +6078,9 @@ GObj* efManagerCaptainEntryCarMakeEffect(Vec3f *pos, s32 lr)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerCaptainEntryCarMakeEffect(Vec3f *pos, s32 lr);
++#endif /* SRD_OVERRIDE_efManagerCaptainEntryCarMakeEffect */
+ 
+ // 0x801036EC
+ GObj* efManagerMarioEntryDokanMakeEffect(Vec3f *pos, s32 fkind)
+@@ -6063,6 +6131,7 @@ void efManagerFoxEntryArwingProcUpdate(GObj *effect_gobj)
+ }
+ 
+ // 0x801037EC
++#ifndef SRD_OVERRIDE_efManagerFoxEntryArwingMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerFoxEntryArwingMakeEffect(Vec3f *pos, s32 lr)
+ {
+     GObj *effect_gobj;
+@@ -6104,6 +6173,9 @@ GObj* efManagerFoxEntryArwingMakeEffect(Vec3f *pos, s32 lr)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerFoxEntryArwingMakeEffect(Vec3f *pos, s32 lr);
++#endif /* SRD_OVERRIDE_efManagerFoxEntryArwingMakeEffect */
+ 
+ // 0x80103918
+ void efManagerStockCommonMakeEffectID(f32 pos_x, f32 pos_y, s32 script_id)
+@@ -6390,6 +6462,7 @@ GObj* efManagerLoseKirbyStarMakeEffect(GObj *fighter_gobj)
+ }
+ 
+ // 0x80104068
++#ifndef SRD_OVERRIDE_efManagerRebirthHaloMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* efManagerRebirthHaloMakeEffect(GObj *fighter_gobj, f32 scale)
+ {
+     GObj *effect_gobj;
+@@ -6417,6 +6490,9 @@ GObj* efManagerRebirthHaloMakeEffect(GObj *fighter_gobj, f32 scale)
+ 
+     return effect_gobj;
+ }
++#else
++GObj* efManagerRebirthHaloMakeEffect(GObj *fighter_gobj, f32 scale);
++#endif /* SRD_OVERRIDE_efManagerRebirthHaloMakeEffect */
+ 
+ // 0x801040E0
+ LBParticle* efManagerBattleScoreMakeEffect(Vec3f *pos, s32 score)
+@@ -6501,6 +6577,7 @@ LBParticle* efManagerEggBreakMakeEffect(Vec3f *pos)
+ }
+ 
+ // 0x80104240
++#ifndef SRD_OVERRIDE_efManagerKirbyInhaleWindProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void efManagerKirbyInhaleWindProcUpdate(GObj *effect_gobj)
+ {
+     EFStruct *ep = efGetStruct(effect_gobj);
+@@ -6516,8 +6593,12 @@ void efManagerKirbyInhaleWindProcUpdate(GObj *effect_gobj)
+     xf->translate.y += 230.0F;
+ #endif
+ }
++#else
++void efManagerKirbyInhaleWindProcUpdate(GObj *effect_gobj);
++#endif /* SRD_OVERRIDE_efManagerKirbyInhaleWindProcUpdate */
+ 
+ // 0x801042B4
++#ifndef SRD_OVERRIDE_efManagerKirbyInhaleWindMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ LBParticle* efManagerKirbyInhaleWindMakeEffect(GObj *fighter_gobj)
+ {
+     LBParticle *pc;
+@@ -6585,6 +6666,9 @@ LBParticle* efManagerKirbyInhaleWindMakeEffect(GObj *fighter_gobj)
+     }
+     return pc;
+ }
++#else
++LBParticle* efManagerKirbyInhaleWindMakeEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_efManagerKirbyInhaleWindMakeEffect */
+ 
+ // 0x80104458
+ GObj* efManagerItemGetSwirlProcUpdate(Vec3f *pos)
+diff --git a/src/ft/ftanimend.c b/src/ft/ftanimend.c
+--- a/src/ft/ftanimend.c
++++ b/src/ft/ftanimend.c
+@@ -16,6 +16,7 @@ sb32 ftAnimEndCheckSetStatus(GObj *fighter_gobj, void (*proc_status)(GObj*))
+ }
+ 
+ // 0x800D94C4
++#ifndef SRD_OVERRIDE_ftAnimEndSetWait /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftAnimEndSetWait(GObj *fighter_gobj)
+ {
+ #ifdef REGION_REMIX
+@@ -34,6 +35,9 @@ void ftAnimEndSetWait(GObj *fighter_gobj)
+     ftAnimEndCheckSetStatus(fighter_gobj, ftCommonWaitSetStatus);
+ #endif
+ }
++#else
++void ftAnimEndSetWait(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftAnimEndSetWait */
+ 
+ // 0x800D94E8
+ void ftAnimEndSetFall(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftcaptain/ftcaptainspecialhi.c b/src/ft/ftchar/ftcaptain/ftcaptainspecialhi.c
+--- a/src/ft/ftchar/ftcaptain/ftcaptainspecialhi.c
++++ b/src/ft/ftchar/ftcaptain/ftcaptainspecialhi.c
+@@ -59,6 +59,7 @@ void ftCaptainSpecialHiProcInterrupt(GObj *fighter_gobj)
+ }
+ 
+ // 0x801603F0
++#ifndef SRD_OVERRIDE_ftCaptainSpecialHiProcPhysics /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCaptainSpecialHiProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -88,6 +89,9 @@ void ftCaptainSpecialHiProcPhysics(GObj *fighter_gobj)
+     fp->physics.vel_air.x += fp->status_vars.captain.specialhi.vel.x;
+     fp->physics.vel_air.y += fp->status_vars.captain.specialhi.vel.y;
+ }
++#else
++void ftCaptainSpecialHiProcPhysics(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCaptainSpecialHiProcPhysics */
+ 
+ // 0x801604D8
+ void ftCaptainSpecialHiCatchProcPhysics(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftfox/ftfoxspecialhi.c b/src/ft/ftchar/ftfox/ftfoxspecialhi.c
+--- a/src/ft/ftchar/ftfox/ftfoxspecialhi.c
++++ b/src/ft/ftchar/ftfox/ftfoxspecialhi.c
+@@ -160,20 +160,28 @@ void ftFoxSpecialHiHoldInitStatusVars(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015BFCC
++#ifndef SRD_OVERRIDE_ftFoxSpecialHiHoldSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialHiHoldSetStatus(GObj *fighter_gobj)
+ {
+     ftMainSetStatus(fighter_gobj, nFTFoxStatusSpecialHiHold, 0.0F, 1.0F, FTSTATUS_PRESERVE_COLANIM);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+     ftFoxSpecialHiHoldInitStatusVars(fighter_gobj);
+ }
++#else
++void ftFoxSpecialHiHoldSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftFoxSpecialHiHoldSetStatus */
+ 
+ // 0x8015C010
++#ifndef SRD_OVERRIDE_ftFoxSpecialAirHiHoldSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialAirHiHoldSetStatus(GObj *fighter_gobj)
+ {
+     ftMainSetStatus(fighter_gobj, nFTFoxStatusSpecialAirHiHold, 0.0F, 1.0F, FTSTATUS_PRESERVE_COLANIM);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+     ftFoxSpecialHiHoldInitStatusVars(fighter_gobj);
+ }
++#else
++void ftFoxSpecialAirHiHoldSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftFoxSpecialAirHiHoldSetStatus */
+ 
+ // 0x8015C054
+ void ftFoxSpecialHiUpdateModelPitch(GObj *fighter_gobj)
+@@ -260,6 +268,7 @@ sb32 ftFoxSpecialHiProcPass(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015C29C
++#ifndef SRD_OVERRIDE_ftFoxSpecialAirHiProcMap /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialAirHiProcMap(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -329,6 +338,9 @@ void ftFoxSpecialAirHiProcMap(GObj *fighter_gobj)
+         ftFoxSpecialHiUpdateModelPitch(fighter_gobj);
+     }
+ }
++#else
++void ftFoxSpecialAirHiProcMap(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftFoxSpecialAirHiProcMap */
+ 
+ // 0x8015C46C
+ void ftFoxSpecialAirHiSetStatus(GObj *fighter_gobj)
+@@ -343,6 +355,7 @@ void ftFoxSpecialAirHiSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015C4C8
++#ifndef SRD_OVERRIDE_ftFoxSpecialHiInitStatusVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialHiInitStatusVars(FTStruct *fp)
+ {
+ #ifdef REGION_REMIX
+@@ -354,8 +367,12 @@ void ftFoxSpecialHiInitStatusVars(FTStruct *fp)
+     fp->status_vars.fox.specialhi.decelerate_wait = 0;
+     fp->status_vars.fox.specialhi.pass_timer = 0;
+ }
++#else
++void ftFoxSpecialHiInitStatusVars(FTStruct *fp);
++#endif /* SRD_OVERRIDE_ftFoxSpecialHiInitStatusVars */
+ 
+ // 0x8015C4DC
++#ifndef SRD_OVERRIDE_ftFoxSpecialHiDecideSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialHiDecideSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -399,8 +416,12 @@ setair:
+     mpCommonSetFighterAir(fp);
+     ftFoxSpecialAirHiSetStatusFromGround(fighter_gobj);
+ }
++#else
++void ftFoxSpecialHiDecideSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftFoxSpecialHiDecideSetStatus */
+ 
+ // 0x8015C60C
++#ifndef SRD_OVERRIDE_ftFoxSpecialAirHiSetStatusFromGround /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialAirHiSetStatusFromGround(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -440,6 +461,9 @@ void ftFoxSpecialAirHiSetStatusFromGround(GObj *fighter_gobj)
+ 
+     fp->jumps_used = attr->jumps_max;
+ }
++#else
++void ftFoxSpecialAirHiSetStatusFromGround(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftFoxSpecialAirHiSetStatusFromGround */
+ 
+ // 0x8015C750
+ void ftFoxSpecialAirHiEndProcUpdate(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftfox/ftfoxspecialn.c b/src/ft/ftchar/ftfox/ftfoxspecialn.c
+--- a/src/ft/ftchar/ftfox/ftfoxspecialn.c
++++ b/src/ft/ftchar/ftfox/ftfoxspecialn.c
+@@ -63,17 +63,25 @@ void ftFoxSpecialNInitStatusVars(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015BC78
++#ifndef SRD_OVERRIDE_ftFoxSpecialNSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialNSetStatus(GObj *fighter_gobj)
+ {
+     ftMainSetStatus(fighter_gobj, nFTFoxStatusSpecialN, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+     ftFoxSpecialNInitStatusVars(fighter_gobj);
+ }
++#else
++void ftFoxSpecialNSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftFoxSpecialNSetStatus */
+ 
+ // 0x8015BCB8
++#ifndef SRD_OVERRIDE_ftFoxSpecialAirNSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftFoxSpecialAirNSetStatus(GObj *fighter_gobj)
+ {
+     ftMainSetStatus(fighter_gobj, nFTFoxStatusSpecialAirN, 0.0F, 1.0F, FTSTATUS_PRESERVE_FASTFALL);
+     ftMainPlayAnimEventsAll(fighter_gobj);
+     ftFoxSpecialNInitStatusVars(fighter_gobj);
+ }
++#else
++void ftFoxSpecialAirNSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftFoxSpecialAirNSetStatus */
+diff --git a/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c b/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c
+--- a/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c
++++ b/src/ft/ftchar/ftkirby/ftkirbycopymariospecialn.c
+@@ -119,6 +119,7 @@ void ftKirbyCopyMarioSpecialNSwitchStatusAir(GObj *fighter_gobj)
+ }
+ 
+ // 0x80156BB8
++#ifndef SRD_OVERRIDE_ftKirbyCopyMarioSpecialNInitStatusVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbyCopyMarioSpecialNInitStatusVars(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -126,6 +127,9 @@ void ftKirbyCopyMarioSpecialNInitStatusVars(GObj *fighter_gobj)
+     fp->motion_vars.flags.flag0 = 0;
+     fp->proc_accessory = ftKirbyCopyMarioSpecialNProcAccessory;
+ }
++#else
++void ftKirbyCopyMarioSpecialNInitStatusVars(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbyCopyMarioSpecialNInitStatusVars */
+ 
+ // 0x80156BD0
+ void ftKirbyCopyMarioSpecialNSetStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftkirby/ftkirbycopynessspecialn.c b/src/ft/ftchar/ftkirby/ftkirbycopynessspecialn.c
+--- a/src/ft/ftchar/ftkirby/ftkirbycopynessspecialn.c
++++ b/src/ft/ftchar/ftkirby/ftkirbycopynessspecialn.c
+@@ -18,6 +18,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x80155B40
++#ifndef SRD_OVERRIDE_ftKirbyCopyNessSpecialNProcAccessory /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbyCopyNessSpecialNProcAccessory(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -68,6 +69,9 @@ void ftKirbyCopyNessSpecialNProcAccessory(GObj *fighter_gobj)
+         wpNessPKFireMakeWeapon(fighter_gobj, &pos, &vel, angle); // Spawn PK Fire
+     }
+ }
++#else
++void ftKirbyCopyNessSpecialNProcAccessory(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbyCopyNessSpecialNProcAccessory */
+ 
+ // 0x80155CAC
+ void ftKirbyCopyNessSpecialNProcMap(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c b/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
+--- a/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
++++ b/src/ft/ftchar/ftkirby/ftkirbycopysamusspecialn.c
+@@ -392,6 +392,7 @@ void ftKirbyCopySamusSpecialNStartSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x80157744
++#ifndef SRD_OVERRIDE_ftKirbyCopySamusSpecialAirNStartSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbyCopySamusSpecialAirNStartSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -406,3 +407,6 @@ void ftKirbyCopySamusSpecialAirNStartSetStatus(GObj *fighter_gobj)
+     fp->status_vars.kirby.copysamus_specialn.is_release = TRUE;
+ #endif
+ }
++#else
++void ftKirbyCopySamusSpecialAirNStartSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbyCopySamusSpecialAirNStartSetStatus */
+diff --git a/src/ft/ftchar/ftkirby/ftkirbyspecialhi.c b/src/ft/ftchar/ftkirby/ftkirbyspecialhi.c
+--- a/src/ft/ftchar/ftkirby/ftkirbyspecialhi.c
++++ b/src/ft/ftchar/ftkirby/ftkirbyspecialhi.c
+@@ -166,6 +166,7 @@ void ftKirbySpecialHiLandingProcPhysics(GObj *fighter_gobj)
+ }
+ 
+ // 0x80160F10
++#ifndef SRD_OVERRIDE_ftKirbySpecialAirHiProcPhysics /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbySpecialAirHiProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -194,6 +195,9 @@ void ftKirbySpecialAirHiProcPhysics(GObj *fighter_gobj)
+         ftPhysicsApplyAirVelXFriction(fp, attr);
+     }
+ }
++#else
++void ftKirbySpecialAirHiProcPhysics(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbySpecialAirHiProcPhysics */
+ 
+ // 0x80160FD8
+ void ftKirbySpecialAirHiFallProcPhysics(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftkirby/ftkirbyspeciallw.c b/src/ft/ftchar/ftkirby/ftkirbyspeciallw.c
+--- a/src/ft/ftchar/ftkirby/ftkirbyspeciallw.c
++++ b/src/ft/ftchar/ftkirby/ftkirbyspeciallw.c
+@@ -17,6 +17,7 @@ void ftKirbySpecialLwUnused(GObj *fighter_gobj)
+ }
+ 
+ // 0x80161368
++#ifndef SRD_OVERRIDE_ftKirbySpecialLwUpdateColAnim /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbySpecialLwUpdateColAnim(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -47,8 +48,12 @@ void ftKirbySpecialLwUpdateColAnim(GObj *fighter_gobj)
+         fp->status_vars.kirby.speciallw.colanim_id = nGMColAnimFighterKirbySpeciaLwHigh;
+     }
+ }
++#else
++void ftKirbySpecialLwUpdateColAnim(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbySpecialLwUpdateColAnim */
+ 
+ // 0x8016141C
++#ifndef SRD_OVERRIDE_ftKirbySpecialLwSetDamageResist /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbySpecialLwSetDamageResist(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -65,6 +70,9 @@ void ftKirbySpecialLwSetDamageResist(GObj *fighter_gobj)
+ 
+     ftParamCheckSetFighterColAnimID(fighter_gobj, nGMColAnimFighterKirbySpeciaLwHigh, 0);
+ }
++#else
++void ftKirbySpecialLwSetDamageResist(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbySpecialLwSetDamageResist */
+ 
+ // 0x80161468
+ void ftKirbySpecialLwSetDropFallVel(FTStruct *fp)
+@@ -83,6 +91,7 @@ f32 ftKirbySpecialLwGetGroundAxisYaw(FTStruct *fp)
+ }
+ 
+ // 0x801614B4
++#ifndef SRD_OVERRIDE_ftKirbySpecialLwCheckRelease /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftKirbySpecialLwCheckRelease(GObj *fighter_gobj, sb32 is_allow_release)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -110,6 +119,9 @@ sb32 ftKirbySpecialLwCheckRelease(GObj *fighter_gobj, sb32 is_allow_release)
+     }
+     else return TRUE;
+ }
++#else
++sb32 ftKirbySpecialLwCheckRelease(GObj *fighter_gobj, sb32 is_allow_release);
++#endif /* SRD_OVERRIDE_ftKirbySpecialLwCheckRelease */
+ 
+ // 0x80161530
+ void ftKirbySpecialLwStartProcUpdate(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftkirby/ftkirbyspecialn.c b/src/ft/ftchar/ftkirby/ftkirbyspecialn.c
+--- a/src/ft/ftchar/ftkirby/ftkirbyspecialn.c
++++ b/src/ft/ftchar/ftkirby/ftkirbyspecialn.c
+@@ -626,12 +626,16 @@ void ftKirbySpecialAirNEndSwitchStatusGround(GObj *fighter_gobj)
+ }
+ 
+ // 0x80162ABC
++#ifndef SRD_OVERRIDE_ftKirbySpecialNStartSwitchStatusAir /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbySpecialNStartSwitchStatusAir(GObj *fighter_gobj)
+ {
+     mpCommonSetFighterAir(ftGetStruct(fighter_gobj));
+     ftMainSetStatus(fighter_gobj, nFTKirbyStatusSpecialAirNStart, fighter_gobj->anim_frame, 1.0F, FTKIRBY_SPECIALNSTART_STATUS_FLAGS);
+     ftKirbySpecialNGotoSetCatchParams(fighter_gobj);
+ }
++#else
++void ftKirbySpecialNStartSwitchStatusAir(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbySpecialNStartSwitchStatusAir */
+ 
+ // 0x80162B04
+ void ftKirbySpecialNLoopSwitchStatusAir(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftlink/ftlinkspecialhi.c b/src/ft/ftchar/ftlink/ftlinkspecialhi.c
+--- a/src/ft/ftchar/ftlink/ftlinkspecialhi.c
++++ b/src/ft/ftchar/ftlink/ftlinkspecialhi.c
+@@ -151,6 +151,7 @@ void ftLinkSpecialHiUpdateWeaponVars(GObj *fighter_gobj)
+ }
+ 
+ // 0x80163D94
++#ifndef SRD_OVERRIDE_ftLinkSpecialHiMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftLinkSpecialHiMakeWeapon(GObj *fighter_gobj, sb32 is_skip_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -197,6 +198,9 @@ void ftLinkSpecialHiMakeWeapon(GObj *fighter_gobj, sb32 is_skip_gobj)
+         }
+     }
+ }
++#else
++void ftLinkSpecialHiMakeWeapon(GObj *fighter_gobj, sb32 is_skip_gobj);
++#endif /* SRD_OVERRIDE_ftLinkSpecialHiMakeWeapon */
+ 
+ // 0x80163EFC
+ void ftLinkSpecialHiProcDamage(GObj *fighter_gobj)
+@@ -231,6 +235,7 @@ void ftLinkSpecialHiEndProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x80163FB0
++#ifndef SRD_OVERRIDE_ftLinkSpecialAirHiProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftLinkSpecialAirHiProcUpdate(GObj *fighter_gobj)
+ {
+     if (fighter_gobj->anim_frame <= 0.0F)
+@@ -248,6 +253,9 @@ void ftLinkSpecialAirHiProcUpdate(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftLinkSpecialAirHiProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftLinkSpecialAirHiProcUpdate */
+ 
+ // 0x80164030
+ void ftLinkSpecialHiProcPhysics(GObj *fighter_gobj)
+@@ -366,6 +374,7 @@ void ftLinkSpecialHiEndSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x80164348
++#ifndef SRD_OVERRIDE_ftLinkSpecialAirHiSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftLinkSpecialAirHiSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -386,3 +395,6 @@ void ftLinkSpecialAirHiSetStatus(GObj *fighter_gobj)
+     fp->proc_damage = ftLinkSpecialHiProcDamage;
+     fp->proc_passive = ftLinkSpecialHiProcEffect;
+ }
++#else
++void ftLinkSpecialAirHiSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftLinkSpecialAirHiSetStatus */
+diff --git a/src/ft/ftchar/ftmario/ftmariospecialn.c b/src/ft/ftchar/ftmario/ftmariospecialn.c
+--- a/src/ft/ftchar/ftmario/ftmariospecialn.c
++++ b/src/ft/ftchar/ftmario/ftmariospecialn.c
+@@ -108,6 +108,7 @@ void ftMarioSpecialNSwitchStatusAir(GObj *fighter_gobj)
+ }
+ 
+ // 0x80155FFC
++#ifndef SRD_OVERRIDE_ftMarioSpecialNInitStatusVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMarioSpecialNInitStatusVars(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -115,6 +116,9 @@ void ftMarioSpecialNInitStatusVars(GObj *fighter_gobj)
+     fp->motion_vars.flags.flag0 = FALSE;
+     fp->proc_accessory = ftMarioSpecialNProcAccessory;
+ }
++#else
++void ftMarioSpecialNInitStatusVars(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMarioSpecialNInitStatusVars */
+ 
+ // 0x80156014
+ void ftMarioSpecialNSetStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftness/ftnessspecialhi.c b/src/ft/ftchar/ftness/ftnessspecialhi.c
+--- a/src/ft/ftchar/ftness/ftnessspecialhi.c
++++ b/src/ft/ftchar/ftness/ftnessspecialhi.c
+@@ -185,6 +185,7 @@ void ftNessSpecialHiStartSwitchStatusAir(GObj *fighter_gobj)
+ }
+ 
+ // 0x80153FCC
++#ifndef SRD_OVERRIDE_ftNessSpecialHiInitStatusVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftNessSpecialHiInitStatusVars(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -199,6 +200,9 @@ void ftNessSpecialHiInitStatusVars(GObj *fighter_gobj)
+     fp->passive_vars.ness.is_thunder_destroy = FALSE;
+     fp->passive_vars.ness.pkthunder_trail_id = 0;
+ }
++#else
++void ftNessSpecialHiInitStatusVars(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftNessSpecialHiInitStatusVars */
+ 
+ // 0x80153FF0
+ void ftNessSpecialHiStartSetStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftness/ftnessspeciallw.c b/src/ft/ftchar/ftness/ftnessspeciallw.c
+--- a/src/ft/ftchar/ftness/ftnessspeciallw.c
++++ b/src/ft/ftchar/ftness/ftnessspeciallw.c
+@@ -42,6 +42,7 @@ void ftNessSpecialLwDecReleaseLag(FTStruct *fp)
+ }
+ 
+ // 0x8015521C
++#ifndef SRD_OVERRIDE_ftNessSpecialLwProcAbsorb /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftNessSpecialLwProcAbsorb(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -74,6 +75,9 @@ void ftNessSpecialLwProcAbsorb(GObj *fighter_gobj)
+     }
+     else ftNessSpecialAirLwHitSetStatus(fighter_gobj);
+ }
++#else
++void ftNessSpecialLwProcAbsorb(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftNessSpecialLwProcAbsorb */
+ 
+ // 0x801552A0
+ void ftNessSpecialLwStartProcUpdate(GObj *fighter_gobj)
+@@ -246,6 +250,7 @@ void ftNessSpecialLwHoldSwitchStatusAir(GObj *fighter_gobj)
+ }
+ 
+ // 0x801556E0
++#ifndef SRD_OVERRIDE_ftNessSpecialLwInitVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftNessSpecialLwInitVars(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -269,6 +274,9 @@ void ftNessSpecialLwInitVars(GObj *fighter_gobj)
+ 
+     fp->motion_vars.flags.flag1 = 0;
+ }
++#else
++void ftNessSpecialLwInitVars(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftNessSpecialLwInitVars */
+ 
+ // 0x80155750
+ void ftNessSpecialLwHoldSetStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftness/ftnessspecialn.c b/src/ft/ftchar/ftness/ftnessspecialn.c
+--- a/src/ft/ftchar/ftness/ftnessspecialn.c
++++ b/src/ft/ftchar/ftness/ftnessspecialn.c
+@@ -20,6 +20,7 @@
+ 
+ // 0x80153950
+ /* Size.asm ness.nsp.adjust_pkfire_position_ (0x801539B4): the X and Y spawn offsets are scaled by the owner multiplier. */
++#ifndef SRD_OVERRIDE_ftNessSpecialNProcAccessory /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftNessSpecialNProcAccessory(GObj *fighter_gobj) // PK Fire setup
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -75,6 +76,9 @@ void ftNessSpecialNProcAccessory(GObj *fighter_gobj) // PK Fire setup
+         wpNessPKFireMakeWeapon(fighter_gobj, &pos, &vel, angle); // Spawn PK Fire
+     }
+ }
++#else
++void ftNessSpecialNProcAccessory(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftNessSpecialNProcAccessory */
+ 
+ // 0x80153AC0
+ void ftNessSpecialNProcMap(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftsamus/ftsamusspeciallw.c b/src/ft/ftchar/ftsamus/ftsamusspeciallw.c
+--- a/src/ft/ftchar/ftsamus/ftsamusspeciallw.c
++++ b/src/ft/ftchar/ftsamus/ftsamusspeciallw.c
+@@ -53,6 +53,7 @@ void ftSamusSpecialAirLwProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015DFE4
++#ifndef SRD_OVERRIDE_ftSamusSpecialLwProcPhysics /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialLwProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -73,8 +74,12 @@ void ftSamusSpecialLwProcPhysics(GObj *fighter_gobj)
+     }
+     else ftPhysicsApplyGroundVelFriction(fighter_gobj);
+ }
++#else
++void ftSamusSpecialLwProcPhysics(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialLwProcPhysics */
+ 
+ // 0x8015E050
++#ifndef SRD_OVERRIDE_ftSamusSpecialAirLwProcPhysics /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialAirLwProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -92,6 +97,9 @@ void ftSamusSpecialAirLwProcPhysics(GObj *fighter_gobj)
+         ftPhysicsApplyAirVelXFriction(fp, attr);
+     }
+ }
++#else
++void ftSamusSpecialAirLwProcPhysics(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialAirLwProcPhysics */
+ 
+ // 0x8015E0E8
+ void ftSamusSpecialLwProcMap(GObj *fighter_gobj)
+@@ -122,6 +130,7 @@ void ftSamusSpecialAirLwSwitchStatusGround(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015E170 - Go to aerial Screw Attack from grounded update process
++#ifndef SRD_OVERRIDE_ftSamusSpecialLwTransferStatusAir /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialLwTransferStatusAir(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -137,8 +146,12 @@ void ftSamusSpecialLwTransferStatusAir(GObj *fighter_gobj)
+ #endif
+     fp->jumps_used = attr->jumps_max;
+ }
++#else
++void ftSamusSpecialLwTransferStatusAir(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialLwTransferStatusAir */
+ 
+ // 0x8015E1DC
++#ifndef SRD_OVERRIDE_ftSamusSpecialLwSwitchStatusAir /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialLwSwitchStatusAir(GObj *fighter_gobj)
+ {
+     mpCommonSetFighterAir(ftGetStruct(fighter_gobj));
+@@ -149,8 +162,12 @@ void ftSamusSpecialLwSwitchStatusAir(GObj *fighter_gobj)
+     ftMainSetStatus(fighter_gobj, nFTSamusStatusSpecialAirLw, fighter_gobj->anim_frame, 1.0F, FTSTATUS_PRESERVE_NONE);
+ #endif
+ }
++#else
++void ftSamusSpecialLwSwitchStatusAir(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialLwSwitchStatusAir */
+ 
+ // 0x8015E218
++#ifndef SRD_OVERRIDE_ftSamusSpecialLwInitStatusVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialLwInitStatusVars(FTStruct *fp)
+ {
+     fp->motion_vars.flags.flag0 = FALSE;
+@@ -160,6 +177,9 @@ void ftSamusSpecialLwInitStatusVars(FTStruct *fp)
+     fp->motion_vars.flags.flag2 = FALSE;
+ #endif
+ }
++#else
++void ftSamusSpecialLwInitStatusVars(FTStruct *fp);
++#endif /* SRD_OVERRIDE_ftSamusSpecialLwInitStatusVars */
+ 
+ // 0x8015E220
+ void ftSamusSpecialLwSetStatus(GObj *fighter_gobj)
+@@ -176,6 +196,7 @@ void ftSamusSpecialLwSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015E274
++#ifndef SRD_OVERRIDE_ftSamusSpecialAirLwSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialAirLwSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -197,3 +218,6 @@ void ftSamusSpecialAirLwSetStatus(GObj *fighter_gobj)
+ 
+     fp->status_vars.samus.speciallw.unused = TRUE;
+ }
++#else
++void ftSamusSpecialAirLwSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialAirLwSetStatus */
+diff --git a/src/ft/ftchar/ftsamus/ftsamusspecialn.c b/src/ft/ftchar/ftsamus/ftsamusspecialn.c
+--- a/src/ft/ftchar/ftsamus/ftsamusspecialn.c
++++ b/src/ft/ftchar/ftsamus/ftsamusspecialn.c
+@@ -36,6 +36,7 @@ void ftSamusSpecialNProcDamage(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015D35C
++#ifndef SRD_OVERRIDE_ftSamusSpecialNGetChargeShotPosition /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialNGetChargeShotPosition(FTStruct *fp, Vec3f *pos)
+ {
+ #ifdef REGION_REMIX
+@@ -49,6 +50,9 @@ void ftSamusSpecialNGetChargeShotPosition(FTStruct *fp, Vec3f *pos)
+ 
+     gmCollisionGetFighterPartsWorldPosition(fp->joints[FTSAMUS_CHARGE_JOINT], pos);
+ }
++#else
++void ftSamusSpecialNGetChargeShotPosition(FTStruct *fp, Vec3f *pos);
++#endif /* SRD_OVERRIDE_ftSamusSpecialNGetChargeShotPosition */
+ 
+ // 0x8015D394
+ void ftSamusSpecialNSetChargeShotPosition(FTStruct *fp)
+@@ -64,6 +68,7 @@ void ftSamusSpecialNSetChargeShotPosition(FTStruct *fp)
+ }
+ 
+ // 0x8015D3EC
++#ifndef SRD_OVERRIDE_ftSamusSpecialNStartProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialNStartProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -87,6 +92,9 @@ void ftSamusSpecialNStartProcUpdate(GObj *fighter_gobj)
+         else ftSamusSpecialNLoopSetStatus(fighter_gobj);
+     }
+ }
++#else
++void ftSamusSpecialNStartProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialNStartProcUpdate */
+ 
+ // 0x8015D464
+ void ftSamusSpecialNStartProcInterrupt(GObj *fighter_gobj)
+@@ -124,6 +132,7 @@ void ftSamusSpecialAirNStartSwitchStatusGround(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015D540
++#ifndef SRD_OVERRIDE_ftSamusSpecialNStartSwitchStatusAir /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialNStartSwitchStatusAir(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -142,6 +151,9 @@ void ftSamusSpecialNStartSwitchStatusAir(GObj *fighter_gobj)
+ #endif
+     fp->status_vars.samus.specialn.is_release = TRUE;
+ }
++#else
++void ftSamusSpecialNStartSwitchStatusAir(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialNStartSwitchStatusAir */
+ 
+ // 0x8015D5AC
+ void ftSamusSpecialNLoopProcUpdate(GObj *fighter_gobj)
+@@ -236,6 +248,7 @@ void ftSamusSpecialNLoopSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015D7AC
++#ifndef SRD_OVERRIDE_ftSamusSpecialNEndProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialNEndProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -304,6 +317,9 @@ void ftSamusSpecialNEndProcUpdate(GObj *fighter_gobj)
+         mpCommonSetFighterWaitOrFall(fighter_gobj);
+     }
+ }
++#else
++void ftSamusSpecialNEndProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialNEndProcUpdate */
+ 
+ // 0x8015D968
+ void ftSamusSpecialNEndProcMap(GObj *fighter_gobj)
+@@ -396,6 +412,7 @@ void ftSamusSpecialNStartSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015DBDC
++#ifndef SRD_OVERRIDE_ftSamusSpecialAirNStartSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftSamusSpecialAirNStartSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -410,3 +427,6 @@ void ftSamusSpecialAirNStartSetStatus(GObj *fighter_gobj)
+     fp->status_vars.samus.specialn.is_release = TRUE;
+ #endif
+ }
++#else
++void ftSamusSpecialAirNStartSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftSamusSpecialAirNStartSetStatus */
+diff --git a/src/ft/ftchar/ftyoshi/ftyoshispecialhi.c b/src/ft/ftchar/ftyoshi/ftyoshispecialhi.c
+--- a/src/ft/ftchar/ftyoshi/ftyoshispecialhi.c
++++ b/src/ft/ftchar/ftyoshi/ftyoshispecialhi.c
+@@ -137,6 +137,7 @@ void ftYoshiSpecialAirHiSwitchStatusGround(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015EC54
++#ifndef SRD_OVERRIDE_ftYoshiSpecialHiSwitchStatusAir /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftYoshiSpecialHiSwitchStatusAir(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -151,6 +152,9 @@ void ftYoshiSpecialHiSwitchStatusAir(GObj *fighter_gobj)
+ 
+     ftPhysicsClampAirVelXMax(fp);
+ }
++#else
++void ftYoshiSpecialHiSwitchStatusAir(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftYoshiSpecialHiSwitchStatusAir */
+ 
+ // 0x8015ECAC
+ void ftYoshiSpecialHiProcMap(GObj *fighter_gobj)
+diff --git a/src/ft/ftchar/ftyoshi/ftyoshispeciallw.c b/src/ft/ftchar/ftyoshi/ftyoshispeciallw.c
+--- a/src/ft/ftchar/ftyoshi/ftyoshispeciallw.c
++++ b/src/ft/ftchar/ftyoshi/ftyoshispeciallw.c
+@@ -17,6 +17,7 @@ void ftYoshiSpecialLwStartProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x8015EDE4
++#ifndef SRD_OVERRIDE_ftYoshiSpecialLwLandingProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftYoshiSpecialLwLandingProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -38,6 +39,9 @@ void ftYoshiSpecialLwLandingProcUpdate(GObj *fighter_gobj)
+     }
+     ftAnimEndCheckSetStatus(fighter_gobj, ftCommonWaitSetStatus);
+ }
++#else
++void ftYoshiSpecialLwLandingProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftYoshiSpecialLwLandingProcUpdate */
+ 
+ // 0x8015EE4C
+ void ftYoshiSpecialAirLwLoopProcPhysics(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonappeal.c b/src/ft/ftcommon/ftcommonappeal.c
+--- a/src/ft/ftcommon/ftcommonappeal.c
++++ b/src/ft/ftcommon/ftcommonappeal.c
+@@ -23,6 +23,7 @@ void ftCommonAppealProcInterrupt(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014E6E0
++#ifndef SRD_OVERRIDE_ftCommonAppealSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAppealSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -51,6 +52,9 @@ void ftCommonAppealSetStatus(GObj *fighter_gobj)
+ 
+     fp->motion_vars.flags.flag1 = 0;
+ }
++#else
++void ftCommonAppealSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAppealSetStatus */
+ 
+ // 0x8014E764
+ sb32 ftCommonAppealCheckInterruptCommon(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonattack1.c b/src/ft/ftcommon/ftcommonattack1.c
+--- a/src/ft/ftcommon/ftcommonattack1.c
++++ b/src/ft/ftcommon/ftcommonattack1.c
+@@ -117,6 +117,7 @@ void ftCommonAttack13ProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014E91C
++#ifndef SRD_OVERRIDE_ftCommonAttack11ProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAttack11ProcInterrupt(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -142,6 +143,9 @@ void ftCommonAttack11ProcInterrupt(GObj *fighter_gobj)
+         else ftCommonAttack12CheckGoto(fighter_gobj);
+     }
+ }
++#else
++void ftCommonAttack11ProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttack11ProcInterrupt */
+ 
+ // 0x8014E9B4
+ void ftCommonAttack12ProcInterrupt(GObj *fighter_gobj)
+@@ -194,6 +198,7 @@ void ftCommonAttack11SetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014EAD8
++#ifndef SRD_OVERRIDE_ftCommonAttack12SetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAttack12SetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -251,6 +256,9 @@ void ftCommonAttack12SetStatus(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftCommonAttack12SetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttack12SetStatus */
+ 
+ // 0x8014EBB4
+ void ftCommonAttack13SetStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonattackair.c b/src/ft/ftcommon/ftcommonattackair.c
+--- a/src/ft/ftcommon/ftcommonattackair.c
++++ b/src/ft/ftcommon/ftcommonattackair.c
+@@ -44,6 +44,7 @@ void ftCommonAttackAirLwProcHit(GObj *fighter_gobj)
+ }
+ 
+ // 0x80150980
++#ifndef SRD_OVERRIDE_ftCommonAttackAirLwProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAttackAirLwProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -67,8 +68,12 @@ void ftCommonAttackAirLwProcUpdate(GObj *fighter_gobj)
+     }
+     ftAnimEndSetFall(fighter_gobj);
+ }
++#else
++void ftCommonAttackAirLwProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttackAirLwProcUpdate */
+ 
+ // 0x80150A08
++#ifndef SRD_OVERRIDE_ftCommonAttackAirProcMap /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAttackAirProcMap(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -111,8 +116,12 @@ void ftCommonAttackAirProcMap(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftCommonAttackAirProcMap(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttackAirProcMap */
+ 
+ // 0x80150B00 - Also checks LightThrowAir and ItemShoot
++#ifndef SRD_OVERRIDE_ftCommonAttackAirCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonAttackAirCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -256,3 +265,6 @@ sb32 ftCommonAttackAirCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     return FALSE;
+ }
++#else
++sb32 ftCommonAttackAirCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttackAirCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommonattackdash.c b/src/ft/ftcommon/ftcommonattackdash.c
+--- a/src/ft/ftcommon/ftcommonattackdash.c
++++ b/src/ft/ftcommon/ftcommonattackdash.c
+@@ -15,6 +15,7 @@ void ftCommonAttackDashSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014F69C - Also checks LightThrowDash and ItemSwingDash
++#ifndef SRD_OVERRIDE_ftCommonAttackDashCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonAttackDashCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -52,3 +53,6 @@ sb32 ftCommonAttackDashCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     return FALSE;
+ }
++#else
++sb32 ftCommonAttackDashCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttackDashCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommonattacks4.c b/src/ft/ftcommon/ftcommonattacks4.c
+--- a/src/ft/ftcommon/ftcommonattacks4.c
++++ b/src/ft/ftcommon/ftcommonattacks4.c
+@@ -12,6 +12,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x8014FE40
++#ifndef SRD_OVERRIDE_ftCommonAttackS4ProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAttackS4ProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -78,8 +79,12 @@ void ftCommonAttackS4ProcUpdate(GObj *fighter_gobj)
+     }
+     ftAnimEndSetWait(fighter_gobj);
+ }
++#else
++void ftCommonAttackS4ProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttackS4ProcUpdate */
+ 
+ // 0x8014FFE0
++#ifndef SRD_OVERRIDE_ftCommonAttackS4SetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAttackS4SetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -165,6 +170,9 @@ void ftCommonAttackS4SetStatus(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftCommonAttackS4SetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAttackS4SetStatus */
+ 
+ // 0x801501E0
+ sb32 ftCommonAttackS4CheckInterruptDash(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommoncapture.c b/src/ft/ftcommon/ftcommoncapture.c
+--- a/src/ft/ftcommon/ftcommoncapture.c
++++ b/src/ft/ftcommon/ftcommoncapture.c
+@@ -116,6 +116,7 @@ sb32 ftCommonCaptureTrappedUpdateBreakoutVars(FTStruct *fp)
+ }
+ 
+ // 0x8014E4D4
++#ifndef SRD_OVERRIDE_ftCommonCaptureShoulderedProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCaptureShoulderedProcInterrupt(GObj *fighter_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -145,6 +146,9 @@ void ftCommonCaptureShoulderedProcInterrupt(GObj *fighter_gobj)
+         this_fp->capture_gobj = NULL;
+     }
+ }
++#else
++void ftCommonCaptureShoulderedProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCaptureShoulderedProcInterrupt */
+ 
+ // 0x8014E558
+ void ftCommonCaptureShoulderedSetStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommoncapturekirby.c b/src/ft/ftcommon/ftcommoncapturekirby.c
+--- a/src/ft/ftcommon/ftcommoncapturekirby.c
++++ b/src/ft/ftcommon/ftcommoncapturekirby.c
+@@ -240,6 +240,7 @@ void ftCommonCaptureWaitKirbyProcInterrupt(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014BDB4
++#ifndef SRD_OVERRIDE_ftCommonCaptureWaitKirbySetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCaptureWaitKirbySetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -256,6 +257,9 @@ void ftCommonCaptureWaitKirbySetStatus(GObj *fighter_gobj)
+     ftCommonCaptureTrappedInitBreakoutVars(fp, 500);
+ #endif
+ }
++#else
++void ftCommonCaptureWaitKirbySetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCaptureWaitKirbySetStatus */
+ 
+ // 0x8014BE24
+ void ftCommonThrownKirbyEscape(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommoncapturepulled.c b/src/ft/ftcommon/ftcommoncapturepulled.c
+--- a/src/ft/ftcommon/ftcommoncapturepulled.c
++++ b/src/ft/ftcommon/ftcommoncapturepulled.c
+@@ -126,6 +126,7 @@ void ftCommonCapturePulledProcMap(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014A860
++#ifndef SRD_OVERRIDE_ftCommonCapturePulledProcCapture /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCapturePulledProcCapture(GObj *fighter_gobj, GObj *capture_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -193,3 +194,6 @@ void ftCommonCapturePulledProcCapture(GObj *fighter_gobj, GObj *capture_gobj)
+     ftCommonCapturePulledProcPhysics(fighter_gobj);
+     ftCommonCapturePulledProcMap(fighter_gobj);
+ }
++#else
++void ftCommonCapturePulledProcCapture(GObj *fighter_gobj, GObj *capture_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCapturePulledProcCapture */
+diff --git a/src/ft/ftcommon/ftcommoncapturewait.c b/src/ft/ftcommon/ftcommoncapturewait.c
+--- a/src/ft/ftcommon/ftcommoncapturewait.c
++++ b/src/ft/ftcommon/ftcommoncapturewait.c
+@@ -46,6 +46,7 @@ void ftCommonCaptureWaitProcMap(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014AA58
++#ifndef SRD_OVERRIDE_ftCommonCaptureWaitSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCaptureWaitSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -65,3 +66,6 @@ void ftCommonCaptureWaitSetStatus(GObj *fighter_gobj)
+     }
+     ftParamSetCaptureImmuneMask(this_fp, FTCATCHKIND_MASK_ALL);
+ }
++#else
++void ftCommonCaptureWaitSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCaptureWaitSetStatus */
+diff --git a/src/ft/ftcommon/ftcommoncaptureyoshi.c b/src/ft/ftcommon/ftcommoncaptureyoshi.c
+--- a/src/ft/ftcommon/ftcommoncaptureyoshi.c
++++ b/src/ft/ftcommon/ftcommoncaptureyoshi.c
+@@ -87,6 +87,7 @@ void ftCommonCaptureYoshiProcPhysics(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014C83C
++#ifndef SRD_OVERRIDE_ftCommonCaptureYoshiProcCapture /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCaptureYoshiProcCapture(GObj *fighter_gobj, GObj *capture_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -132,6 +133,9 @@ void ftCommonCaptureYoshiProcCapture(GObj *fighter_gobj, GObj *capture_gobj)
+     ftCommonCaptureYoshiProcPhysics(fighter_gobj);
+     mpCommonUpdateFighterProjectFloor(fighter_gobj);
+ }
++#else
++void ftCommonCaptureYoshiProcCapture(GObj *fighter_gobj, GObj *capture_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCaptureYoshiProcCapture */
+ 
+ // 0x8014C958
+ void ftCommonYoshiEggMakeEffect(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommoncatch2.c b/src/ft/ftcommon/ftcommoncatch2.c
+--- a/src/ft/ftcommon/ftcommoncatch2.c
++++ b/src/ft/ftcommon/ftcommoncatch2.c
+@@ -69,6 +69,7 @@ void ftCommonCatchWaitProcInterrupt(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014A000
++#ifndef SRD_OVERRIDE_ftCommonCatchWaitSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCatchWaitSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -97,3 +98,6 @@ void ftCommonCatchWaitSetStatus(GObj *fighter_gobj)
+         ftParamSetModelPartID(fighter_gobj, 7, 1);
+     }
+ }
++#else
++void ftCommonCatchWaitSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCatchWaitSetStatus */
+diff --git a/src/ft/ftcommon/ftcommoncliffcatchwait.c b/src/ft/ftcommon/ftcommoncliffcatchwait.c
+--- a/src/ft/ftcommon/ftcommoncliffcatchwait.c
++++ b/src/ft/ftcommon/ftcommoncliffcatchwait.c
+@@ -17,6 +17,7 @@ void ftCommonCliffCatchProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x80144B54
++#ifndef SRD_OVERRIDE_ftCommonCliffCommonProcPhysics /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCliffCommonProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -39,6 +40,9 @@ void ftCommonCliffCommonProcPhysics(GObj *fighter_gobj)
+     topn_joint->translate.vec.f.x = ((transn_joint->translate.vec.f.z * fp->lr * topn_joint->scale.vec.f.x) + vel.x);
+     topn_joint->translate.vec.f.y = ((transn_joint->translate.vec.f.y * topn_joint->scale.vec.f.y) + vel.y);
+ }
++#else
++void ftCommonCliffCommonProcPhysics(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCliffCommonProcPhysics */
+ 
+ // 0x80144C1C
+ void ftCommonCliffCommonProcMap(GObj *fighter_gobj)
+@@ -47,6 +51,7 @@ void ftCommonCliffCommonProcMap(GObj *fighter_gobj)
+ }
+ 
+ // 0x80144C24
++#ifndef SRD_OVERRIDE_ftCommonCliffCatchSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCliffCatchSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -82,6 +87,9 @@ void ftCommonCliffCatchSetStatus(GObj *fighter_gobj)
+ 
+     ftParamSetCaptureImmuneMask(fp, FTCATCHKIND_MASK_TARUCANN);
+ }
++#else
++void ftCommonCliffCatchSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCliffCatchSetStatus */
+ 
+ // 0x80144CF8
+ void ftCommonCliffCommonProcDamage(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommoncliffclimb.c b/src/ft/ftcommon/ftcommoncliffclimb.c
+--- a/src/ft/ftcommon/ftcommoncliffclimb.c
++++ b/src/ft/ftcommon/ftcommoncliffclimb.c
+@@ -69,6 +69,7 @@ void ftCommonCliffSlowProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x80144FE8
++#ifndef SRD_OVERRIDE_ftCommonCliffQuickOrSlowSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCliffQuickOrSlowSetStatus(GObj *fighter_gobj, s32 status_input)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -94,6 +95,9 @@ void ftCommonCliffQuickOrSlowSetStatus(GObj *fighter_gobj, s32 status_input)
+ 
+     fp->proc_damage = ftCommonCliffCommonProcDamage;
+ }
++#else
++void ftCommonCliffQuickOrSlowSetStatus(GObj *fighter_gobj, s32 status_input);
++#endif /* SRD_OVERRIDE_ftCommonCliffQuickOrSlowSetStatus */
+ 
+ // 0x80145084
+ sb32 ftCommonCliffClimbOrFallCheckInterruptCommon(GObj *fighter_gobj)
+@@ -173,6 +177,7 @@ void ftCommonCliffCommon2ProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x801452B4
++#ifndef SRD_OVERRIDE_ftCommonCliffCommon2ProcPhysics /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonCliffCommon2ProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -220,6 +225,9 @@ void ftCommonCliffCommon2ProcPhysics(GObj *fighter_gobj)
+         else ftPhysicsApplyAirVelTransNAll(fighter_gobj);
+     }
+ }
++#else
++void ftCommonCliffCommon2ProcPhysics(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonCliffCommon2ProcPhysics */
+ 
+ // 0x801453F0
+ void ftCommonCliffClimbCommon2ProcMap(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommondamage.c b/src/ft/ftcommon/ftcommondamage.c
+--- a/src/ft/ftcommon/ftcommondamage.c
++++ b/src/ft/ftcommon/ftcommondamage.c
+@@ -116,6 +116,7 @@ void ftCommonDamageDecHitStunSetPublic(GObj *fighter_gobj)
+ }
+ 
+ // 0x801404E0
++#ifndef SRD_OVERRIDE_ftCommonDamageCommonProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDamageCommonProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -133,6 +134,9 @@ void ftCommonDamageCommonProcUpdate(GObj *fighter_gobj)
+         mpCommonSetFighterWaitOrFall(fighter_gobj);
+     }
+ }
++#else
++void ftCommonDamageCommonProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDamageCommonProcUpdate */
+ 
+ // 0x8014053C
+ void ftCommonDamageAirCommonProcUpdate(GObj *fighter_gobj)
+@@ -260,6 +264,7 @@ void ftCommonDamageCommonProcPhysics(GObj *fighter_gobj)
+ }
+ 
+ // 0x80140878
++#ifndef SRD_OVERRIDE_ftCommonDamageCommonProcLagUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDamageCommonProcLagUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -287,6 +292,9 @@ void ftCommonDamageCommonProcLagUpdate(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftCommonDamageCommonProcLagUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDamageCommonProcLagUpdate */
+ 
+ // 0x80140934
+ void func_ovl3_80140934(void) // Unused?
+@@ -295,6 +303,7 @@ void func_ovl3_80140934(void) // Unused?
+ }
+ 
+ // 0x8014093C
++#ifndef SRD_OVERRIDE_ftCommonDamageAirCommonProcMap /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDamageAirCommonProcMap(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -315,6 +324,9 @@ void ftCommonDamageAirCommonProcMap(GObj *fighter_gobj)
+         ftCommonDownBounceSetStatus(fighter_gobj);
+     }
+ }
++#else
++void ftCommonDamageAirCommonProcMap(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDamageAirCommonProcMap */
+ 
+ // 0x801409BC
+ f32 ftCommonDamageGetKnockbackAngle(s32 angle_i, sb32 ga, f32 knockback)
+@@ -515,6 +527,7 @@ sb32 ftCommonDamageCheckCaptureKeepHold(FTStruct *fp)
+ }
+ 
+ // 0x80140EE4
++#ifndef SRD_OVERRIDE_ftCommonDamageInitDamageVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDamageInitDamageVars(GObj *this_gobj, s32 status_id_replace, s32 damage, f32 knockback, s32 angle_start, s32 damage_lr,
+ s32 damage_index, s32 element, s32 damage_player_num, sb32 is_rumble, sb32 is_force_damage_sfx, sb32 is_allow_losecopy)
+ {
+@@ -719,6 +732,9 @@ s32 damage_index, s32 element, s32 damage_player_num, sb32 is_rumble, sb32 is_fo
+         attacker_fp->attack_knockback = knockback;
+     }
+ }
++#else
++void ftCommonDamageInitDamageVars(GObj *this_gobj, s32 status_id_replace, s32 damage, f32 knockback, s32 angle_start, s32 damage_lr, s32 damage_index, s32 element, s32 damage_player_num, sb32 is_rumble, sb32 is_force_damage_sfx, sb32 is_allow_losecopy);
++#endif /* SRD_OVERRIDE_ftCommonDamageInitDamageVars */
+ 
+ // 0x80141560 - Enter sleep or common damage state
+ void ftCommonDamageGotoDamageStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommondash.c b/src/ft/ftcommon/ftcommondash.c
+--- a/src/ft/ftcommon/ftcommondash.c
++++ b/src/ft/ftcommon/ftcommondash.c
+@@ -113,6 +113,7 @@ void ftCommonDashProcMap(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013ED00
++#ifndef SRD_OVERRIDE_ftCommonDashSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDashSetStatus(GObj *fighter_gobj, u32 flag)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -133,6 +134,9 @@ void ftCommonDashSetStatus(GObj *fighter_gobj, u32 flag)
+     fp->tap_stick_x = FTINPUT_STICKBUFFER_TICS_MAX;
+     fp->motion_vars.flags.flag1 = flag;
+ }
++#else
++void ftCommonDashSetStatus(GObj *fighter_gobj, u32 flag);
++#endif /* SRD_OVERRIDE_ftCommonDashSetStatus */
+ 
+ // 0x8013ED64
+ sb32 ftCommonDashCheckInterruptCommon(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommondead.c b/src/ft/ftcommon/ftcommondead.c
+--- a/src/ft/ftcommon/ftcommondead.c
++++ b/src/ft/ftcommon/ftcommondead.c
+@@ -58,6 +58,7 @@ static u32 ftCommonDeadGetExplodeSFXID(void)
+ }
+ 
+ // 0x8013BC8C
++#ifndef SRD_OVERRIDE_ftCommonDeadUpdateRumble /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDeadUpdateRumble(FTStruct *this_fp)
+ {
+     s32 i;
+@@ -83,8 +84,12 @@ void ftCommonDeadUpdateRumble(FTStruct *this_fp)
+         }
+     }
+ }
++#else
++void ftCommonDeadUpdateRumble(FTStruct *this_fp);
++#endif /* SRD_OVERRIDE_ftCommonDeadUpdateRumble */
+ 
+ // 0x8013BD64
++#ifndef SRD_OVERRIDE_ftCommonDeadUpdateScore /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDeadUpdateScore(FTStruct *this_fp)
+ {
+ #ifdef PORT
+@@ -183,8 +188,12 @@ void ftCommonDeadUpdateScore(FTStruct *this_fp)
+         ifCommonAnnounceEndMessage();
+     }
+ }
++#else
++void ftCommonDeadUpdateScore(FTStruct *this_fp);
++#endif /* SRD_OVERRIDE_ftCommonDeadUpdateScore */
+ 
+ // 0x8013BF94
++#ifndef SRD_OVERRIDE_ftCommonDeadCheckRebirth /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDeadCheckRebirth(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -233,6 +242,9 @@ void ftCommonDeadCheckRebirth(GObj *fighter_gobj)
+ #endif
+     ftCommonRebirthDownSetStatus(fighter_gobj);
+ }
++#else
++void ftCommonDeadCheckRebirth(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDeadCheckRebirth */
+ 
+ // 0x8013C050
+ void ftCommonDeadResetCommonVars(GObj *fighter_gobj)
+@@ -265,6 +277,7 @@ void ftCommonDeadResetSpecialStats(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013C0EC
++#ifndef SRD_OVERRIDE_ftCommonDeadCommonProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDeadCommonProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -279,8 +292,12 @@ void ftCommonDeadCommonProcUpdate(GObj *fighter_gobj)
+         ftCommonDeadCheckRebirth(fighter_gobj);
+     }
+ }
++#else
++void ftCommonDeadCommonProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDeadCommonProcUpdate */
+ 
+ // 0x8013C120
++#ifndef SRD_OVERRIDE_ftCommonDeadInitStatusVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDeadInitStatusVars(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -328,6 +345,9 @@ void ftCommonDeadInitStatusVars(GObj *fighter_gobj)
+         ftCommonDeadAddDeadSFXSoundQueue(fp->attr->dead_fgm_ids[1]);
+     }
+ }
++#else
++void ftCommonDeadInitStatusVars(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDeadInitStatusVars */
+ 
+ // 0x8013C1C4
+ void ftCommonDeadDownSetStatus(GObj *fighter_gobj)
+@@ -531,6 +551,7 @@ void ftCommonDeadUpStarSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013C80C
++#ifndef SRD_OVERRIDE_ftCommonDeadUpFallProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDeadUpFallProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -630,6 +651,9 @@ void ftCommonDeadUpFallProcUpdate(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftCommonDeadUpFallProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDeadUpFallProcUpdate */
+ 
+ // 0x8013CAAC
+ void ftCommonDeadUpFallSetStatus(GObj *fighter_gobj)
+@@ -660,6 +684,7 @@ void ftCommonDeadUpFallSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013CB7C
++#ifndef SRD_OVERRIDE_ftCommonDeadCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonDeadCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -813,3 +838,6 @@ sb32 ftCommonDeadCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     return FALSE;
+ }
++#else
++sb32 ftCommonDeadCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDeadCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommondownattack.c b/src/ft/ftcommon/ftcommondownattack.c
+--- a/src/ft/ftcommon/ftcommondownattack.c
++++ b/src/ft/ftcommon/ftcommondownattack.c
+@@ -17,6 +17,7 @@ void ftCommonDownAttackSetStatus(GObj *fighter_gobj, s32 status_id)
+ }
+ 
+ // 0x80144944
++#ifndef SRD_OVERRIDE_ftCommonDownAttackCheckInterruptDownBounce /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonDownAttackCheckInterruptDownBounce(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -42,6 +43,9 @@ sb32 ftCommonDownAttackCheckInterruptDownBounce(GObj *fighter_gobj)
+     }
+     else return FALSE;
+ }
++#else
++sb32 ftCommonDownAttackCheckInterruptDownBounce(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDownAttackCheckInterruptDownBounce */
+ 
+ // 0x8014499C
+ sb32 ftCommonDownAttackCheckInterruptDownWait(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommondownwaitbounce.c b/src/ft/ftcommon/ftcommondownwaitbounce.c
+--- a/src/ft/ftcommon/ftcommondownwaitbounce.c
++++ b/src/ft/ftcommon/ftcommondownwaitbounce.c
+@@ -23,6 +23,7 @@ extern void *func_800269C0_275C0(u16 id);
+ // // // // // // // // // // // //
+ 
+ // 0x80144220
++#ifndef SRD_OVERRIDE_ftCommonDownWaitProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDownWaitProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -42,8 +43,12 @@ void ftCommonDownWaitProcUpdate(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftCommonDownWaitProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDownWaitProcUpdate */
+ 
+ // 0x80144254
++#ifndef SRD_OVERRIDE_ftCommonDownWaitProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDownWaitProcInterrupt(GObj *fighter_gobj)
+ {
+ #if defined(PORT) && defined(REGION_REMIX)
+@@ -57,6 +62,9 @@ void ftCommonDownWaitProcInterrupt(GObj *fighter_gobj)
+         ftCommonDownStandCheckInterruptCommon(fighter_gobj);
+     }
+ }
++#else
++void ftCommonDownWaitProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDownWaitProcInterrupt */
+ 
+ // 0x80144294
+ void ftCommonDownWaitSetStatus(GObj *fighter_gobj)
+@@ -80,6 +88,7 @@ void ftCommonDownWaitSetStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x80144308
++#ifndef SRD_OVERRIDE_ftCommonDownBounceProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDownBounceProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -104,6 +113,9 @@ void ftCommonDownBounceProcUpdate(GObj *fighter_gobj)
+         ftCommonDownWaitSetStatus(fighter_gobj);
+     }
+ }
++#else
++void ftCommonDownBounceProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDownBounceProcUpdate */
+ 
+ // 0x80144398
+ sb32 ftCommonDownBounceCheckUpOrDown(GObj *fighter_gobj)
+@@ -141,6 +153,7 @@ void ftCommonDownBounceUpdateEffects(GObj *fighter_gobj)
+ }
+ 
+ // 0x80144498
++#ifndef SRD_OVERRIDE_ftCommonDownBounceSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonDownBounceSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -173,3 +186,6 @@ void ftCommonDownBounceSetStatus(GObj *fighter_gobj)
+ 
+     ftParamVelDamageTransferGround(fp);
+ }
++#else
++void ftCommonDownBounceSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonDownBounceSetStatus */
+diff --git a/src/ft/ftcommon/ftcommonentry.c b/src/ft/ftcommon/ftcommonentry.c
+--- a/src/ft/ftcommon/ftcommonentry.c
++++ b/src/ft/ftcommon/ftcommonentry.c
+@@ -96,6 +96,7 @@ void ftCommonEntryNullProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013DA14
++#ifndef SRD_OVERRIDE_ftCommonAppearUpdateEffects /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAppearUpdateEffects(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -119,6 +120,9 @@ void ftCommonAppearUpdateEffects(GObj *fighter_gobj)
+         fp->is_shadow_hide = FALSE;
+     }
+ }
++#else
++void ftCommonAppearUpdateEffects(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAppearUpdateEffects */
+ 
+ // 0x8013DA94
+ void ftCommonAppearProcUpdate(GObj *fighter_gobj)
+@@ -154,6 +158,7 @@ void ftCommonAppearProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013DB2C
++#ifndef SRD_OVERRIDE_ftCommonAppearProcPhysics /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAppearProcPhysics(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -185,6 +190,9 @@ void ftCommonAppearProcPhysics(GObj *fighter_gobj)
+         topn_joint->translate.vec.f.z = fp->entry_pos.z + transn_joint->translate.vec.f.z;
+     }
+ }
++#else
++void ftCommonAppearProcPhysics(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAppearProcPhysics */
+ 
+ // 0x8013DBAC
+ void ftCommonAppearInitStatusVars(GObj *fighter_gobj)
+@@ -200,6 +208,7 @@ void ftCommonAppearInitStatusVars(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013DBE0
++#ifndef SRD_OVERRIDE_ftCommonAppearSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonAppearSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -312,6 +321,9 @@ void ftCommonAppearSetStatus(GObj *fighter_gobj)
+         ftParamMoveDLLink(fighter_gobj, 1);
+     }
+ }
++#else
++void ftCommonAppearSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonAppearSetStatus */
+ 
+ // 0x8013DDE0
+ void ftCommonAppearSetPosition(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonescape.c b/src/ft/ftcommon/ftcommonescape.c
+--- a/src/ft/ftcommon/ftcommonescape.c
++++ b/src/ft/ftcommon/ftcommonescape.c
+@@ -10,6 +10,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x801491D0
++#ifndef SRD_OVERRIDE_ftCommonEscapeProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonEscapeProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -34,6 +35,9 @@ void ftCommonEscapeProcUpdate(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftCommonEscapeProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonEscapeProcUpdate */
+ 
+ // 0x80149268
+ void ftCommonEscapeProcInterrupt(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonfall.c b/src/ft/ftcommon/ftcommonfall.c
+--- a/src/ft/ftcommon/ftcommonfall.c
++++ b/src/ft/ftcommon/ftcommonfall.c
+@@ -10,6 +10,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x8013F9A0
++#ifndef SRD_OVERRIDE_ftCommonFallProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonFallProcInterrupt(GObj *fighter_gobj)
+ {
+     if ((ftCommonSpecialAirCheckInterruptCommon(fighter_gobj) == FALSE) && (ftCommonAttackAirCheckInterruptCommon(fighter_gobj) == FALSE))
+@@ -21,6 +22,9 @@ void ftCommonFallProcInterrupt(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftCommonFallProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonFallProcInterrupt */
+ 
+ // 0x8013F9E0
+ void ftCommonFallSetStatus(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonfallspecial.c b/src/ft/ftcommon/ftcommonfallspecial.c
+--- a/src/ft/ftcommon/ftcommonfallspecial.c
++++ b/src/ft/ftcommon/ftcommonfallspecial.c
+@@ -72,6 +72,7 @@ void ftCommonFallSpecialProcMap(GObj *fighter_gobj)
+ }
+ 
+ // 0x801438F0
++#ifndef SRD_OVERRIDE_ftCommonFallSpecialSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonFallSpecialSetStatus(GObj *fighter_gobj, f32 drift, sb32 unknown, sb32 is_fall_accelerate, sb32 is_goto_landing, f32 landing_lag, sb32 is_allow_interrupt)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -104,3 +105,6 @@ void ftCommonFallSpecialSetStatus(GObj *fighter_gobj, f32 drift, sb32 unknown, s
+ 
+     fp->is_special_interrupt = TRUE;
+ }
++#else
++void ftCommonFallSpecialSetStatus(GObj *fighter_gobj, f32 drift, sb32 unknown, sb32 is_fall_accelerate, sb32 is_goto_landing, f32 landing_lag, sb32 is_allow_interrupt);
++#endif /* SRD_OVERRIDE_ftCommonFallSpecialSetStatus */
+diff --git a/src/ft/ftcommon/ftcommonget.c b/src/ft/ftcommon/ftcommonget.c
+--- a/src/ft/ftcommon/ftcommonget.c
++++ b/src/ft/ftcommon/ftcommonget.c
+@@ -85,6 +85,7 @@ GObj* ftCommonGetFindItem(GObj *fighter_gobj, u8 pickup_mask)
+ }
+ 
+ // 0x80145BE4
++#ifndef SRD_OVERRIDE_ftCommonLightGetProcDamage /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonLightGetProcDamage(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -150,6 +151,9 @@ void ftCommonLightGetProcDamage(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftCommonLightGetProcDamage(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonLightGetProcDamage */
+ 
+ // 0x80145D28
+ void ftCommonHeavyGetProcDamage(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonguard1.c b/src/ft/ftcommon/ftcommonguard1.c
+--- a/src/ft/ftcommon/ftcommonguard1.c
++++ b/src/ft/ftcommon/ftcommonguard1.c
+@@ -81,6 +81,7 @@ void ftCommonGuardOffSetHitStatusYoshi(GObj *fighter_gobj)
+ }
+ 
+ // 0x80148304
++#ifndef SRD_OVERRIDE_ftCommonGuardUpdateShieldVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonGuardUpdateShieldVars(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -132,8 +133,12 @@ void ftCommonGuardUpdateShieldVars(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftCommonGuardUpdateShieldVars(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonGuardUpdateShieldVars */
+ 
+ // 0x80148408
++#ifndef SRD_OVERRIDE_ftCommonGuardUpdateShieldCollision /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonGuardUpdateShieldCollision(FTStruct *fp)
+ {
+     Vec3f *scale = &fp->joints[nFTPartsJointYRotN]->scale.vec.f;
+@@ -156,6 +161,9 @@ void ftCommonGuardUpdateShieldCollision(FTStruct *fp)
+ 
+     scale->x = scale->y = scale->z = scale_final;
+ }
++#else
++void ftCommonGuardUpdateShieldCollision(FTStruct *fp);
++#endif /* SRD_OVERRIDE_ftCommonGuardUpdateShieldCollision */
+ 
+ // 0x80148488
+ void ftCommonGuardUpdateShieldAngle(FTStruct *fp)
+@@ -404,6 +412,7 @@ void ftCommonGuardInitJoints(GObj *fighter_gobj)
+ }
+ 
+ // 0x80148A88
++#ifndef SRD_OVERRIDE_ftCommonGuardOnProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonGuardOnProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -446,6 +455,9 @@ void ftCommonGuardOnProcUpdate(GObj *fighter_gobj)
+         else ftCommonGuardUpdateJoints(fighter_gobj);
+     }
+ }
++#else
++void ftCommonGuardOnProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonGuardOnProcUpdate */
+ 
+ // 0x80148B84
+ void ftCommonGuardCommonProcInterrupt(GObj *fighter_gobj)
+@@ -457,6 +469,7 @@ void ftCommonGuardCommonProcInterrupt(GObj *fighter_gobj)
+ }
+ 
+ // 0x80148BFC
++#ifndef SRD_OVERRIDE_ftCommonGuardOnSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonGuardOnSetStatus(GObj *fighter_gobj, s32 slide_tics)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -486,8 +499,12 @@ void ftCommonGuardOnSetStatus(GObj *fighter_gobj, s32 slide_tics)
+ 
+     func_800269C0_275C0(nSYAudioFGMGuardOn);
+ }
++#else
++void ftCommonGuardOnSetStatus(GObj *fighter_gobj, s32 slide_tics);
++#endif /* SRD_OVERRIDE_ftCommonGuardOnSetStatus */
+ 
+ // 0x80148CBC
++#ifndef SRD_OVERRIDE_ftCommonGuardOnCheckInterruptSuccess /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonGuardOnCheckInterruptSuccess(GObj *fighter_gobj, s32 slide_tics)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -506,6 +523,9 @@ sb32 ftCommonGuardOnCheckInterruptSuccess(GObj *fighter_gobj, s32 slide_tics)
+     }
+     else return FALSE;
+ }
++#else
++sb32 ftCommonGuardOnCheckInterruptSuccess(GObj *fighter_gobj, s32 slide_tics);
++#endif /* SRD_OVERRIDE_ftCommonGuardOnCheckInterruptSuccess */
+ 
+ // 0x80148D0C
+ sb32 ftCommonGuardOnCheckInterruptCommon(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonguard2.c b/src/ft/ftcommon/ftcommonguard2.c
+--- a/src/ft/ftcommon/ftcommonguard2.c
++++ b/src/ft/ftcommon/ftcommonguard2.c
+@@ -121,6 +121,7 @@ void ftCommonGuardSetOffProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x80149108
++#ifndef SRD_OVERRIDE_ftCommonGuardSetOffSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonGuardSetOffSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -145,3 +146,6 @@ void ftCommonGuardSetOffSetStatus(GObj *fighter_gobj)
+ 
+     fp->status_vars.common.guard.is_setoff = TRUE;
+ }
++#else
++void ftCommonGuardSetOffSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonGuardSetOffSetStatus */
+diff --git a/src/ft/ftcommon/ftcommonitemshoot.c b/src/ft/ftcommon/ftcommonitemshoot.c
+--- a/src/ft/ftcommon/ftcommonitemshoot.c
++++ b/src/ft/ftcommon/ftcommonitemshoot.c
+@@ -310,6 +310,7 @@ void ftCommonFireFlowerShootInitStatusVars(FTStruct *fp)
+ }
+ 
+ // 0x80147844
++#ifndef SRD_OVERRIDE_ftCommonItemShootSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonItemShootSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -369,8 +370,12 @@ void ftCommonItemShootSetStatus(GObj *fighter_gobj)
+ 
+     ftCommonFireFlowerShootInitStatusVars(fp);
+ }
++#else
++void ftCommonItemShootSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonItemShootSetStatus */
+ 
+ // 0x801478EC
++#ifndef SRD_OVERRIDE_ftCommonItemShootAirSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonItemShootAirSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -418,3 +423,6 @@ void ftCommonItemShootAirSetStatus(GObj *fighter_gobj)
+     ftPhysicsClampAirVelXMax(fp);
+     ftCommonFireFlowerShootInitStatusVars(fp);
+ }
++#else
++void ftCommonItemShootAirSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonItemShootAirSetStatus */
+diff --git a/src/ft/ftcommon/ftcommonjump.c b/src/ft/ftcommon/ftcommonjump.c
+--- a/src/ft/ftcommon/ftcommonjump.c
++++ b/src/ft/ftcommon/ftcommonjump.c
+@@ -10,6 +10,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x8013F660
++#ifndef SRD_OVERRIDE_ftCommonJumpProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonJumpProcInterrupt(GObj *fighter_gobj)
+ {
+     if ((ftCommonSpecialAirCheckInterruptCommon(fighter_gobj) == FALSE) && (ftCommonAttackAirCheckInterruptCommon(fighter_gobj) == FALSE))
+@@ -21,6 +22,9 @@ void ftCommonJumpProcInterrupt(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftCommonJumpProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonJumpProcInterrupt */
+ 
+ // 0x8013F6A0
+ void ftCommonJumpGetJumpForceButton(s32 stick_range_x, s32 *jump_vel_x, s32 *jump_vel_y, sb32 is_shorthop)
+@@ -69,6 +73,7 @@ void ftCommonJumpGetJumpForceButton(s32 stick_range_x, s32 *jump_vel_x, s32 *jum
+ }
+ 
+ // 0x8013F880
++#ifndef SRD_OVERRIDE_ftCommonJumpSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonJumpSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -110,3 +115,6 @@ void ftCommonJumpSetStatus(GObj *fighter_gobj)
+ 
+     fp->is_special_interrupt = TRUE;
+ }
++#else
++void ftCommonJumpSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonJumpSetStatus */
+diff --git a/src/ft/ftcommon/ftcommonjumpaerial.c b/src/ft/ftcommon/ftcommonjumpaerial.c
+--- a/src/ft/ftcommon/ftcommonjumpaerial.c
++++ b/src/ft/ftcommon/ftcommonjumpaerial.c
+@@ -54,6 +54,7 @@ void ftCommonJumpAerialProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013FB2C
++#ifndef SRD_OVERRIDE_ftCommonJumpAerialProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonJumpAerialProcInterrupt(GObj *fighter_gobj)
+ {
+     if ((ftCommonSpecialAirCheckInterruptCommon(fighter_gobj) == FALSE) && (ftCommonAttackAirCheckInterruptCommon(fighter_gobj) == FALSE))
+@@ -66,6 +67,9 @@ void ftCommonJumpAerialProcInterrupt(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftCommonJumpAerialProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonJumpAerialProcInterrupt */
+ 
+ // 0x8013FB6C
+ void ftYoshiJumpAerialProcPhysics(GObj *fighter_gobj)
+@@ -144,6 +148,7 @@ void ftCommonJumpAerialProcPhysics(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013FD74
++#ifndef SRD_OVERRIDE_ftCommonJumpAerialSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonJumpAerialSetStatus(GObj *fighter_gobj, s32 input_source)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -220,8 +225,12 @@ void ftCommonJumpAerialSetStatus(GObj *fighter_gobj, s32 input_source)
+ 
+     ftCommonJumpAerialUpdateModelYaw(fp);
+ }
++#else
++void ftCommonJumpAerialSetStatus(GObj *fighter_gobj, s32 input_source);
++#endif /* SRD_OVERRIDE_ftCommonJumpAerialSetStatus */
+ 
+ // 0x8013FF38
++#ifndef SRD_OVERRIDE_ftCommonJumpAerialMultiSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonJumpAerialMultiSetStatus(GObj *fighter_gobj, s32 input_source)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -322,6 +331,9 @@ void ftCommonJumpAerialMultiSetStatus(GObj *fighter_gobj, s32 input_source)
+ 
+     ftCommonJumpAerialUpdateModelYaw(fp);
+ }
++#else
++void ftCommonJumpAerialMultiSetStatus(GObj *fighter_gobj, s32 input_source);
++#endif /* SRD_OVERRIDE_ftCommonJumpAerialMultiSetStatus */
+ 
+ // 0x8014012C
+ sb32 ftCommonJumpAerialMultiCheckJumpButtonHold(FTStruct *fp)
+@@ -358,6 +370,7 @@ s32 ftCommonJumpAerialMultiGetJumpInputType(FTStruct *fp)
+ }
+ 
+ // 0x8014019C
++#ifndef SRD_OVERRIDE_ftCommonJumpAerialCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonJumpAerialCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -473,3 +486,6 @@ sb32 ftCommonJumpAerialCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     return FALSE;
+ }
++#else
++sb32 ftCommonJumpAerialCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonJumpAerialCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommonkneebend.c b/src/ft/ftcommon/ftcommonkneebend.c
+--- a/src/ft/ftcommon/ftcommonkneebend.c
++++ b/src/ft/ftcommon/ftcommonkneebend.c
+@@ -12,6 +12,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x8013F2A0
++#ifndef SRD_OVERRIDE_ftCommonKneeBendProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonKneeBendProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -37,6 +38,9 @@ void ftCommonKneeBendProcUpdate(GObj *fighter_gobj)
+         ftCommonJumpSetStatus(fighter_gobj);
+     }
+ }
++#else
++void ftCommonKneeBendProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonKneeBendProcUpdate */
+ 
+ // 0x8013F334
+ void ftCommonKneeBendProcInterrupt(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonpass.c b/src/ft/ftcommon/ftcommonpass.c
+--- a/src/ft/ftcommon/ftcommonpass.c
++++ b/src/ft/ftcommon/ftcommonpass.c
+@@ -10,6 +10,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x80141D60
++#ifndef SRD_OVERRIDE_ftCommonPassProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonPassProcInterrupt(GObj *fighter_gobj)
+ {
+     if ((ftCommonSpecialAirCheckInterruptCommon(fighter_gobj) == FALSE) && (ftCommonAttackAirCheckInterruptCommon(fighter_gobj) == FALSE))
+@@ -21,6 +22,9 @@ void ftCommonPassProcInterrupt(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftCommonPassProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonPassProcInterrupt */
+ 
+ // 0x80141DA0
+ void ftCommonPassSetStatusParam(GObj *fighter_gobj, s32 status_id, f32 frame_begin, u32 flags)
+@@ -101,6 +105,7 @@ sb32 ftCommonPassCheckInterruptSquat(GObj *fighter_gobj)
+ }
+ 
+ // 0x80141F8C
++#ifndef SRD_OVERRIDE_ftCommonGuardPassCheckInterruptGuard /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonGuardPassCheckInterruptGuard(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -121,3 +126,6 @@ sb32 ftCommonGuardPassCheckInterruptGuard(GObj *fighter_gobj)
+     }
+     else return FALSE;
+ }
++#else
++sb32 ftCommonGuardPassCheckInterruptGuard(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonGuardPassCheckInterruptGuard */
+diff --git a/src/ft/ftcommon/ftcommonpassive.c b/src/ft/ftcommon/ftcommonpassive.c
+--- a/src/ft/ftcommon/ftcommonpassive.c
++++ b/src/ft/ftcommon/ftcommonpassive.c
+@@ -10,6 +10,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x80144660
++#ifndef SRD_OVERRIDE_ftCommonPassiveSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonPassiveSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -25,6 +26,9 @@ void ftCommonPassiveSetStatus(GObj *fighter_gobj)
+     ftMainSetStatus(fighter_gobj, nFTCommonStatusPassive, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftParamVelDamageTransferGround(fp);
+ }
++#else
++void ftCommonPassiveSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonPassiveSetStatus */
+ 
+ // 0x801446BC
+ sb32 ftCommonPassiveCheckInterruptDamage(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonpassivestand.c b/src/ft/ftcommon/ftcommonpassivestand.c
+--- a/src/ft/ftcommon/ftcommonpassivestand.c
++++ b/src/ft/ftcommon/ftcommonpassivestand.c
+@@ -10,6 +10,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x80144700
++#ifndef SRD_OVERRIDE_ftCommonPassiveStandSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonPassiveStandSetStatus(GObj *fighter_gobj, s32 status_id)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -25,6 +26,9 @@ void ftCommonPassiveStandSetStatus(GObj *fighter_gobj, s32 status_id)
+     ftMainSetStatus(fighter_gobj, status_id, 0.0F, 1.0F, FTSTATUS_PRESERVE_NONE);
+     ftParamVelDamageTransferGround(fp);
+ }
++#else
++void ftCommonPassiveStandSetStatus(GObj *fighter_gobj, s32 status_id);
++#endif /* SRD_OVERRIDE_ftCommonPassiveStandSetStatus */
+ 
+ // 0x80144760
+ sb32 ftCommonPassiveStandCheckInterruptDamage(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonrun.c b/src/ft/ftcommon/ftcommonrun.c
+--- a/src/ft/ftcommon/ftcommonrun.c
++++ b/src/ft/ftcommon/ftcommonrun.c
+@@ -29,6 +29,7 @@ void ftCommonRunProcInterrupt(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013EEE8
++#ifndef SRD_OVERRIDE_ftCommonRunSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonRunSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -41,6 +42,9 @@ void ftCommonRunSetStatus(GObj *fighter_gobj)
+     fp->physics.vel_ground.x = fp->attr->run_speed;
+ #endif
+ }
++#else
++void ftCommonRunSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonRunSetStatus */
+ 
+ // 0x8013EF2C
+ sb32 ftCommonRunCheckInterruptDash(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonrunbrake.c b/src/ft/ftcommon/ftcommonrunbrake.c
+--- a/src/ft/ftcommon/ftcommonrunbrake.c
++++ b/src/ft/ftcommon/ftcommonrunbrake.c
+@@ -55,6 +55,7 @@ sb32 ftCommonRunBrakeCheckInterruptRun(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013F0EC
++#ifndef SRD_OVERRIDE_ftCommonRunBrakeCheckInterruptTurnRun /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonRunBrakeCheckInterruptTurnRun(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -78,3 +79,6 @@ sb32 ftCommonRunBrakeCheckInterruptTurnRun(GObj *fighter_gobj)
+     }
+     else return FALSE;
+ }
++#else
++sb32 ftCommonRunBrakeCheckInterruptTurnRun(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonRunBrakeCheckInterruptTurnRun */
+diff --git a/src/ft/ftcommon/ftcommonspecialair.c b/src/ft/ftcommon/ftcommonspecialair.c
+--- a/src/ft/ftcommon/ftcommonspecialair.c
++++ b/src/ft/ftcommon/ftcommonspecialair.c
+@@ -150,6 +150,7 @@ void (*dFTCommonSpecialAirLwStatusList[/* */])(GObj*) =
+ // // // // // // // // // // // //
+ 
+ // 0x80150ED0
++#ifndef SRD_OVERRIDE_ftKirbySpecialAirNSetStatusSelect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbySpecialAirNSetStatusSelect(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -189,8 +190,12 @@ void ftKirbySpecialAirNSetStatusSelect(GObj *fighter_gobj)
+ #endif
+     dFTKirbySpecialAirNStatusList[fp->passive_vars.kirby.copy_id](fighter_gobj);
+ }
++#else
++void ftKirbySpecialAirNSetStatusSelect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbySpecialAirNSetStatusSelect */
+ 
+ // 0x80150F08
++#ifndef SRD_OVERRIDE_ftCommonSpecialAirCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonSpecialAirCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -271,3 +276,6 @@ sb32 ftCommonSpecialAirCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     return FALSE;
+ }
++#else
++sb32 ftCommonSpecialAirCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonSpecialAirCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommonspecialhi.c b/src/ft/ftcommon/ftcommonspecialhi.c
+--- a/src/ft/ftcommon/ftcommonspecialhi.c
++++ b/src/ft/ftcommon/ftcommonspecialhi.c
+@@ -53,6 +53,7 @@ void (*dFTCommonSpecialHiStatusList[/* */])(GObj*) =
+ // // // // // // // // // // // //
+ 
+ // 0x80151160
++#ifndef SRD_OVERRIDE_ftCommonSpecialHiCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonSpecialHiCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -89,3 +90,6 @@ sb32 ftCommonSpecialHiCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     else return FALSE;
+ }
++#else
++sb32 ftCommonSpecialHiCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonSpecialHiCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommonspeciallw.c b/src/ft/ftcommon/ftcommonspeciallw.c
+--- a/src/ft/ftcommon/ftcommonspeciallw.c
++++ b/src/ft/ftcommon/ftcommonspeciallw.c
+@@ -52,6 +52,7 @@ void (*dFTCommonSpecialLwStatusList[/* */])(GObj*) =
+ // // // // // // // // // // // //
+ 
+ // 0x801511E0
++#ifndef SRD_OVERRIDE_ftCommonSpecialLwCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonSpecialLwCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -87,3 +88,6 @@ sb32 ftCommonSpecialLwCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     else return FALSE;
+ }
++#else
++sb32 ftCommonSpecialLwCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonSpecialLwCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommonspecialn.c b/src/ft/ftcommon/ftcommonspecialn.c
+--- a/src/ft/ftcommon/ftcommonspecialn.c
++++ b/src/ft/ftcommon/ftcommonspecialn.c
+@@ -86,6 +86,7 @@ void (*dFTCommonSpecialNStatusList[/* */])(GObj*) =
+ // // // // // // // // // // // //
+ 
+ // 0x80151060
++#ifndef SRD_OVERRIDE_ftKirbySpecialNSetStatusSelect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftKirbySpecialNSetStatusSelect(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -132,8 +133,12 @@ void ftKirbySpecialNSetStatusSelect(GObj *fighter_gobj)
+ #endif
+     dFTKirbySpecialNStatusList[fp->passive_vars.kirby.copy_id](fighter_gobj);
+ }
++#else
++void ftKirbySpecialNSetStatusSelect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftKirbySpecialNSetStatusSelect */
+ 
+ // 0x80151098
++#ifndef SRD_OVERRIDE_ftCommonSpecialNCheckInterruptCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftCommonSpecialNCheckInterruptCommon(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -182,3 +187,6 @@ sb32 ftCommonSpecialNCheckInterruptCommon(GObj *fighter_gobj)
+     }
+     return FALSE;
+ }
++#else
++sb32 ftCommonSpecialNCheckInterruptCommon(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonSpecialNCheckInterruptCommon */
+diff --git a/src/ft/ftcommon/ftcommonthrow.c b/src/ft/ftcommon/ftcommonthrow.c
+--- a/src/ft/ftcommon/ftcommonthrow.c
++++ b/src/ft/ftcommon/ftcommonthrow.c
+@@ -24,6 +24,7 @@ extern void ftParamSetCaptureImmuneMask(FTStruct*, u8);
+ // // // // // // // // // // // //
+ 
+ // 0x8014A0C0
++#ifndef SRD_OVERRIDE_ftCommonThrowProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonThrowProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -83,8 +84,12 @@ void ftCommonThrowProcUpdate(GObj *fighter_gobj)
+         mpCommonSetFighterWaitOrFall(fighter_gobj);
+     }
+ }
++#else
++void ftCommonThrowProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonThrowProcUpdate */
+ 
+ // 0x8014A1E8
++#ifndef SRD_OVERRIDE_ftCommonThrowSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonThrowSetStatus(GObj *fighter_gobj, sb32 is_throwf)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -195,6 +200,9 @@ void ftCommonThrowSetStatus(GObj *fighter_gobj, sb32 is_throwf)
+         }
+     }
+ }
++#else
++void ftCommonThrowSetStatus(GObj *fighter_gobj, sb32 is_throwf);
++#endif /* SRD_OVERRIDE_ftCommonThrowSetStatus */
+ 
+ // 0x8014A394
+ sb32 ftCommonThrowCheckInterruptCatchWait(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonthrown1.c b/src/ft/ftcommon/ftcommonthrown1.c
+--- a/src/ft/ftcommon/ftcommonthrown1.c
++++ b/src/ft/ftcommon/ftcommonthrown1.c
+@@ -10,6 +10,7 @@
+ // // // // // // // // // // // //
+ 
+ // 0x8014AAF0
++#ifndef SRD_OVERRIDE_ftCommonThrownProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonThrownProcUpdate(GObj *fighter_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -40,6 +41,9 @@ void ftCommonThrownProcUpdate(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftCommonThrownProcUpdate(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonThrownProcUpdate */
+ 
+ // 0x8014AB64
+ void ftCommonThrownProcPhysics(GObj *fighter_gobj)
+@@ -94,6 +98,7 @@ void ftCommonThrownSetStatusQueue(GObj *fighter_gobj, s32 status_id_new, s32 sta
+ }
+ 
+ // 0x8014ACB4
++#ifndef SRD_OVERRIDE_ftCommonThrownSetStatusImmediate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonThrownSetStatusImmediate(GObj *fighter_gobj, s32 status_id)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -132,3 +137,6 @@ void ftCommonThrownSetStatusImmediate(GObj *fighter_gobj, s32 status_id)
+         }
+     }
+ }
++#else
++void ftCommonThrownSetStatusImmediate(GObj *fighter_gobj, s32 status_id);
++#endif /* SRD_OVERRIDE_ftCommonThrownSetStatusImmediate */
+diff --git a/src/ft/ftcommon/ftcommonthrown2.c b/src/ft/ftcommon/ftcommonthrown2.c
+--- a/src/ft/ftcommon/ftcommonthrown2.c
++++ b/src/ft/ftcommon/ftcommonthrown2.c
+@@ -145,6 +145,7 @@ void ftCommonThrownProcStatus(GObj *fighter_gobj)
+ }
+ 
+ // 0x8014AFD0
++#ifndef SRD_OVERRIDE_ftCommonThrownReleaseThrownUpdateStats /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonThrownReleaseThrownUpdateStats(GObj *fighter_gobj, s32 lr, s32 script_id, sb32 is_proc_status)
+ {
+     FTStruct *this_fp;
+@@ -251,6 +252,9 @@ void ftCommonThrownReleaseThrownUpdateStats(GObj *fighter_gobj, s32 lr, s32 scri
+     }
+     this_fp->capture_gobj = NULL;
+ }
++#else
++void ftCommonThrownReleaseThrownUpdateStats(GObj *fighter_gobj, s32 lr, s32 script_id, sb32 is_proc_status);
++#endif /* SRD_OVERRIDE_ftCommonThrownReleaseThrownUpdateStats */
+ 
+ // 0x8014B2AC
+ void ftCommonThrownUpdateDamageStats(FTStruct *this_fp)
+@@ -270,6 +274,7 @@ void ftCommonThrownUpdateDamageStats(FTStruct *this_fp)
+ }
+ 
+ // 0x8014B330
++#ifndef SRD_OVERRIDE_ftCommonThrownSetStatusDamageRelease /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonThrownSetStatusDamageRelease(GObj *fighter_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -346,6 +351,9 @@ void ftCommonThrownSetStatusDamageRelease(GObj *fighter_gobj)
+     }
+     this_fp->capture_gobj = NULL;
+ }
++#else
++void ftCommonThrownSetStatusDamageRelease(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonThrownSetStatusDamageRelease */
+ 
+ // 0x8014B5B4
+ void ftCommonThrownSetStatusNoDamageRelease(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonturn.c b/src/ft/ftcommon/ftcommonturn.c
+--- a/src/ft/ftcommon/ftcommonturn.c
++++ b/src/ft/ftcommon/ftcommonturn.c
+@@ -31,6 +31,7 @@ void ftCommonTurnProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // Dawg what
++#ifndef SRD_OVERRIDE_ftCommonTurnProcInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonTurnProcInterrupt(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -115,8 +116,12 @@ skip_interrupt_specials:
+         }
+     }
+ }
++#else
++void ftCommonTurnProcInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonTurnProcInterrupt */
+ 
+ // 0x8013E908
++#ifndef SRD_OVERRIDE_ftCommonTurnSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonTurnSetStatus(GObj *fighter_gobj, s32 lr_dash)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -144,6 +149,9 @@ void ftCommonTurnSetStatus(GObj *fighter_gobj, s32 lr_dash)
+     fp->status_vars.common.turn.attacks4_buffer = (lr_dash != 0) ? 0 : 256;
+     fp->status_vars.common.turn.lr_turn = -fp->lr;
+ }
++#else
++void ftCommonTurnSetStatus(GObj *fighter_gobj, s32 lr_dash);
++#endif /* SRD_OVERRIDE_ftCommonTurnSetStatus */
+ 
+ // 0x8013E988
+ void ftCommonTurnSetStatusCenter(GObj *fighter_gobj)
+diff --git a/src/ft/ftcommon/ftcommonturnrun.c b/src/ft/ftcommon/ftcommonturnrun.c
+--- a/src/ft/ftcommon/ftcommonturnrun.c
++++ b/src/ft/ftcommon/ftcommonturnrun.c
+@@ -36,6 +36,7 @@ void ftCommonTurnRunProcInterrupt(GObj *fighter_gobj)
+ }
+ 
+ // 0x8013F208
++#ifndef SRD_OVERRIDE_ftCommonTurnRunSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftCommonTurnRunSetStatus(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -49,6 +50,9 @@ void ftCommonTurnRunSetStatus(GObj *fighter_gobj)
+     fp->motion_vars.flags.flag1 = 0;
+     fp->motion_vars.flags.flag2 = 0;
+ }
++#else
++void ftCommonTurnRunSetStatus(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftCommonTurnRunSetStatus */
+ 
+ // 0x8013F248
+ sb32 ftCommonTurnRunCheckInterruptRun(GObj *fighter_gobj)
+diff --git a/src/ft/ftcomputer.c b/src/ft/ftcomputer.c
+--- a/src/ft/ftcomputer.c
++++ b/src/ft/ftcomputer.c
+@@ -8227,6 +8227,7 @@ void ftComputerProcessBehavior(FTStruct *fp)
+ }
+ 
+ // 0x8013A63C
++#ifndef SRD_OVERRIDE_ftComputerProcessTrait /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftComputerProcessTrait(FTStruct *fp)
+ {
+     FTComputer *com = &fp->computer;
+@@ -8316,6 +8317,9 @@ void ftComputerProcessTrait(FTStruct *fp)
+         break;
+     }
+ }
++#else
++void ftComputerProcessTrait(FTStruct *fp);
++#endif /* SRD_OVERRIDE_ftComputerProcessTrait */
+ 
+ // 0x8013A834
+ void ftComputerProcessAll(GObj *fighter_gobj)
+diff --git a/src/ft/ftdisplaymain.c b/src/ft/ftdisplaymain.c
+--- a/src/ft/ftdisplaymain.c
++++ b/src/ft/ftdisplaymain.c
+@@ -411,6 +411,7 @@ SYColorRGBA dFTDisplayMainItemAfterImageColor2 = { 0xFF, 0xFF, 0xFF, 0x00 };
+ // // // // // // // // // // // //
+ 
+ // 0x800F1020
++#ifndef SRD_OVERRIDE_ftDisplayMainDrawAfterImage /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftDisplayMainDrawAfterImage(FTStruct *fp)
+ {
+     s32 i, j;
+@@ -628,6 +629,9 @@ void ftDisplayMainDrawAfterImage(FTStruct *fp)
+     }
+     gSPDisplayList(gSYTaskmanDLHeads[1]++, tri_dl);
+ }
++#else
++void ftDisplayMainDrawAfterImage(FTStruct *fp);
++#endif /* SRD_OVERRIDE_ftDisplayMainDrawAfterImage */
+ 
+ // 0x800F17E8
+ void ftDisplayMainCalcFogColor(FTStruct *fp)
+@@ -786,6 +790,7 @@ void ftDisplayMainDrawAccessory(FTStruct *fp, DObj *dobj, FTParts *parts)
+ }
+ 
+ // 0x800F1E60
++#ifndef SRD_OVERRIDE_ftDisplayMainDrawDefault /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftDisplayMainDrawDefault(DObj *dobj)
+ {
+     FTStruct *fp = ftGetStruct(dobj->parent_gobj);
+@@ -894,6 +899,9 @@ void ftDisplayMainDrawDefault(DObj *dobj)
+         }
+     }
+ }
++#else
++void ftDisplayMainDrawDefault(DObj *dobj);
++#endif /* SRD_OVERRIDE_ftDisplayMainDrawDefault */
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+ #define FTDISPLAYMAIN_SKELETON_ID(fp) ftRemixSkeletonDisplayId(fp)
+diff --git a/src/ft/ftmain.c b/src/ft/ftmain.c
+--- a/src/ft/ftmain.c
++++ b/src/ft/ftmain.c
+@@ -194,6 +194,7 @@ s32 sFTMainPad0x801312E0;
+ // // // // // // // // // // // //
+ 
+ // 0x800DF0F0
++#ifndef SRD_OVERRIDE_ftMainParseMotionEvent /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainParseMotionEvent(GObj *fighter_gobj, FTStruct *fp, FTMotionScript *ms, u32 ev_kind)
+ {
+     s32 unused1;
+@@ -864,10 +865,14 @@ void ftMainParseMotionEvent(GObj *fighter_gobj, FTStruct *fp, FTMotionScript *ms
+         break;
+     }
+ }
++#else
++void ftMainParseMotionEvent(GObj *fighter_gobj, FTStruct *fp, FTMotionScript *ms, u32 ev_kind);
++#endif /* SRD_OVERRIDE_ftMainParseMotionEvent */
+ 
+ // 0x800E02A8 - Run all motion events. Effects are parsed only if events aren't queued.
+ // If events are not queued, fp->motion_scripts[0][i] is copied to fp->motion_scripts[1][i]
+ // for later execution in the Physics / Map update process.
++#ifndef SRD_OVERRIDE_ftMainUpdateMotionEventsAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateMotionEventsAll(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -942,9 +947,13 @@ void ftMainUpdateMotionEventsAll(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftMainUpdateMotionEventsAll(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainUpdateMotionEventsAll */
+ 
+ // 0x800E0478 - Fast-forward most fighter-specific events and update core events (sync timer, async timer, goto, subroutine, etc.).
+ // fp->motion_scripts[0][i] is always moved to fp->motion_scripts[1][i] for later execution in the Physics / Map update process.
++#ifndef SRD_OVERRIDE_ftMainUpdateMotionEventsForward /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateMotionEventsForward(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1045,10 +1054,14 @@ void ftMainUpdateMotionEventsForward(GObj *fighter_gobj)
+         fp->motion_scripts[1][i] = fp->motion_scripts[0][i];
+     }
+ }
++#else
++void ftMainUpdateMotionEventsForward(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainUpdateMotionEventsForward */
+ 
+ // 0x800E0654 - Fast-forward all events except core, throw setup and effect spawn events.
+ // This makes it so that effects are run last, after all four main processes
+ // (proc_update, proc_interrupt, proc_physics, proc_map).
++#ifndef SRD_OVERRIDE_ftMainUpdateMotionEventsForwardEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateMotionEventsForwardEffect(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1135,6 +1148,9 @@ void ftMainUpdateMotionEventsForwardEffect(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftMainUpdateMotionEventsForwardEffect(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainUpdateMotionEventsForwardEffect */
+ 
+ // 0x800E07D4
+ void ftMainPlayAnim(GObj *fighter_gobj)
+@@ -1455,6 +1471,7 @@ void ftMainRunUpdateColAnim(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E1260
++#ifndef SRD_OVERRIDE_ftMainProcUpdateInterrupt /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainProcUpdateInterrupt(GObj *fighter_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -1857,8 +1874,12 @@ void ftMainProcUpdateInterrupt(GObj *fighter_gobj)
+     }
+     this_fp->coll_data.vel_push.x = this_fp->coll_data.vel_push.y = this_fp->coll_data.vel_push.z = 0.0F;
+ }
++#else
++void ftMainProcUpdateInterrupt(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainProcUpdateInterrupt */
+ 
+ // 0x800E1CF0
++#ifndef SRD_OVERRIDE_ftMainClearGroundElementsAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainClearGroundElementsAll(void)
+ {
+     s32 i;
+@@ -1874,6 +1895,9 @@ void ftMainClearGroundElementsAll(void)
+         sFTMainGroundHazards[i].gobj = NULL;
+     }
+ }
++#else
++void ftMainClearGroundElementsAll(void);
++#endif /* SRD_OVERRIDE_ftMainClearGroundElementsAll */
+ 
+ // 0x800E1D48
+ sb32 ftMainCheckAddGroundObstacle(GObj *gobj, sb32(*proc_update)(GObj*, GObj*, s32*))
+@@ -1969,6 +1993,7 @@ void ftMainSetHitHazard(GObj *gobj, GObj *fighter_gobj, FTStruct *fp, s32 kind)
+ }
+ 
+ // 0x800E1EE8
++#ifndef SRD_OVERRIDE_ftMainSearchHitHazard /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainSearchHitHazard(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -2003,6 +2028,9 @@ void ftMainSearchHitHazard(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftMainSearchHitHazard(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainSearchHitHazard */
+ 
+ // 0x800E1FE0
+ void ftMainUpdateVelDamageGround(FTStruct *fp, f32 move)
+@@ -2028,6 +2056,7 @@ void ftMainUpdateVelDamageGround(FTStruct *fp, f32 move)
+ }
+ 
+ // 0x800E2048
++#ifndef SRD_OVERRIDE_ftMainProcPhysicsMap /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -2272,6 +2301,9 @@ void ftMainProcPhysicsMap(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftMainProcPhysicsMap(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainProcPhysicsMap */
+ 
+ // 0x800E2604
+ void ftMainProcPhysicsMapDefault(GObj *fighter_gobj)
+@@ -2299,6 +2331,7 @@ void ftMainProcPhysicsMapCapture(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E26BC
++#ifndef SRD_OVERRIDE_ftMainSetHitInteractStats /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainSetHitInteractStats(FTStruct *fp, u32 attack_group_id, GObj *victim_gobj, s32 attack_type, u32 victim_group_id, sb32 ignore_damage_or_hit)
+ {
+     s32 i, j;
+@@ -2384,6 +2417,9 @@ void ftMainSetHitInteractStats(FTStruct *fp, u32 attack_group_id, GObj *victim_g
+         }
+     }
+ }
++#else
++void ftMainSetHitInteractStats(FTStruct *fp, u32 attack_group_id, GObj *victim_gobj, s32 attack_type, u32 victim_group_id, sb32 ignore_damage_or_hit);
++#endif /* SRD_OVERRIDE_ftMainSetHitInteractStats */
+ 
+ // 0x800E287C
+ void ftMainSetHitRebound(GObj *attacker_gobj, FTStruct *fp, FTAttackColl *attack_coll, GObj *victim_gobj)
+@@ -2405,6 +2441,7 @@ void ftMainSetHitRebound(GObj *attacker_gobj, FTStruct *fp, FTAttackColl *attack
+ }
+ 
+ // 0x800E2910
++#ifndef SRD_OVERRIDE_ftMainUpdateAttackStatFighter /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateAttackStatFighter(FTStruct *other_fp, FTAttackColl *other_hit, FTStruct *this_fp, FTAttackColl *this_hit, GObj *other_gobj, GObj *this_gobj)
+ {
+     Vec3f impact_pos;
+@@ -2444,6 +2481,9 @@ void ftMainUpdateAttackStatFighter(FTStruct *other_fp, FTAttackColl *other_hit,
+         }
+     }
+ }
++#else
++void ftMainUpdateAttackStatFighter(FTStruct *other_fp, FTAttackColl *other_hit, FTStruct *this_fp, FTAttackColl *this_hit, GObj *other_gobj, GObj *this_gobj);
++#endif /* SRD_OVERRIDE_ftMainUpdateAttackStatFighter */
+ 
+ // 0x800E2A90
+ void ftMainUpdateShieldStatFighter(FTStruct *attacker_fp, FTAttackColl *attack_coll, FTStruct *victim_fp, GObj *attacker_gobj, GObj *victim_gobj)
+@@ -2491,6 +2531,7 @@ void ftMainUpdateCatchStatFighter(FTStruct *attacker_fp, FTAttackColl *attack_co
+ }
+ 
+ // 0x800E2C24
++#ifndef SRD_OVERRIDE_ftMainPlayHitSFX /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainPlayHitSFX(FTStruct *fp, FTAttackColl *attack_coll)
+ {
+     if ((fp->p_sfx != NULL) && (fp->p_sfx->sfx_id != 0) && (fp->p_sfx->sfx_id == fp->sfx_id))
+@@ -2505,6 +2546,9 @@ void ftMainPlayHitSFX(FTStruct *fp, FTAttackColl *attack_coll)
+     lbCommonMakePositionFGM(dFTMainHitCollisionFGMs[attack_coll->fgm_kind][attack_coll->fgm_level], fp->joints[nFTPartsJointTopN]->translate.vec.f.x);
+ #endif
+ }
++#else
++void ftMainPlayHitSFX(FTStruct *fp, FTAttackColl *attack_coll);
++#endif /* SRD_OVERRIDE_ftMainPlayHitSFX */
+ 
+ // 0x800E2CC0
+ sb32 ftMainCheckGetUpdateDamage(FTStruct *fp, s32 *damage)
+@@ -2601,6 +2645,7 @@ void ftMainUpdateDamageStatFighter(FTStruct *attacker_fp, FTAttackColl *attack_c
+ }
+ 
+ // 0x800E2F04
++#ifndef SRD_OVERRIDE_ftMainUpdateAttackStatWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateAttackStatWeapon(WPStruct *ip, WPAttackColl *wp_attack_coll, s32 index, FTStruct *fp, FTAttackColl *ft_attack_coll, GObj *weapon_gobj, GObj *fighter_gobj)
+ {
+     s32 damage = wpMainGetStaledDamage(ip);
+@@ -2636,6 +2681,9 @@ void ftMainUpdateAttackStatWeapon(WPStruct *ip, WPAttackColl *wp_attack_coll, s3
+         }
+     }
+ }
++#else
++void ftMainUpdateAttackStatWeapon(WPStruct *ip, WPAttackColl *wp_attack_coll, s32 index, FTStruct *fp, FTAttackColl *ft_attack_coll, GObj *weapon_gobj, GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainUpdateAttackStatWeapon */
+ 
+ // 0x800E3048
+ void ftMainUpdateShieldStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll, s32 attack_id, FTStruct *fp, GObj *weapon_gobj, GObj *fighter_gobj, f32 angle, Vec3f *dir)
+@@ -2716,6 +2764,7 @@ void ftMainUpdateReflectorStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll,
+ }
+ 
+ // 0x800E3308
++#ifndef SRD_OVERRIDE_ftMainUpdateAbsorbStatWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateAbsorbStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll, FTStruct *fp, GObj *fighter_gobj)
+ {
+     s32 damage = wpMainGetStaledDamage(wp);
+@@ -2748,8 +2797,12 @@ void ftMainUpdateAbsorbStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll, FT
+         gSCManagerBattleState->players[fp->player].stock_damage_all = fp->percent_damage;
+     }
+ }
++#else
++void ftMainUpdateAbsorbStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll, FTStruct *fp, GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainUpdateAbsorbStatWeapon */
+ 
+ // 0x800E3418
++#ifndef SRD_OVERRIDE_ftMainUpdateDamageStatWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateDamageStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll, s32 wp_attack_id, FTStruct *fp, FTDamageColl *damage_coll, GObj *weapon_gobj, GObj *fighter_gobj)
+ {
+     s32 temp_damage = wpMainGetStaledDamage(wp);
+@@ -2802,6 +2855,9 @@ void ftMainUpdateDamageStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll, s3
+     func_800269C0_275C0(wp_attack_coll->fgm_id);
+ #endif
+ }
++#else
++void ftMainUpdateDamageStatWeapon(WPStruct *wp, WPAttackColl *wp_attack_coll, s32 wp_attack_id, FTStruct *fp, FTDamageColl *damage_coll, GObj *weapon_gobj, GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainUpdateDamageStatWeapon */
+ 
+ // 0x800E35BC
+ void ftMainUpdateAttackStatItem(ITStruct *ip, ITAttackColl *it_attack_coll, s32 it_attack_id, FTStruct *fp, FTAttackColl *ft_attack_coll, GObj *item_gobj, GObj *fighter_gobj)
+@@ -3033,6 +3089,7 @@ void ftMainUpdateDamageStatItem(ITStruct *ip, ITAttackColl *it_attack_coll, s32
+ }
+ 
+ // 0x800E3CAC
++#ifndef SRD_OVERRIDE_ftMainUpdateDamageStatGround /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainUpdateDamageStatGround(GObj *special_gobj, GObj *fighter_gobj, FTStruct *fp, GRAttackColl *gr_attack_coll, s32 kind)
+ {
+     s32 damage = ftParamGetCapturedDamage(fp, gr_attack_coll->damage);
+@@ -3088,6 +3145,9 @@ void ftMainUpdateDamageStatGround(GObj *special_gobj, GObj *fighter_gobj, FTStru
+         break;
+     }
+ }
++#else
++void ftMainUpdateDamageStatGround(GObj *special_gobj, GObj *fighter_gobj, FTStruct *fp, GRAttackColl *gr_attack_coll, s32 kind);
++#endif /* SRD_OVERRIDE_ftMainUpdateDamageStatGround */
+ 
+ // 0x800E3DD0
+ void ftMainGetBumperDamageAngle(GObj *fighter_gobj, GObj *attacker_gobj)
+@@ -3112,6 +3172,7 @@ void ftMainGetBumperDamageAngle(GObj *fighter_gobj, GObj *attacker_gobj)
+ }
+ 
+ // 0x800E3EBC
++#ifndef SRD_OVERRIDE_ftMainProcessHitCollisionStatsMain /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainProcessHitCollisionStatsMain(GObj *fighter_gobj)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -3494,8 +3555,12 @@ void ftMainProcessHitCollisionStatsMain(GObj *fighter_gobj)
+         this_fp->hitlag_mul = 1.5F;
+     }
+ }
++#else
++void ftMainProcessHitCollisionStatsMain(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainProcessHitCollisionStatsMain */
+ 
+ // 0x800E4870 - My brain hurts
++#ifndef SRD_OVERRIDE_ftMainSearchHitFighter /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainSearchHitFighter(GObj *this_gobj)
+ {
+     GObj *other_gobj;
+@@ -3726,6 +3791,9 @@ void ftMainSearchHitFighter(GObj *this_gobj)
+         other_gobj = other_gobj->link_next;
+     }
+ }
++#else
++void ftMainSearchHitFighter(GObj *this_gobj);
++#endif /* SRD_OVERRIDE_ftMainSearchHitFighter */
+ 
+ // 0x800E4ED4
+ void ftMainSearchHitWeapon(GObj *fighter_gobj)
+@@ -3947,6 +4015,7 @@ void ftMainSearchHitWeapon(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E55DC
++#ifndef SRD_OVERRIDE_ftMainSearchHitItem /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainSearchHitItem(GObj *fighter_gobj)
+ {
+     GObj *item_gobj;
+@@ -4144,6 +4213,9 @@ void ftMainSearchHitItem(GObj *fighter_gobj)
+         item_gobj = item_gobj->link_next;
+     }
+ }
++#else
++void ftMainSearchHitItem(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainSearchHitItem */
+ 
+ // 0x800E5C30
+ sb32 ftMainGetGroundHitObstacle(FTStruct *fp, GRAttackColl **p_gr_attack_coll)
+@@ -4224,6 +4296,7 @@ void ftMainSearchGroundHit(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E5E58 - Meth
++#ifndef SRD_OVERRIDE_ftMainSearchFighterCatch /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainSearchFighterCatch(GObj *this_gobj)
+ {
+     GObj *other_gobj;
+@@ -4323,6 +4396,9 @@ void ftMainSearchFighterCatch(GObj *this_gobj)
+         other_gobj = other_gobj->link_next;
+     }
+ }
++#else
++void ftMainSearchFighterCatch(GObj *this_gobj);
++#endif /* SRD_OVERRIDE_ftMainSearchFighterCatch */
+ 
+ // 0x800E6100
+ void ftMainProcSearchCatch(GObj *fighter_gobj)
+@@ -4365,6 +4441,7 @@ void ftMainProcSearchHitAll(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E61EC
++#ifndef SRD_OVERRIDE_ftMainProcParams /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainProcParams(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -4707,6 +4784,9 @@ void ftMainProcParams(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftMainProcParams(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftMainProcParams */
+ 
+ // 0x800E69C4
+ void ftMainUpdateHiddenPartID(FTStruct *fp, s32 hiddenpart_id)
+@@ -5057,6 +5137,7 @@ static void ftMainDropInheritedHiddenJoints(FTStruct *fp, s32 motion_id)
+ #endif
+ 
+ // 0x800E6F24
++#ifndef SRD_OVERRIDE_ftMainSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftMainSetStatus(GObj *fighter_gobj, s32 status_id, f32 frame_begin, f32 anim_speed, u32 flags)
+ {
+ #ifdef PORT
+@@ -5781,3 +5862,6 @@ void ftMainSetStatus(GObj *fighter_gobj, s32 status_id, f32 frame_begin, f32 ani
+     ftRemixChargeSmashLogic(fighter_gobj);
+ #endif
+ }
++#else
++void ftMainSetStatus(GObj *fighter_gobj, s32 status_id, f32 frame_begin, f32 anim_speed, u32 flags);
++#endif /* SRD_OVERRIDE_ftMainSetStatus */
+diff --git a/src/ft/ftmanager.c b/src/ft/ftmanager.c
+--- a/src/ft/ftmanager.c
++++ b/src/ft/ftmanager.c
+@@ -586,6 +586,7 @@ void ftManagerDestroyFighter(GObj *fighter_gobj)
+ }
+ 
+ // 0x800D7994
++#ifndef SRD_OVERRIDE_ftManagerDestroyFighterWeapons /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftManagerDestroyFighterWeapons(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -617,10 +618,14 @@ void ftManagerDestroyFighterWeapons(GObj *fighter_gobj)
+ #endif
+     }
+ }
++#else
++void ftManagerDestroyFighterWeapons(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftManagerDestroyFighterWeapons */
+ 
+ // 0x800D79F0
+ void ftManagerInitFighter(GObj *fighter_gobj, FTDesc *desc)
+ {
++#ifndef SRD_OVERRIDE_ftManagerInitFighter /* Sloppi64 twin replaces this body */
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+     FTAttributes *attr = fp->attr;
+     f32 scale;
+@@ -998,11 +1003,18 @@ void ftManagerInitFighter(GObj *fighter_gobj, FTDesc *desc)
+     ftParamClearAttackCollAll(fighter_gobj);
+     ftParamSetHitStatusPartAll(fighter_gobj, nGMHitStatusNormal);
+     ftParamResetFighterColAnim(fighter_gobj);
++#else
++    srd_twin_ftManagerInitFighter(fighter_gobj, desc);
++#endif
+ }
+ 
+ // 0x800D7F3C
++#ifdef SRD_OVERRIDE_ftManagerMakeFighter
++extern GObj *srd_twin_ftManagerMakeFighter(FTDesc *);
++#endif
+ GObj* ftManagerMakeFighter(FTDesc *desc) // Create fighter
+ {
++#ifndef SRD_OVERRIDE_ftManagerMakeFighter /* Sloppi64 twin replaces this body */
+     FTStruct *fp;
+     GObj *fighter_gobj;
+     s32 i;
+@@ -1314,6 +1326,9 @@ GObj* ftManagerMakeFighter(FTDesc *desc) // Create fighter
+     }
+ #ifdef PORT
+     port_log("SSB64: ftManagerMakeFighter - return fkind=%d\n", fp->fkind);
++#endif
++#else
++    GObj *fighter_gobj = srd_twin_ftManagerMakeFighter(desc);
+ #endif
+     return fighter_gobj;
+ }
+diff --git a/src/ft/ftparam.c b/src/ft/ftparam.c
+--- a/src/ft/ftparam.c
++++ b/src/ft/ftparam.c
+@@ -224,6 +224,7 @@ static void ftParamResetPlayerBattleScores(s32 player)
+ }
+ 
+ // 0x800E7C4C
++#ifndef SRD_OVERRIDE_ftParamInitPlayerBattleStats /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamInitPlayerBattleStats(s32 player, GObj *fighter_gobj)
+ {
+     s32 i;
+@@ -243,6 +244,9 @@ void ftParamInitPlayerBattleStats(s32 player, GObj *fighter_gobj)
+         gSCManagerBattleState->players[player].stale_info[i].motion_count = 0;
+     }
+ }
++#else
++void ftParamInitPlayerBattleStats(s32 player, GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamInitPlayerBattleStats */
+ 
+ // 0x800E7ED4 - Get fighter GObj with player number
+ GObj* ftParamGetPlayerNumGObj(s32 player_num)
+@@ -353,6 +357,7 @@ void ftParamSetThrowParams(FTStruct *this_fp, GObj *throw_gobj)
+ }
+ 
+ // 0x800E80F0
++#ifndef SRD_OVERRIDE_ftParamPlayVoice /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamPlayVoice(FTStruct *fp, u16 voice_id)
+ {
+ #ifdef REGION_REMIX
+@@ -362,6 +367,9 @@ void ftParamPlayVoice(FTStruct *fp, u16 voice_id)
+ 
+     fp->voice_id = (fp->p_voice != NULL) ? fp->p_voice->sfx_id : 0;
+ }
++#else
++void ftParamPlayVoice(FTStruct *fp, u16 voice_id);
++#endif /* SRD_OVERRIDE_ftParamPlayVoice */
+ 
+ // 0x800E8138
+ void ftParamStopVoice(FTStruct *fp)
+@@ -378,6 +386,7 @@ void ftParamStopVoice(FTStruct *fp)
+ }
+ 
+ // 0x800E8190
++#ifndef SRD_OVERRIDE_ftParamPlayLoopSFX /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamPlayLoopSFX(FTStruct *fp, u16 sfx_id)
+ {
+ #ifdef REGION_REMIX
+@@ -394,6 +403,9 @@ void ftParamPlayLoopSFX(FTStruct *fp, u16 sfx_id)
+         fp->loop_sfx_id = (fp->p_loop_sfx != NULL) ? fp->p_loop_sfx->sfx_id : 0;
+     }
+ }
++#else
++void ftParamPlayLoopSFX(FTStruct *fp, u16 sfx_id);
++#endif /* SRD_OVERRIDE_ftParamPlayLoopSFX */
+ 
+ // 0x800E81E4
+ void ftParamStopLoopSFX(FTStruct *fp)
+@@ -447,6 +459,7 @@ void ftParamStopAllFightersLoopSFX(void)
+ #endif
+ 
+ // 0x800E823C
++#ifndef SRD_OVERRIDE_ftParamStopVoiceRunProcDamage /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamStopVoiceRunProcDamage(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -466,6 +479,9 @@ void ftParamStopVoiceRunProcDamage(GObj *fighter_gobj)
+         fp->proc_damage(fighter_gobj);
+     }
+ }
++#else
++void ftParamStopVoiceRunProcDamage(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamStopVoiceRunProcDamage */
+ 
+ // 0x800E827C
+ void ftParamMoveDLLink(GObj *fighter_gobj, u8 dl_link)
+@@ -478,6 +494,7 @@ void ftParamMoveDLLink(GObj *fighter_gobj, u8 dl_link)
+ }
+ 
+ // 0x800E82B8
++#ifndef SRD_OVERRIDE_ftParamUpdateAnimKeys /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamUpdateAnimKeys(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -596,8 +613,12 @@ void ftParamUpdateAnimKeys(GObj *fighter_gobj)
+         }
+     }
+ }
++#else
++void ftParamUpdateAnimKeys(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamUpdateAnimKeys */
+ 
+ // 0x800E8518
++#ifndef SRD_OVERRIDE_ftParamClearAttackCollAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamClearAttackCollAll(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -619,6 +640,9 @@ void ftParamClearAttackCollAll(GObj *fighter_gobj)
+     }
+     fp->is_attack_active = FALSE;
+ }
++#else
++void ftParamClearAttackCollAll(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamClearAttackCollAll */
+ 
+ // 0x800E853C
+ void ftParamClearAttackRecordID(FTStruct *fp, s32 attack_id)
+@@ -678,6 +702,7 @@ s32 ftParamGetJointID(FTStruct *fp, s32 joint_id)
+ }
+ 
+ // 0x800E86F0
++#ifndef SRD_OVERRIDE_ftParamLinkResetShieldModelParts /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamLinkResetShieldModelParts(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -692,8 +717,12 @@ void ftParamLinkResetShieldModelParts(GObj *fighter_gobj)
+         ftParamSetModelPartDefaultID(fighter_gobj, 19, -1);
+     }
+ }
++#else
++void ftParamLinkResetShieldModelParts(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamLinkResetShieldModelParts */
+ 
+ // 0x800E8744
++#ifndef SRD_OVERRIDE_ftParamSetHammerParams /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamSetHammerParams(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -709,6 +738,9 @@ void ftParamSetHammerParams(GObj *fighter_gobj)
+     }
+     ftParamTryUpdateItemMusic();
+ }
++#else
++void ftParamSetHammerParams(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamSetHammerParams */
+ 
+ // 0x800E87A0
+ void ftParamSetHitStatusColAnim(GObj *fighter_gobj, s32 hitstatus)
+@@ -896,6 +928,7 @@ void ftParamModifyDamageCollID(GObj *fighter_gobj, s32 joint_id, Vec3f *offset,
+ }
+ 
+ // 0x800E8C70
++#ifndef SRD_OVERRIDE_ftParamSetModelPartID /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamSetModelPartID(GObj *fighter_gobj, s32 joint_id, s32 modelpart_id)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1007,6 +1040,9 @@ void ftParamSetModelPartID(GObj *fighter_gobj, s32 joint_id, s32 modelpart_id)
+         }
+     }
+ }
++#else
++void ftParamSetModelPartID(GObj *fighter_gobj, s32 joint_id, s32 modelpart_id);
++#endif /* SRD_OVERRIDE_ftParamSetModelPartID */
+ 
+ // 0x800E8EAC
+ void ftParamSetModelPartDefaultID(GObj *fighter_gobj, s32 joint_id, s32 modelpart_id)
+@@ -1019,6 +1055,7 @@ void ftParamSetModelPartDefaultID(GObj *fighter_gobj, s32 joint_id, s32 modelpar
+ }
+ 
+ // 0x800E8ECC
++#ifndef SRD_OVERRIDE_ftParamResetModelPartAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamResetModelPartAll(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1124,6 +1161,9 @@ void ftParamResetModelPartAll(GObj *fighter_gobj)
+     }
+     fp->is_modelpart_modify = FALSE;
+ }
++#else
++void ftParamResetModelPartAll(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamResetModelPartAll */
+ 
+ // 0x800E90F8
+ void ftParamHideModelPartAll(GObj *fighter_gobj)
+@@ -1155,6 +1195,7 @@ void ftParamHideModelPartAll(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E9198
++#ifndef SRD_OVERRIDE_ftParamSetModelPartDetailAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamSetModelPartDetailAll(GObj *fighter_gobj, u8 detail)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1191,6 +1232,9 @@ void ftParamSetModelPartDetailAll(GObj *fighter_gobj, u8 detail)
+         ftParamInitTexturePartAll(fighter_gobj);
+     }
+ }
++#else
++void ftParamSetModelPartDetailAll(GObj *fighter_gobj, u8 detail);
++#endif /* SRD_OVERRIDE_ftParamSetModelPartDetailAll */
+ 
+ // 0x800E9248
+ void ftParamInitAllParts(GObj *fighter_gobj, s32 costume, s32 shade)
+@@ -1358,6 +1402,7 @@ void ftParamInitTexturePartAll(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E962C
++#ifndef SRD_OVERRIDE_ftParamSetTexturePartID /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamSetTexturePartID(GObj *fighter_gobj, s32 texturepart_id, s32 texture_id)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1397,6 +1442,9 @@ void ftParamSetTexturePartID(GObj *fighter_gobj, s32 texturepart_id, s32 texture
+         }
+     }
+ }
++#else
++void ftParamSetTexturePartID(GObj *fighter_gobj, s32 texturepart_id, s32 texture_id);
++#endif /* SRD_OVERRIDE_ftParamSetTexturePartID */
+ 
+ // 0x800E96B0
+ void ftParamResetTexturePartAll(GObj *fighter_gobj)
+@@ -1447,6 +1495,7 @@ void ftParamResetTexturePartAll(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E974C
++#ifndef SRD_OVERRIDE_ftParamCheckSetColAnimID /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 ftParamCheckSetColAnimID(GMColAnim *colanim, s32 colanim_id, s32 length)
+ {
+ #ifdef PORT
+@@ -1484,6 +1533,9 @@ sb32 ftParamCheckSetColAnimID(GMColAnim *colanim, s32 colanim_id, s32 length)
+     }
+     return FALSE;
+ }
++#else
++sb32 ftParamCheckSetColAnimID(GMColAnim *colanim, s32 colanim_id, s32 length);
++#endif /* SRD_OVERRIDE_ftParamCheckSetColAnimID */
+ 
+ // 0x800E9814
+ sb32 ftParamCheckSetFighterColAnimID(GObj *fighter_gobj, s32 colanim_id, s32 length)
+@@ -1517,6 +1569,7 @@ void ftParamResetFighterColAnim(GObj *fighter_gobj)
+ }
+ 
+ // 0x800E98D4
++#ifndef SRD_OVERRIDE_ftParamResetStatUpdateColAnim /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamResetStatUpdateColAnim(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -1615,6 +1668,9 @@ void ftParamResetStatUpdateColAnim(GObj *fighter_gobj)
+     }
+ #endif
+ }
++#else
++void ftParamResetStatUpdateColAnim(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftParamResetStatUpdateColAnim */
+ 
+ // 0x800E9AF4
+ sb32 ftParamCheckSetSkeletonColAnimID(GObj *fighter_gobj, s32 damage_level)
+@@ -1760,6 +1816,7 @@ static s32 ftParamGetHandicapIndex(s32 handicap)
+ #endif
+ 
+ // 0x800E9D78
++#ifndef SRD_OVERRIDE_ftParamGetCommonKnockback /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ f32 ftParamGetCommonKnockback(s32 percent_damage, s32 recent_damage, s32 hit_damage, s32 knockback_weight, s32 knockback_scale, s32 knockback_base, f32 weight, s32 attack_handicap, s32 defend_handicap)
+ {
+     f32 knockback;
+@@ -1791,6 +1848,9 @@ f32 ftParamGetCommonKnockback(s32 percent_damage, s32 recent_damage, s32 hit_dam
+     }
+     return knockback;
+ }
++#else
++f32 ftParamGetCommonKnockback(s32 percent_damage, s32 recent_damage, s32 hit_damage, s32 knockback_weight, s32 knockback_scale, s32 knockback_base, f32 weight, s32 attack_handicap, s32 defend_handicap);
++#endif /* SRD_OVERRIDE_ftParamGetCommonKnockback */
+ 
+ /* PORT: US-only in the decomp's byte-matching builds, but the Barrel
+  * Cannon (Kongo Jungle) exists in JP gameplay too and this is a pure,
+@@ -1841,6 +1901,7 @@ f32 ftParamGetHitStun(f32 knockback)
+ }
+ 
+ // 0x800EA1C0
++#ifndef SRD_OVERRIDE_ftParamGetHitLag /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ s32 ftParamGetHitLag(s32 damage, s32 status_id, f32 hitlag_mul)
+ {
+ #ifdef REGION_REMIX
+@@ -1857,8 +1918,12 @@ s32 ftParamGetHitLag(s32 damage, s32 status_id, f32 hitlag_mul)
+     }
+     return hitlag_tics;
+ }
++#else
++s32 ftParamGetHitLag(s32 damage, s32 status_id, f32 hitlag_mul);
++#endif /* SRD_OVERRIDE_ftParamGetHitLag */
+ 
+ // 0x800EA248
++#ifndef SRD_OVERRIDE_ftParamUpdateDamage /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamUpdateDamage(FTStruct *fp, s32 damage)
+ {
+ #ifdef REGION_REMIX
+@@ -1909,8 +1974,12 @@ void ftParamUpdateDamage(FTStruct *fp, s32 damage)
+         }
+     }
+ }
++#else
++void ftParamUpdateDamage(FTStruct *fp, s32 damage);
++#endif /* SRD_OVERRIDE_ftParamUpdateDamage */
+ 
+ // 0x800EA3D4
++#ifndef SRD_OVERRIDE_ftParamSetHealDamage /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftParamSetHealDamage(FTStruct *fp, s32 heal)
+ {
+ #ifdef REGION_REMIX
+@@ -1923,6 +1992,9 @@ void ftParamSetHealDamage(FTStruct *fp, s32 heal)
+ 
+     ftParamCheckSetFighterColAnimID(fp->fighter_gobj, nGMColAnimFighterHeal, 0);
+ }
++#else
++void ftParamSetHealDamage(FTStruct *fp, s32 heal);
++#endif /* SRD_OVERRIDE_ftParamSetHealDamage */
+ 
+ // 0x800EA40C - If fighter is grabbed, halve damage received
+ s32 ftParamGetCapturedDamage(FTStruct *fp, s32 damage)
+@@ -2182,6 +2254,7 @@ void ftParamGetEffectJointPosition(FTStruct *fp, Vec3f *pos)
+ }
+ 
+ // 0x800EABDC
++#ifndef SRD_OVERRIDE_ftParamMakeEffect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void* ftParamMakeEffect(GObj *fighter_gobj, s32 effect_id, s32 joint_id, Vec3f *effect_pos, Vec3f *effect_scatter, s32 lr, sb32 is_scale_pos, u32 arg7)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -2573,6 +2646,9 @@ void* ftParamMakeEffect(GObj *fighter_gobj, s32 effect_id, s32 joint_id, Vec3f *
+ #endif
+     return effect;
+ }
++#else
++void* ftParamMakeEffect(GObj *fighter_gobj, s32 effect_id, s32 joint_id, Vec3f *effect_pos, Vec3f *effect_scatter, s32 lr, sb32 is_scale_pos, u32 arg7);
++#endif /* SRD_OVERRIDE_ftParamMakeEffect */
+ 
+ // 0x800EB39C - Check to spawn Kirby star GFX on stage collision
+ void ftParamKirbyTryMakeMapStarEffect(GObj *fighter_gobj)
+diff --git a/src/ft/ftphysics.c b/src/ft/ftphysics.c
+--- a/src/ft/ftphysics.c
++++ b/src/ft/ftphysics.c
+@@ -53,6 +53,7 @@ void ftPhysicsClampGroundVel(FTStruct *fp, f32 clamp)
+ }
+ 
+ // 0x800D8978
++#ifndef SRD_OVERRIDE_ftPhysicsSetGroundVelFriction /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftPhysicsSetGroundVelFriction(FTStruct *fp, f32 friction)
+ {
+ #ifdef REGION_REMIX
+@@ -77,6 +78,9 @@ void ftPhysicsSetGroundVelFriction(FTStruct *fp, f32 friction)
+         }
+     }
+ }
++#else
++void ftPhysicsSetGroundVelFriction(FTStruct *fp, f32 friction);
++#endif /* SRD_OVERRIDE_ftPhysicsSetGroundVelFriction */
+ 
+ // 0x800D89E0
+ void ftPhysicsApplyClampGroundVelStickRange(FTStruct *fp, s32 stick_x_min, f32 vel, f32 clamp)
+@@ -97,6 +101,7 @@ void ftPhysicsApplyClampGroundVelStickRange(FTStruct *fp, s32 stick_x_min, f32 v
+ }
+ 
+ // 0x800D8A70
++#ifndef SRD_OVERRIDE_ftPhysicsSetGroundVelAbsStickRange /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftPhysicsSetGroundVelAbsStickRange(FTStruct *fp, f32 vel, f32 friction)
+ {
+ #ifdef REGION_REMIX
+@@ -121,6 +126,9 @@ void ftPhysicsSetGroundVelAbsStickRange(FTStruct *fp, f32 vel, f32 friction)
+         }
+     }
+ }
++#else
++void ftPhysicsSetGroundVelAbsStickRange(FTStruct *fp, f32 vel, f32 friction);
++#endif /* SRD_OVERRIDE_ftPhysicsSetGroundVelAbsStickRange */
+ 
+ // 0x800D8ADC
+ void ftPhysicsSetGroundVelStickRange(FTStruct *fp, f32 vel, f32 friction)
+@@ -182,6 +190,7 @@ void ftPhysicsApplyGroundVelFriction(GObj *fighter_gobj)
+ }
+ 
+ // 0x800D8C14
++#ifndef SRD_OVERRIDE_ftPhysicsApplyGroundVelTransN /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftPhysicsApplyGroundVelTransN(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -216,6 +225,9 @@ void ftPhysicsApplyGroundVelTransN(GObj *fighter_gobj)
+     }
+     ftPhysicsSetGroundVelTransferAir(fighter_gobj);
+ }
++#else
++void ftPhysicsApplyGroundVelTransN(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_ftPhysicsApplyGroundVelTransN */
+ 
+ // 0x800D8CCC
+ void ftPhysicsApplyGroundFrictionOrTransN(GObj *fighter_gobj)
+@@ -250,6 +262,7 @@ void ftPhysicsAddClampAirVelY(FTStruct *fp, f32 vel, f32 clamp)
+ }
+ 
+ // 0x800D8D68
++#ifndef SRD_OVERRIDE_ftPhysicsApplyGravityClampTVel /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftPhysicsApplyGravityClampTVel(FTStruct *fp, f32 gravity, f32 tvel)
+ {
+ #ifdef REGION_REMIX
+@@ -265,6 +278,9 @@ void ftPhysicsApplyGravityClampTVel(FTStruct *fp, f32 gravity, f32 tvel)
+         fp->physics.vel_air.y = -tvel;
+     }
+ }
++#else
++void ftPhysicsApplyGravityClampTVel(FTStruct *fp, f32 gravity, f32 tvel);
++#endif /* SRD_OVERRIDE_ftPhysicsApplyGravityClampTVel */
+ 
+ // 0x800D8DA0
+ void ftPhysicsApplyFastFall(FTStruct *fp, FTAttributes *attr)
+@@ -433,6 +449,7 @@ void ftPhysicsApplyAirVelFriction(GObj *fighter_gobj)
+ }
+ 
+ // 0x800D9260
++#ifndef SRD_OVERRIDE_ftPhysicsGetAirVelTransN /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftPhysicsGetAirVelTransN(FTStruct *fp, f32 *z, f32 *y, f32 *x) // Ness / Yoshi double jump physics
+ {
+     DObj *topn_joint = fp->joints[nFTPartsJointTopN];
+@@ -482,6 +499,9 @@ void ftPhysicsGetAirVelTransN(FTStruct *fp, f32 *z, f32 *y, f32 *x) // Ness / Yo
+     }
+     }
+ }
++#else
++void ftPhysicsGetAirVelTransN(FTStruct *fp, f32 *z, f32 *y, f32 *x);
++#endif /* SRD_OVERRIDE_ftPhysicsGetAirVelTransN */
+ 
+ // 0x800D938C
+ void ftPhysicsSetAirVelTransN(GObj *fighter_gobj)
+diff --git a/src/ft/ftshadow.c b/src/ft/ftshadow.c
+--- a/src/ft/ftshadow.c
++++ b/src/ft/ftshadow.c
+@@ -66,6 +66,7 @@ f32 ftShadowGetAltitude(Vec3f *a, Vec3f *b, f32 f)
+ }
+ 
+ // 0x8013AE60
++#ifndef SRD_OVERRIDE_ftShadowProcDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ftShadowProcDisplay(GObj *shadow_gobj)
+ {
+     FTShadow *fs;
+@@ -464,6 +465,9 @@ void ftShadowProcDisplay(GObj *shadow_gobj)
+         gSPDisplayList(gSYTaskmanDLHeads[0]++, dFTShadowNoNextLinkDL);
+     }
+ }
++#else
++void ftShadowProcDisplay(GObj *shadow_gobj);
++#endif /* SRD_OVERRIDE_ftShadowProcDisplay */
+ 
+ // 0x8013BB88
+ GObj* ftShadowMakeShadow(GObj *fighter_gobj)
+diff --git a/src/gm/gmcamera.c b/src/gm/gmcamera.c
+--- a/src/gm/gmcamera.c
++++ b/src/gm/gmcamera.c
+@@ -213,6 +213,7 @@ f32 gmCameraGetPlayerNumZoomRange(s32 players_num)
+ }
+ 
+ // 0x8010BB98
++#ifndef SRD_OVERRIDE_gmCameraCalcFighterZoomRange /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ f32 gmCameraCalcFighterZoomRange(FTStruct *fp, f32 camera_zoom)
+ {
+ #ifdef REGION_REMIX
+@@ -228,6 +229,9 @@ f32 gmCameraCalcFighterZoomRange(FTStruct *fp, f32 camera_zoom)
+     }
+     return camera_zoom;
+ }
++#else
++f32 gmCameraCalcFighterZoomRange(FTStruct *fp, f32 camera_zoom);
++#endif /* SRD_OVERRIDE_gmCameraCalcFighterZoomRange */
+ 
+ // 0x8010BBE4
+ f32 gmCameraGetTargetAtY(f32 dist)
+@@ -244,6 +248,7 @@ f32 gmCameraGetTargetAtY(f32 dist)
+ }
+ 
+ // 0x8010BC54
++#ifndef SRD_OVERRIDE_gmCameraUpdateInterests /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gmCameraUpdateInterests(Vec3f *vec, f32 *hz, f32 *vt)
+ {
+     s32 players_num;
+@@ -489,6 +494,9 @@ void gmCameraUpdateInterests(Vec3f *vec, f32 *hz, f32 *vt)
+         *hz = *vt = 2000.0F;
+     }
+ }
++#else
++void gmCameraUpdateInterests(Vec3f *vec, f32 *hz, f32 *vt);
++#endif /* SRD_OVERRIDE_gmCameraUpdateInterests */
+ 
+ // 0x8010C200
+ void gmCameraGetClampDimensionsMax(f32 hz, f32 vt, f32 *max)
+@@ -577,6 +585,7 @@ f32 func_ovl2_8010C4D0(void)
+ }
+ 
+ // 0x8010C55C
++#ifndef SRD_OVERRIDE_gmCameraPan /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gmCameraPan(CObj *cobj, Vec3f *pos, f32 scale)
+ {
+     f32 mag;
+@@ -596,8 +605,12 @@ void gmCameraPan(CObj *cobj, Vec3f *pos, f32 scale)
+     syVectorAdd3D(&cobj->vec.at, &add);
+ #endif
+ }
++#else
++void gmCameraPan(CObj *cobj, Vec3f *pos, f32 scale);
++#endif /* SRD_OVERRIDE_gmCameraPan */
+ 
+ // 0x8010C5C0
++#ifndef SRD_OVERRIDE_func_ovl2_8010C5C0 /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void func_ovl2_8010C5C0(CObj *cobj, Vec3f *scale)
+ {
+     Vec3f sp34;
+@@ -622,6 +635,9 @@ void func_ovl2_8010C5C0(CObj *cobj, Vec3f *scale)
+     syVectorAdd3D(&cobj->vec.eye, &sp34);
+ #endif
+ }
++#else
++void func_ovl2_8010C5C0(CObj *cobj, Vec3f *scale);
++#endif /* SRD_OVERRIDE_func_ovl2_8010C5C0 */
+ 
+ // 0x8010C670
+ void func_ovl2_8010C670(f32 dist)
+@@ -641,6 +657,7 @@ void func_ovl2_8010C670(f32 dist)
+ }
+ 
+ // 0x8010C6B8
++#ifndef SRD_OVERRIDE_gmCameraApplyVel /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gmCameraApplyVel(CObj *cobj)
+ {
+ #ifdef REGION_REMIX
+@@ -653,6 +670,9 @@ void gmCameraApplyVel(CObj *cobj)
+ #endif
+     gGMCameraStruct.vel_at.x = gGMCameraStruct.vel_at.y = gGMCameraStruct.vel_at.z = 0.0F;
+ }
++#else
++void gmCameraApplyVel(CObj *cobj);
++#endif /* SRD_OVERRIDE_gmCameraApplyVel */
+ 
+ // 0x8010C6FC
+ void gmCameraApplyFOV(CObj *cobj)
+@@ -747,6 +767,7 @@ void gmCameraZebesFuncCamera(GObj *camera_gobj)
+ }
+ 
+ // 0x8010C960
++#ifndef SRD_OVERRIDE_gmCameraUpdatePlayerZoom /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gmCameraUpdatePlayerZoom(GObj *camera_gobj)
+ {
+     CObj *cobj;
+@@ -797,6 +818,9 @@ void gmCameraUpdatePlayerZoom(GObj *camera_gobj)
+     gmCameraApplyVel(cobj);
+     gmCameraApplyFOV(cobj);
+ }
++#else
++void gmCameraUpdatePlayerZoom(GObj *camera_gobj);
++#endif /* SRD_OVERRIDE_gmCameraUpdatePlayerZoom */
+ 
+ // 0x8010CA7C
+ sb32 gmCameraCheckPausePlayerOutBounds(Vec3f *pos)
+@@ -950,6 +974,7 @@ void gmCameraRunFuncCamera(GObj *camera_gobj)
+ }
+ 
+ // 0x8010CEF4
++#ifndef SRD_OVERRIDE_gmCameraSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gmCameraSetStatus(s32 status_id)
+ {
+     gGMCameraStruct.status_prev = gGMCameraStruct.status_curr;
+@@ -963,6 +988,9 @@ void gmCameraSetStatus(s32 status_id)
+ #endif
+     gGMCameraStruct.func_camera = dGMCameraFuncList[status_id];
+ }
++#else
++void gmCameraSetStatus(s32 status_id);
++#endif /* SRD_OVERRIDE_gmCameraSetStatus */
+ 
+ // 0x8010CF20
+ void gmCameraSetStatusDefault(void)
+@@ -1334,6 +1362,7 @@ GObj* gmCameraMakeMovieCamera(void (*func_camera)(GObj*))
+ }
+ 
+ // 0x8010DB54
++#ifndef SRD_OVERRIDE_gmCameraMakeWallpaperCamera /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* gmCameraMakeWallpaperCamera(void)
+ {
+     GObj *camera_gobj = gcMakeCameraGObj
+@@ -1367,6 +1396,9 @@ GObj* gmCameraMakeWallpaperCamera(void)
+ #endif
+     return camera_gobj;
+ }
++#else
++GObj* gmCameraMakeWallpaperCamera(void);
++#endif /* SRD_OVERRIDE_gmCameraMakeWallpaperCamera */
+ 
+ // 0x8010DC24
+ void gmCameraScreenFlashProcDisplay(GObj *camera_gobj)
+diff --git a/src/gm/gmremixspawnsetup.c b/src/gm/gmremixspawnsetup.c
+--- a/src/gm/gmremixspawnsetup.c
++++ b/src/gm/gmremixspawnsetup.c
+@@ -224,6 +224,7 @@ static s32 gmRemixSpawnNeutralSlot(s32 player)
+  * @param player Player index.
+  * @param pos Spawn position, already set to the vanilla spawn.
+  */
++#ifndef SRD_OVERRIDE_gmRemixNeutralSpawnApply /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gmRemixNeutralSpawnApply(s32 player, Vec3f *pos)
+ {
+     s32 neutral_slot;
+@@ -251,6 +252,9 @@ void gmRemixNeutralSpawnApply(s32 player, Vec3f *pos)
+     gmRemixSpawnApplyTableSlot(uses_neutral ? REMIX_SYM_Spawn__neutral_table : REMIX_SYM_Spawn__original_table, stage_id,
+                                gmRemixSpawnRulesVsSlot(player, uses_neutral, neutral_slot), pos);
+ }
++#else
++void gmRemixNeutralSpawnApply(s32 player, Vec3f *pos);
++#endif /* SRD_OVERRIDE_gmRemixNeutralSpawnApply */
+ 
+ /**
+  * Overwrites the vanilla Training spawn of a port with the slot of the original table, as Spawn.asm load_spawn_ does for
+@@ -258,6 +262,7 @@ void gmRemixNeutralSpawnApply(s32 player, Vec3f *pos)
+  * @param spawn_id Spawn id of the port (0 to 3 for a table slot).
+  * @param pos Spawn position, already set to the vanilla spawn.
+  */
++#ifndef SRD_OVERRIDE_gmRemixTrainingSpawnApply /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gmRemixTrainingSpawnApply(s32 spawn_id, Vec3f *pos)
+ {
+     s32 slot = gmRemixSpawnRulesTrainingSlot(spawn_id);
+@@ -269,6 +274,9 @@ void gmRemixTrainingSpawnApply(s32 spawn_id, Vec3f *pos)
+     }
+     gmRemixSpawnApplyTableSlot(REMIX_SYM_Spawn__original_table, stage_id, slot, pos);
+ }
++#else
++void gmRemixTrainingSpawnApply(s32 spawn_id, Vec3f *pos);
++#endif /* SRD_OVERRIDE_gmRemixTrainingSpawnApply */
+ 
+ /* AI.is_default_cpu_lvl_set */
+ static sb32 sGMRemixIsDefaultCPULevelSet = FALSE;
+diff --git a/src/gr/grcommon/grhyrule.c b/src/gr/grcommon/grhyrule.c
+--- a/src/gr/grcommon/grhyrule.c
++++ b/src/gr/grcommon/grhyrule.c
+@@ -355,6 +355,7 @@ void grHyruleTwisterUpdateSubside(void)
+ }
+ 
+ // 0x8010A91C
++#ifndef SRD_OVERRIDE_grHyruleTwisterProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grHyruleTwisterProcUpdate(GObj *ground_gobj)
+ {
+     switch (gGRCommonStruct.hyrule.twister_status)
+@@ -391,6 +392,9 @@ void grHyruleTwisterProcUpdate(GObj *ground_gobj)
+         break;
+     }
+ }
++#else
++void grHyruleTwisterProcUpdate(GObj *ground_gobj);
++#endif /* SRD_OVERRIDE_grHyruleTwisterProcUpdate */
+ 
+ // 0x8010A9C8
+ void grHyruleTwisterInitVars(void)
+diff --git a/src/gr/grcommon/grinishie.c b/src/gr/grcommon/grinishie.c
+--- a/src/gr/grcommon/grinishie.c
++++ b/src/gr/grcommon/grinishie.c
+@@ -96,6 +96,7 @@ void grInishieScaleUpdateFighterStatsGA(void)
+ }
+ 
+ // 0x80108D50
++#ifndef SRD_OVERRIDE_grInishieScaleGetPressure /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ f32 grInishieScaleGetPressure(s32 line_id)
+ {
+     GObj *fighter_gobj = gGCCommonLinks[nGCCommonLinkIDFighter];
+@@ -126,6 +127,9 @@ f32 grInishieScaleGetPressure(s32 line_id)
+     }
+     return pressure;
+ }
++#else
++f32 grInishieScaleGetPressure(s32 line_id);
++#endif /* SRD_OVERRIDE_grInishieScaleGetPressure */
+ 
+ // 0x801085E0
+ void grInishieScaleUpdateWait(void)
+@@ -517,6 +521,7 @@ void grInishiePowerBlockUpdateDamage(void)
+ }
+ 
+ // 0x80109968
++#ifndef SRD_OVERRIDE_grInishiePowerBlockProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grInishiePowerBlockProcUpdate(GObj *ground_gobj)
+ {
+     switch (gGRCommonStruct.inishie.pblock_status)
+@@ -537,6 +542,9 @@ void grInishiePowerBlockProcUpdate(GObj *ground_gobj)
+         break;
+     }
+ }
++#else
++void grInishiePowerBlockProcUpdate(GObj *ground_gobj);
++#endif /* SRD_OVERRIDE_grInishiePowerBlockProcUpdate */
+ 
+ // 0x801099D4
+ void grInishieMakePowerBlock(void)
+@@ -601,6 +609,7 @@ sb32 grInishiePowerBlockCheckGetDamageKind(GObj *item_gobj, GObj *fighter_gobj,
+ }
+ 
+ // 0x80109BD4
++#ifndef SRD_OVERRIDE_grInishieInitHeaders /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grInishieInitHeaders(void)
+ {
+ #ifdef PORT
+@@ -611,6 +620,9 @@ void grInishieInitHeaders(void)
+     gGRCommonStruct.inishie.item_head = (void*) ((uintptr_t)gMPCollisionGroundData - (intptr_t)&llGRInishieMapMapHeader);
+ #endif
+ }
++#else
++void grInishieInitHeaders(void);
++#endif /* SRD_OVERRIDE_grInishieInitHeaders */
+ 
+ #ifdef REGION_REMIX
+ /* Only SMBBF and SMBO have no scale platforms (Hazards.asm mk_clone_hazard_removal_); Mushroom Kingdom Remix keeps them,
+diff --git a/src/gr/grcommon/grpupupu.c b/src/gr/grcommon/grpupupu.c
+--- a/src/gr/grcommon/grpupupu.c
++++ b/src/gr/grcommon/grpupupu.c
+@@ -201,6 +201,7 @@ s32 grPupupuWhispyGetLR(GObj *ground_gobj)
+ }
+ 
+ // 0x8010595C
++#ifndef SRD_OVERRIDE_grPupupuWhispySetWindPush /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grPupupuWhispySetWindPush(void)
+ {
+     GObj *fighter_gobj = gGCCommonLinks[nGCCommonLinkIDFighter];
+@@ -265,6 +266,9 @@ void grPupupuWhispySetWindPush(void)
+         fighter_gobj = fighter_gobj->link_next;
+     }
+ }
++#else
++void grPupupuWhispySetWindPush(void);
++#endif /* SRD_OVERRIDE_grPupupuWhispySetWindPush */
+ 
+ // 0x80105AF0
+ void grPupupuWhispyUpdateSleep(void)
+@@ -403,6 +407,7 @@ void grPupupuWhispyUpdateBlow(void)
+ }
+ 
+ // 0x80105DD8
++#ifndef SRD_OVERRIDE_grPupupuWhispyUpdateStop /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grPupupuWhispyUpdateStop(void)
+ {
+     if (gGRCommonStruct.pupupu.map_gobj[1]->anim_frame <= 0.0F)
+@@ -414,6 +419,9 @@ void grPupupuWhispyUpdateStop(void)
+         gGRCommonStruct.pupupu.whispy_status = nGRPupupuWhispyWindStatusWait;
+     }
+ }
++#else
++void grPupupuWhispyUpdateStop(void);
++#endif /* SRD_OVERRIDE_grPupupuWhispyUpdateStop */
+ 
+ // 0x80105E34
+ void grPupupuWhispyUpdateBlink(void)
+@@ -439,6 +447,7 @@ void grPupupuWhispyUpdateBlink(void)
+ }
+ 
+ // 0x80105EF4
++#ifndef SRD_OVERRIDE_grPupupuUpdateWhispyStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grPupupuUpdateWhispyStatus(void)
+ {
+     switch (gGRCommonStruct.pupupu.whispy_status)
+@@ -472,6 +481,9 @@ void grPupupuUpdateWhispyStatus(void)
+     }
+     grPupupuWhispyUpdateBlink();
+ }
++#else
++void grPupupuUpdateWhispyStatus(void);
++#endif /* SRD_OVERRIDE_grPupupuUpdateWhispyStatus */
+ 
+ // 0x80105F94
+ void grPupupuFlowersBackWindStart(void)
+@@ -667,6 +679,7 @@ static intptr_t grPupupuGetWhispyOffset(const intptr_t *entry, const intptr_t *t
+ #endif
+ 
+ // 0x80106314
++#ifndef SRD_OVERRIDE_grPupupuUpdateGObjAnims /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grPupupuUpdateGObjAnims(void)
+ {
+     if (gGRCommonStruct.pupupu.whispy_eyes_status != -1)
+@@ -728,6 +741,9 @@ void grPupupuUpdateGObjAnims(void)
+         gGRCommonStruct.pupupu.whispy_eyes_texture = -1;
+     }
+ }
++#else
++void grPupupuUpdateGObjAnims(void);
++#endif /* SRD_OVERRIDE_grPupupuUpdateGObjAnims */
+ 
+ // 0x80106490
+ void grPupupuProcUpdate(GObj *ground_gobj)
+@@ -765,6 +781,7 @@ GObj* grPupupuMakeMapGObj(intptr_t o_dobjdesc, intptr_t o_mobjsub, void (*proc_d
+ }
+ 
+ // 0x8010658C
++#ifndef SRD_OVERRIDE_grPupupuInitAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grPupupuInitAll(void)
+ {
+ #ifdef REGION_REMIX
+@@ -822,6 +839,9 @@ void grPupupuInitAll(void)
+     gGRCommonStruct.pupupu.particle_bank_id = efParticleGetLoadBankID(&lGRPupupuParticleScriptBankLo, &lGRPupupuParticleScriptBankHi, &lGRPupupuParticleTextureBankLo, &lGRPupupuParticleTextureBankHi);
+ #endif
+ }
++#else
++void grPupupuInitAll(void);
++#endif /* SRD_OVERRIDE_grPupupuInitAll */
+ 
+ // 0x801066D4
+ GObj* grPupupuMakeGround(void)
+diff --git a/src/gr/grcommon/gryamabuki.c b/src/gr/grcommon/gryamabuki.c
+--- a/src/gr/grcommon/gryamabuki.c
++++ b/src/gr/grcommon/gryamabuki.c
+@@ -228,6 +228,7 @@ void grYamabukiGateClearMonsterGObj(void)
+ }
+ 
+ // 0x8010B0B8
++#ifndef SRD_OVERRIDE_grYamabukiGateSetClosedWait /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grYamabukiGateSetClosedWait(void)
+ {
+     gGRCommonStruct.yamabuki.gate_status = nGRYamabukiGateStatusWait;
+@@ -243,6 +244,9 @@ void grYamabukiGateSetClosedWait(void)
+     grYamabukiGateSetPositionNear();
+     grYamabukiGateAddAnimClose();
+ }
++#else
++void grYamabukiGateSetClosedWait(void);
++#endif /* SRD_OVERRIDE_grYamabukiGateSetClosedWait */
+ 
+ // 0x8010B108
+ void grYamabukiGateUpdateYakumonoPos(void)
+@@ -251,6 +255,7 @@ void grYamabukiGateUpdateYakumonoPos(void)
+ }
+ 
+ // 0x8010B130
++#ifndef SRD_OVERRIDE_grYamabukiGateProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grYamabukiGateProcUpdate(GObj *ground_gobj)
+ {
+     switch (gGRCommonStruct.yamabuki.gate_status)
+@@ -275,6 +280,9 @@ void grYamabukiGateProcUpdate(GObj *ground_gobj)
+         break;
+     }
+ }
++#else
++void grYamabukiGateProcUpdate(GObj *ground_gobj);
++#endif /* SRD_OVERRIDE_grYamabukiGateProcUpdate */
+ 
+ void grYamabukiMakeGate(void)
+ {
+diff --git a/src/gr/grcommon/gryoster.c b/src/gr/grcommon/gryoster.c
+--- a/src/gr/grcommon/gryoster.c
++++ b/src/gr/grcommon/gryoster.c
+@@ -295,6 +295,7 @@ void grYosterInitAll(void)
+ }
+ 
+ // 0x80108C80
++#ifndef SRD_OVERRIDE_grYosterMakeGround /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* grYosterMakeGround(void)
+ {
+ #ifdef REGION_REMIX
+@@ -313,6 +314,9 @@ GObj* grYosterMakeGround(void)
+ 
+     return ground_gobj;
+ }
++#else
++GObj* grYosterMakeGround(void);
++#endif /* SRD_OVERRIDE_grYosterMakeGround */
+ 
+ #ifdef PORT
+ // 0xPORT
+diff --git a/src/gr/grdisplay.c b/src/gr/grdisplay.c
+--- a/src/gr/grdisplay.c
++++ b/src/gr/grdisplay.c
+@@ -182,6 +182,7 @@ void grDisplayDObjSetNoAnimXObj(GObj *ground_gobj, DObjDesc *dobjdesc)
+ }
+ 
+ // 0x8010547C
++#ifndef SRD_OVERRIDE_grDisplayMakeGeometryLayer /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* grDisplayMakeGeometryLayer(MPGroundDesc *gr_desc, s32 gr_desc_id, DObj **dobjs)
+ {
+     GObj *ground_gobj;
+@@ -243,3 +244,6 @@ GObj* grDisplayMakeGeometryLayer(MPGroundDesc *gr_desc, s32 gr_desc_id, DObj **d
+ 
+     return ground_gobj;
+ }
++#else
++GObj* grDisplayMakeGeometryLayer(MPGroundDesc *gr_desc, s32 gr_desc_id, DObj **dobjs);
++#endif /* SRD_OVERRIDE_grDisplayMakeGeometryLayer */
+diff --git a/src/gr/grmainsetup.c b/src/gr/grmainsetup.c
+--- a/src/gr/grmainsetup.c
++++ b/src/gr/grmainsetup.c
+@@ -34,6 +34,7 @@ GObj* (*dGRMainSetupProcMakeList[/* */])(void) =
+ // // // // // // // // // // // //
+ 
+ // 0x801056C0
++#ifndef SRD_OVERRIDE_grMainSetupMakeGround /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void grMainSetupMakeGround(void)
+ {
+ #if defined(PORT) && defined(REGION_REMIX)
+@@ -64,3 +65,6 @@ void grMainSetupMakeGround(void)
+         sc1PBonusStageMakeBonus1Ground();
+     }
+ }
++#else
++void grMainSetupMakeGround(void);
++#endif /* SRD_OVERRIDE_grMainSetupMakeGround */
+diff --git a/src/if/ifcommon.c b/src/if/ifcommon.c
+--- a/src/if/ifcommon.c
++++ b/src/if/ifcommon.c
+@@ -732,6 +732,7 @@ s32 ifCommonPlayerDamageGetDigitOffset(s32 digit_count, u8 *digit_ids)
+ }
+ 
+ // 0x8010E8F4
++#ifndef SRD_OVERRIDE_ifCommonPlayerDamageUpdateDigits /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonPlayerDamageUpdateDigits(GObj *interface_gobj)
+ {
+     s32 player;
+@@ -878,6 +879,9 @@ void ifCommonPlayerDamageUpdateDigits(GObj *interface_gobj)
+     sIFCommonPlayerDamageInterface[player].pos_adjust_wait = pos_adjust_wait;
+     sIFCommonPlayerDamageInterface[player].flash_reset_wait = flash_reset_wait;
+ }
++#else
++void ifCommonPlayerDamageUpdateDigits(GObj *interface_gobj);
++#endif /* SRD_OVERRIDE_ifCommonPlayerDamageUpdateDigits */
+ 
+ // 0x8010EC50
+ void ifCommonPlayerDamageUpdateAnim(GObj *interface_gobj)
+@@ -964,6 +968,7 @@ void ifCommonPlayerDamageProcUpdate(GObj *interface_gobj)
+ }
+ 
+ // 0x8010EEFC
++#ifndef SRD_OVERRIDE_ifCommonPlayerDamageProcDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonPlayerDamageProcDisplay(GObj *interface_gobj)
+ {
+ #ifdef PORT
+@@ -1082,6 +1087,9 @@ void ifCommonPlayerDamageProcDisplay(GObj *interface_gobj)
+         lbCommonClearExternSpriteParams();
+     }
+ }
++#else
++void ifCommonPlayerDamageProcDisplay(GObj *interface_gobj);
++#endif /* SRD_OVERRIDE_ifCommonPlayerDamageProcDisplay */
+ 
+ // 0x8010F334
+ void ifCommonPlayerDamageSetDigitAttr(void)
+@@ -1114,6 +1122,7 @@ void ifCommonPlayerDamageSetDigitAttr(void)
+ }
+ 
+ // 0x8010F3A0
++#ifndef SRD_OVERRIDE_ifCommonPlayerDamageSetDigitPositions /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonPlayerDamageSetDigitPositions(void)
+ {
+     gIFCommonPlayerInterface.player_pos_x = dIFCommonPlayerDamagePositionOffsetsX;
+@@ -1123,6 +1132,9 @@ void ifCommonPlayerDamageSetDigitPositions(void)
+     gIFCommonPlayerInterface.player_pos_y = 210;
+ #endif
+ }
++#else
++void ifCommonPlayerDamageSetDigitPositions(void);
++#endif /* SRD_OVERRIDE_ifCommonPlayerDamageSetDigitPositions */
+ 
+ #ifdef REGION_REMIX
+ sb32 ifCommonPlayerDamageGetLogoX(s32 player, f32 *logo_x)
+@@ -1147,6 +1159,7 @@ sb32 ifCommonPlayerDamageGetLogoX(s32 player, f32 *logo_x)
+ #endif
+ 
+ // 0x8010F3C0
++#ifndef SRD_OVERRIDE_ifCommonPlayerDamageInitInterface /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonPlayerDamageInitInterface(void)
+ {
+     FTStruct *fp;
+@@ -1242,9 +1255,13 @@ void ifCommonPlayerDamageInitInterface(void)
+     ifRemixInputDisplayMake();
+ #endif
+ }
++#else
++void ifCommonPlayerDamageInitInterface(void);
++#endif /* SRD_OVERRIDE_ifCommonPlayerDamageInitInterface */
+ 
+ // 0x8010F76C
+ void ifCommonPlayerDamageStartBreakAnim(FTStruct *fp)
++#ifndef SRD_OVERRIDE_ifCommonPlayerDamageStartBreakAnim /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ {
+     s32 player = fp->player;
+     s32 i;
+@@ -1263,6 +1280,9 @@ void ifCommonPlayerDamageStartBreakAnim(FTStruct *fp)
+     sIFCommonPlayerDamageInterface[player].break_anim_frame = 0;
+     sIFCommonPlayerDamageInterface[player].is_update_anim = TRUE;
+ }
++#else
++;
++#endif /* SRD_OVERRIDE_ifCommonPlayerDamageStartBreakAnim */
+ 
+ // 0x8010F840
+ void ifCommonPlayerDamageStopBreakAnim(FTStruct *fp)
+@@ -2517,6 +2537,7 @@ SObj* ifCommonTrafficMakeSObj(GObj *interface_gobj, s32 id)
+ }
+ 
+ // 0x801122F4
++#ifndef SRD_OVERRIDE_ifCommonCountdownThread /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonCountdownThread(GObj *interface_gobj)
+ {
+     SObj *sobj;
+@@ -2678,6 +2699,9 @@ finish:
+     gcEjectGObj(NULL);
+     gcSleepCurrentGObjThread(1);
+ }
++#else
++void ifCommonCountdownThread(GObj *interface_gobj);
++#endif /* SRD_OVERRIDE_ifCommonCountdownThread */
+ 
+ // 0x80112668
+ SObj* ifCommonCountdownMakeInterface(void)
+@@ -2866,6 +2890,7 @@ void ifCommonSuddenDeathMakeInterface(void)
+ }
+ 
+ // 0x80112C18
++#ifndef SRD_OVERRIDE_ifCommonTimerProcDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonTimerProcDisplay(GObj *interface_gobj)
+ {
+ #ifdef PORT
+@@ -2914,6 +2939,9 @@ void ifCommonTimerProcDisplay(GObj *interface_gobj)
+     }
+     lbCommonDrawSObjAttr(interface_gobj);
+ }
++#else
++void ifCommonTimerProcDisplay(GObj *interface_gobj);
++#endif /* SRD_OVERRIDE_ifCommonTimerProcDisplay */
+ 
+ // 0x80112EBC
+ void ifCommonTimerSetAttr(void)
+@@ -3252,6 +3280,7 @@ void ifCommonBattleEndSetBossDefeat(void)
+ }
+ 
+ // 0x8011388C
++#ifndef SRD_OVERRIDE_ifCommonBattleUpdateScoreStocks /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonBattleUpdateScoreStocks(FTStruct *fp)
+ {
+     s32 teammates_remain; // Live teammates remaining
+@@ -3322,6 +3351,9 @@ void ifCommonBattleUpdateScoreStocks(FTStruct *fp)
+         ftPublicDefeatedAddID(nSYAudioVoiceAnnounceDefeated);
+     }
+ }
++#else
++void ifCommonBattleUpdateScoreStocks(FTStruct *fp);
++#endif /* SRD_OVERRIDE_ifCommonBattleUpdateScoreStocks */
+ 
+ // 0x80113AA8
+ void ifCommonBattlePauseProcDisplay(GObj *interface_gobj)
+@@ -3492,6 +3524,7 @@ void ifCommonBattlePauseInitInterface(s32 player)
+ }
+ 
+ // 0x8011403C
++#ifndef SRD_OVERRIDE_ifCommonBattleGoUpdateInterface /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonBattleGoUpdateInterface(void)
+ {
+     GObj *fighter_gobj;
+@@ -3601,6 +3634,9 @@ void ifCommonBattleGoUpdateInterface(void)
+     gcRunAll();
+ #endif
+ }
++#else
++void ifCommonBattleGoUpdateInterface(void);
++#endif /* SRD_OVERRIDE_ifCommonBattleGoUpdateInterface */
+ 
+ // 0x801142B4
+ void ifCommonBattleInterfaceProcSet(void)
+@@ -3747,6 +3783,7 @@ void ifCommonBattlePauseUpdateInterface(void)
+ }
+ 
+ // 0x80114588
++#ifndef SRD_OVERRIDE_ifCommonBattlePauseRestoreInterfaceAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonBattlePauseRestoreInterfaceAll(void)
+ {
+     if (sIFCommonBattlePauseCameraRestoreWait != 0)
+@@ -3786,6 +3823,9 @@ void ifCommonBattlePauseRestoreInterfaceAll(void)
+     }
+     gcRunAll();
+ }
++#else
++void ifCommonBattlePauseRestoreInterfaceAll(void);
++#endif /* SRD_OVERRIDE_ifCommonBattlePauseRestoreInterfaceAll */
+ 
+ // 0x801146DC
+ void ifCommonBattleEndUpdateInterface(void)
+@@ -3857,6 +3897,7 @@ void ifCommonSetMaxNumGObj(void)
+ }
+ 
+ // 0x8011485C
++#ifndef SRD_OVERRIDE_ifCommonBattleUpdateInterfaceAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonBattleUpdateInterfaceAll(void)
+ {
+ #if defined(PORT) && defined(REGION_REMIX)
+@@ -3905,6 +3946,9 @@ void ifCommonBattleUpdateInterfaceAll(void)
+     }
+     ifCommonSetMaxNumGObj();
+ }
++#else
++void ifCommonBattleUpdateInterfaceAll(void);
++#endif /* SRD_OVERRIDE_ifCommonBattleUpdateInterfaceAll */
+ 
+ // 0x80114958
+ void ifCommonBattleSetGameStatusWait(void)
+@@ -4031,6 +4075,7 @@ void ifCommon1PGameInterfaceProcSet(void)
+ }
+ 
+ // 0x80114C80
++#ifndef SRD_OVERRIDE_ifCommonAnnounceEndMessage /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifCommonAnnounceEndMessage(void)
+ {
+ #ifdef REGION_REMIX
+@@ -4061,6 +4106,9 @@ void ifCommonAnnounceEndMessage(void)
+         ifCommonAnnounceGameSetMakeInterface();
+     }
+ }
++#else
++void ifCommonAnnounceEndMessage(void);
++#endif /* SRD_OVERRIDE_ifCommonAnnounceEndMessage */
+ 
+ // 0x80114D58
+ void ifCommonAnnounceCompleteInitInterface(u16 sfx_id)
+diff --git a/src/if/ifscreenflash.c b/src/if/ifscreenflash.c
+--- a/src/if/ifscreenflash.c
++++ b/src/if/ifscreenflash.c
+@@ -61,6 +61,7 @@ void ifScreenFlashProcUpdate(GObj *fighter_gobj)
+ }
+ 
+ // 0x80115DE8
++#ifndef SRD_OVERRIDE_ifScreenFlashMakeInterface /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void ifScreenFlashMakeInterface(u8 alpha)
+ {
+     sIFScreenFlashAlpha = alpha;
+@@ -79,3 +80,6 @@ void ifScreenFlashMakeInterface(u8 alpha)
+         gcAddGObjProcess(interface_gobj, ifScreenFlashProcUpdate, nGCProcessKindFunc, 1);
+     }
+ }
++#else
++void ifScreenFlashMakeInterface(u8 alpha);
++#endif /* SRD_OVERRIDE_ifScreenFlashMakeInterface */
+diff --git a/src/it/itcommon/itbombhei.c b/src/it/itcommon/itbombhei.c
+--- a/src/it/itcommon/itbombhei.c
++++ b/src/it/itcommon/itbombhei.c
+@@ -511,6 +511,7 @@ sb32 itBombHeiWalkProcMap(GObj *item_gobj)
+ }
+ 
+ // 0x80177848
++#ifndef SRD_OVERRIDE_itBombHeiWalkInitVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void itBombHeiWalkInitVars(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -566,6 +567,9 @@ void itBombHeiWalkInitVars(GObj *item_gobj)
+     func_800269C0_275C0(nSYAudioFGMBombHeiFuse);
+ #endif
+ }
++#else
++void itBombHeiWalkInitVars(GObj *item_gobj);
++#endif /* SRD_OVERRIDE_itBombHeiWalkInitVars */
+ 
+ // 0x801779A8
+ void itBombHeiWalkSetStatus(GObj *item_gobj)
+diff --git a/src/it/itfighter/itlinkbomb.c b/src/it/itfighter/itlinkbomb.c
+--- a/src/it/itfighter/itlinkbomb.c
++++ b/src/it/itfighter/itlinkbomb.c
+@@ -149,6 +149,7 @@ enum itLinkBombStatus
+ // // // // // // // // // // // //
+ 
+ // 0x801859C0
++#ifndef SRD_OVERRIDE_itLinkBombExplodeWaitUpdateScale /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void itLinkBombExplodeWaitUpdateScale(GObj *item_gobj)
+ {
+ 	DObj *dobj = DObjGetStruct(item_gobj);
+@@ -182,6 +183,9 @@ void itLinkBombExplodeWaitUpdateScale(GObj *item_gobj)
+ 	}
+ 	ip->item_vars.linkbomb.scale_int--;
+ }
++#else
++void itLinkBombExplodeWaitUpdateScale(GObj *item_gobj);
++#endif /* SRD_OVERRIDE_itLinkBombExplodeWaitUpdateScale */
+ 
+ // 0x80185A80
+ void itLinkBombExplodeMakeEffectGotoSetStatus(GObj *item_gobj)
+@@ -533,6 +537,7 @@ void itLinkBombExplodeInitVars(GObj *item_gobj)
+ }
+ 
+ // 0x801863AC
++#ifndef SRD_OVERRIDE_itLinkBombExplodeUpdateAttackEvent /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void itLinkBombExplodeUpdateAttackEvent(GObj *item_gobj)
+ {
+ 	ITStruct *ip = itGetStruct(item_gobj);
+@@ -568,6 +573,9 @@ void itLinkBombExplodeUpdateAttackEvent(GObj *item_gobj)
+ 			ip->event_id = 3;
+ 	}
+ }
++#else
++void itLinkBombExplodeUpdateAttackEvent(GObj *item_gobj);
++#endif /* SRD_OVERRIDE_itLinkBombExplodeUpdateAttackEvent */
+ 
+ // 0x80186498
+ sb32 itLinkBombCommonProcShield(GObj *item_gobj)
+@@ -623,6 +631,7 @@ void itLinkBombExplodeSetStatus(GObj *item_gobj)
+ }
+ 
+ // 0x801865A0
++#ifndef SRD_OVERRIDE_itLinkBombMakeItem /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj *itLinkBombMakeItem(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
+ {
+ #ifdef REGION_REMIX
+@@ -671,3 +680,6 @@ GObj *itLinkBombMakeItem(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
+ 	}
+ 	return item_gobj;
+ }
++#else
++GObj *itLinkBombMakeItem(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
++#endif /* SRD_OVERRIDE_itLinkBombMakeItem */
+diff --git a/src/it/itmain.c b/src/it/itmain.c
+--- a/src/it/itmain.c
++++ b/src/it/itmain.c
+@@ -641,6 +641,7 @@ extern ITStatusDesc dFTRemixYoungLinkBombchuStatusDescs[];
+ #endif
+ 
+ // 0x80172EC8
++#ifndef SRD_OVERRIDE_itMainSetStatus /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void itMainSetStatus(GObj *item_gobj, ITStatusDesc *status_desc, s32 status_id)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -668,6 +669,9 @@ void itMainSetStatus(GObj *item_gobj, ITStatusDesc *status_desc, s32 status_id)
+ 
+     ip->attack_coll.stat_count = ftParamGetStatUpdateCount();
+ }
++#else
++void itMainSetStatus(GObj *item_gobj, ITStatusDesc *status_desc, s32 status_id);
++#endif /* SRD_OVERRIDE_itMainSetStatus */
+ 
+ // 0x80172F98
+ sb32 itMainCheckSetColAnimID(GObj *item_gobj, s32 colanim_id, s32 duration)
+diff --git a/src/it/itmanager.c b/src/it/itmanager.c
+--- a/src/it/itmanager.c
++++ b/src/it/itmanager.c
+@@ -512,6 +512,7 @@ GObj* itManagerMakeItem(GObj *parent_gobj, ITDesc *item_desc, Vec3f *pos, Vec3f
+ }
+ 
+ // 0x8016EA78
++#ifndef SRD_OVERRIDE_itManagerMakeItemSetupCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* itManagerMakeItemSetupCommon(GObj *parent_gobj, s32 index, Vec3f *pos, Vec3f *vel, u32 spawn_flags)
+ {
+ #ifdef REGION_REMIX
+@@ -545,6 +546,9 @@ GObj* itManagerMakeItemSetupCommon(GObj *parent_gobj, s32 index, Vec3f *pos, Vec
+     }
+     return item_gobj;
+ }
++#else
++GObj* itManagerMakeItemSetupCommon(GObj *parent_gobj, s32 index, Vec3f *pos, Vec3f *vel, u32 spawn_flags);
++#endif /* SRD_OVERRIDE_itManagerMakeItemSetupCommon */
+ 
+ // 0x8016EB00
+ ITStruct* itManagerGetCurrentAlloc(void)
+@@ -862,6 +866,7 @@ void itManagerSetupContainerDrops(void)
+ }
+ 
+ // 0x8016F218
++#ifndef SRD_OVERRIDE_itManagerInitMonsterVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void itManagerInitMonsterVars(void)
+ {
+ #ifdef REGION_REMIX
+@@ -871,6 +876,9 @@ void itManagerInitMonsterVars(void)
+     gITManagerMonsterData.monsters_num = (nITKindMBallMonsterEnd - nITKindMBallMonsterStart);
+ #endif
+ }
++#else
++void itManagerInitMonsterVars(void);
++#endif /* SRD_OVERRIDE_itManagerInitMonsterVars */
+ 
+ // 0x8016F238
+ GObj* itManagerMakeItemKind(GObj *parent_gobj, s32 kind, Vec3f *pos, Vec3f *vel, u32 flags)
+diff --git a/src/it/itmap.c b/src/it/itmap.c
+--- a/src/it/itmap.c
++++ b/src/it/itmap.c
+@@ -161,6 +161,7 @@ sb32 itMapTestAllCollisionFlag(GObj *item_gobj, u32 flag)
+ }
+ 
+ // 0x801737EC
++#ifndef SRD_OVERRIDE_itMapCheckCollideAllRebound /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 itMapCheckCollideAllRebound(GObj *item_gobj, u32 check_flags, f32 mod_vel, Vec3f *pos) // Modify velocity based on angle of collision
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -281,6 +282,9 @@ sb32 itMapCheckCollideAllRebound(GObj *item_gobj, u32 check_flags, f32 mod_vel,
+     }
+     return return_bool;
+ }
++#else
++sb32 itMapCheckCollideAllRebound(GObj *item_gobj, u32 check_flags, f32 mod_vel, Vec3f *pos);
++#endif /* SRD_OVERRIDE_itMapCheckCollideAllRebound */
+ 
+ // 0x80173A48
+ void itMapSetGroundRebound(Vec3f *vel, Vec3f *floor_angle, f32 ground_rebound)
+diff --git a/src/it/itprocess.c b/src/it/itprocess.c
+--- a/src/it/itprocess.c
++++ b/src/it/itprocess.c
+@@ -704,6 +704,7 @@ void itProcessUpdateDamageStatWeapon(WPStruct *wp, WPAttackColl *attack_coll, s3
+ }
+ 
+ // 0x801705C4
++#ifndef SRD_OVERRIDE_itProcessSearchHitFighter /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void itProcessSearchHitFighter(GObj *item_gobj) // Check fighters for hit detection
+ {
+     GObj *fighter_gobj;
+@@ -798,6 +799,9 @@ void itProcessSearchHitFighter(GObj *item_gobj) // Check fighters for hit detect
+         }
+     }
+ }
++#else
++void itProcessSearchHitFighter(GObj *item_gobj);
++#endif /* SRD_OVERRIDE_itProcessSearchHitFighter */
+ 
+ // 0x8017088C
+ void itProcessSearchHitItem(GObj *this_gobj) // Check other items for hit detection
+@@ -1051,6 +1055,7 @@ void itProcessProcSearchHitAll(GObj *item_gobj)
+ }
+ 
+ // 0x801710C4
++#ifndef SRD_OVERRIDE_itProcessProcHitCollisions /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void itProcessProcHitCollisions(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+@@ -1205,3 +1210,6 @@ next_check:
+     ip->damage_lag = 0;
+     ip->damage_knockback = 0.0F;
+ }
++#else
++void itProcessProcHitCollisions(GObj *item_gobj);
++#endif /* SRD_OVERRIDE_itProcessProcHitCollisions */
+diff --git a/src/lb/lbcommon.c b/src/lb/lbcommon.c
+--- a/src/lb/lbcommon.c
++++ b/src/lb/lbcommon.c
+@@ -1902,6 +1902,7 @@ sb32 func_ovl0_800C9F30(Mtx *mtx, DObj *dobj, Gfx **dls)
+  * docs/bugs/jp_us_only_funcs_called_unconditionally_2026-05-18.md */
+ #if defined(REGION_US) || defined(PORT)
+ // 0x800C9F70
++#ifndef SRD_OVERRIDE_func_ovl0_800C9F70 /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 func_ovl0_800C9F70(Mtx *mtx, DObj *dobj, Gfx **dls)
+ {
+     DObj *attach_dobj = dobj->user_data.p;
+@@ -1924,6 +1925,9 @@ sb32 func_ovl0_800C9F70(Mtx *mtx, DObj *dobj, Gfx **dls)
+     
+     return 0;
+ }
++#else
++sb32 func_ovl0_800C9F70(Mtx *mtx, DObj *dobj, Gfx **dls);
++#endif /* SRD_OVERRIDE_func_ovl0_800C9F70 */
+ #endif
+ 
+ // 0x800CA024
+diff --git a/src/lb/lbparticle.c b/src/lb/lbparticle.c
+--- a/src/lb/lbparticle.c
++++ b/src/lb/lbparticle.c
+@@ -418,6 +418,7 @@ LBParticle* lbParticleMakeStruct
+ }
+ 
+ // 0x800CE6B8
++#ifndef SRD_OVERRIDE_lbParticleMakeChildScriptID /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ LBParticle* lbParticleMakeChildScriptID(LBParticle *pc, s32 bank_id, s32 script_id)
+ {
+ 	LBScript *script;
+@@ -458,6 +459,9 @@ LBParticle* lbParticleMakeChildScriptID(LBParticle *pc, s32 bank_id, s32 script_
+ 		NULL
+ 	);
+ }
++#else
++LBParticle* lbParticleMakeChildScriptID(LBParticle *pc, s32 bank_id, s32 script_id);
++#endif /* SRD_OVERRIDE_lbParticleMakeChildScriptID */
+ 
+ // 0x800CE7A8
+ LBParticle* lbParticleMakeParam
+@@ -504,6 +508,7 @@ LBParticle* lbParticleMakeParam
+ }
+ 
+ // 0x800CE870
++#ifndef SRD_OVERRIDE_lbParticleMakeCommon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ LBParticle* lbParticleMakeCommon(s32 bank_id, s32 script_id)
+ {
+ #ifdef REGION_REMIX
+@@ -518,6 +523,9 @@ LBParticle* lbParticleMakeCommon(s32 bank_id, s32 script_id)
+ 	}
+ 	return pc;
+ }
++#else
++LBParticle* lbParticleMakeCommon(s32 bank_id, s32 script_id);
++#endif /* SRD_OVERRIDE_lbParticleMakeCommon */
+ 
+ // 0x800CE8C0
+ LBParticle* lbParticleMakePosVel(s32 bank_id, s32 script_id, f32 pos_x, f32 pos_y, f32 pos_z, f32 vel_x, f32 vel_y, f32 vel_z)
+@@ -568,6 +576,7 @@ LBParticle* lbParticleMakePosVel(s32 bank_id, s32 script_id, f32 pos_x, f32 pos_
+ }
+ 
+ // 0x800CE9E8
++#ifndef SRD_OVERRIDE_lbParticleMakeScriptID /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ LBParticle* lbParticleMakeScriptID(s32 bank_id, s32 script_id)
+ {
+ #ifdef REGION_REMIX
+@@ -576,6 +585,9 @@ LBParticle* lbParticleMakeScriptID(s32 bank_id, s32 script_id)
+ 	return lbParticleMakeChildScriptID(NULL, bank_id, script_id);
+ #endif
+ }
++#else
++LBParticle* lbParticleMakeScriptID(s32 bank_id, s32 script_id);
++#endif /* SRD_OVERRIDE_lbParticleMakeScriptID */
+ 
+ // 0x800CEA14
+ void LBParticleProcessStruct(LBParticle *pc)
+@@ -2748,6 +2760,7 @@ LBGenerator* lbParticleGetGenerator(void)
+ }
+ 
+ // 0x800D35DC
++#ifndef SRD_OVERRIDE_lbParticleMakeGenerator /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ LBGenerator* lbParticleMakeGenerator(s32 bank_id, s32 script_id)
+ {
+     LBGenerator *gn;
+@@ -2865,6 +2878,9 @@ LBGenerator* lbParticleMakeGenerator(s32 bank_id, s32 script_id)
+     }
+     return gn;
+ }
++#else
++LBGenerator* lbParticleMakeGenerator(s32 bank_id, s32 script_id);
++#endif /* SRD_OVERRIDE_lbParticleMakeGenerator */
+ 
+ // 0x800D3884
+ void lbParticleEjectGenerator(LBGenerator *this_gn)
+diff --git a/src/libultra/n_audio/n_seqpgetvol.c b/src/libultra/n_audio/n_seqpgetvol.c
+--- a/src/libultra/n_audio/n_seqpgetvol.c
++++ b/src/libultra/n_audio/n_seqpgetvol.c
+@@ -5,6 +5,7 @@
+ #endif
+ 
+ // 0x8002F6C0
++#ifndef SRD_OVERRIDE_n_alSeqpGetVol /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ s16 n_alSeqpGetVol(N_ALSeqPlayer* seqp)
+ {
+ #if defined(PORT) && defined(REGION_REMIX)
+@@ -13,3 +14,6 @@ s16 n_alSeqpGetVol(N_ALSeqPlayer* seqp)
+     return (seqp->vol * seqp->masterVol) >> 7;
+ #endif
+ }
++#else
++s16 n_alSeqpGetVol(N_ALSeqPlayer* seqp);
++#endif /* SRD_OVERRIDE_n_alSeqpGetVol */
+diff --git a/src/mn/mnvsmode/mnvsmode.c b/src/mn/mnvsmode/mnvsmode.c
+--- a/src/mn/mnvsmode/mnvsmode.c
++++ b/src/mn/mnvsmode/mnvsmode.c
+@@ -714,6 +714,7 @@ void mnVSModeMakeTimeStockValue()
+ }
+ 
+ // 0x80132D04
++#ifndef SRD_OVERRIDE_mnVSModeMakeTimeStockButton /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mnVSModeMakeTimeStockButton()
+ {
+     GObj* time_stock_button_gobj;
+@@ -766,6 +767,9 @@ void mnVSModeMakeTimeStockButton()
+ 
+     mnVSModeMakeTimeStockArrows();
+ }
++#else
++void mnVSModeMakeTimeStockButton();
++#endif /* SRD_OVERRIDE_mnVSModeMakeTimeStockButton */
+ 
+ // 0x80132EBC
+ void mnVSModeMakeVSOptionsButton(void)
+diff --git a/src/mn/mnvsmode/mnvsresults.c b/src/mn/mnvsmode/mnvsresults.c
+--- a/src/mn/mnvsmode/mnvsresults.c
++++ b/src/mn/mnvsmode/mnvsresults.c
+@@ -258,6 +258,7 @@ s32 mnVSResultsGetPlayerCount(void)
+ }
+ 
+ // 0x80131B90
++#ifndef SRD_OVERRIDE_mnVSResultsSaveBackup /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mnVSResultsSaveBackup(void)
+ {
+ 	s32 i, j;
+@@ -337,6 +338,9 @@ void mnVSResultsSaveBackup(void)
+ 	}
+ 	lbBackupWrite();
+ }
++#else
++void mnVSResultsSaveBackup(void);
++#endif /* SRD_OVERRIDE_mnVSResultsSaveBackup */
+ 
+ // 0x80131E18
+ sb32 mnVSResultsCheckExit(void)
+@@ -1154,6 +1158,7 @@ void mnVSResultsSetFighterScale(GObj *fighter_gobj, s32 player, s32 fkind, s32 p
+ }
+ 
+ // 0x8013392C
++#ifndef SRD_OVERRIDE_mnVSResultsMakeFighter /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mnVSResultsMakeFighter(s32 player)
+ {
+ 	s32 unused[3];
+@@ -1180,6 +1185,9 @@ void mnVSResultsMakeFighter(s32 player)
+ #endif
+ 	sMNVSResultsFighterGObjs[player] = ftManagerMakeFighter(&desc);
+ }
++#else
++void mnVSResultsMakeFighter(s32 player);
++#endif /* SRD_OVERRIDE_mnVSResultsMakeFighter */
+ 
+ // 0x801339F4
+ void mnVSResultsSetPlayerTagPosition(GObj *gobj, s32 player)
+@@ -2919,6 +2927,7 @@ void mnVSResultsSetPoints(void)
+ }
+ 
+ // 0x80136C08
++#ifndef SRD_OVERRIDE_mnVSResultsGetPointsDirect /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ s32 mnVSResultsGetPointsDirect(s32 player)
+ {
+ #if defined(PORT) && defined(REGION_REMIX)
+@@ -2937,6 +2946,9 @@ s32 mnVSResultsGetPointsDirect(s32 player)
+ #endif
+ 	return sMNVSResultsKOs[player] - sMNVSResultsTKO[player];
+ }
++#else
++s32 mnVSResultsGetPointsDirect(s32 player);
++#endif /* SRD_OVERRIDE_mnVSResultsGetPointsDirect */
+ 
+ // 0x80136C2C
+ void mnVSResultsOrderResults(MNVSResultsScore *results, s32 players_num)
+@@ -3106,6 +3118,7 @@ void mnVSResultsSetPlaceStock(void)
+ }
+ 
+ // 0x801373B4
++#ifndef SRD_OVERRIDE_mnVSResultsInitRankings /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mnVSResultsInitRankings(void)
+ {
+ #if defined(PORT) && defined(REGION_REMIX)
+@@ -3138,6 +3151,9 @@ void mnVSResultsInitRankings(void)
+ 	}
+ 	mnVSResultsSetFighterKindAll();
+ }
++#else
++void mnVSResultsInitRankings(void);
++#endif /* SRD_OVERRIDE_mnVSResultsInitRankings */
+ 
+ // 0x80137454
+ void mnVSResultsSetIsPresent(void)
+@@ -3205,6 +3221,7 @@ static sb32 sMNVSResultsIsRemixRowMade;
+ #endif
+ 
+ // 0x80137698
++#ifndef SRD_OVERRIDE_mnVSResultsInitVars /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mnVSResultsInitVars(void)
+ {
+ 	s32 i;
+@@ -3262,6 +3279,9 @@ void mnVSResultsInitVars(void)
+ 		sMNVSResultsInitFightersAllTic = 120;
+ 	}
+ }
++#else
++void mnVSResultsInitVars(void);
++#endif /* SRD_OVERRIDE_mnVSResultsInitVars */
+ 
+ // 0x801377C0
+ void mnVSResultsAudioThreadUpdate(GObj *gobj)
+@@ -3876,6 +3896,7 @@ void mnVSResultsFuncRun(GObj *gobj)
+ }
+ 
+ // 0x80138B70
++#ifndef SRD_OVERRIDE_mnVSResultsFuncStart /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mnVSResultsFuncStart(void)
+ {
+ 	LBRelocSetup rl_setup;
+@@ -3979,6 +4000,9 @@ void mnVSResultsFuncStart(void)
+ 		func_800269C0_275C0(nSYAudioVoicePublicWin);
+ 	}
+ }
++#else
++void mnVSResultsFuncStart(void);
++#endif /* SRD_OVERRIDE_mnVSResultsFuncStart */
+ 
+ // 0x80139710
+ SYVideoSetup dMNVSResultsVideoSetup = SYVIDEO_SETUP_DEFAULT();
+diff --git a/src/mp/mpcollision.c b/src/mp/mpcollision.c
+--- a/src/mp/mpcollision.c
++++ b/src/mp/mpcollision.c
+@@ -4111,6 +4111,7 @@ void mpCollisionFixGroundDataLayout(MPGroundData *ground_data)
+ }
+ 
+ // 0x800FC284
++#ifndef SRD_OVERRIDE_mpCollisionInitGroundData /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mpCollisionInitGroundData(void)
+ {
+     MPGeometryData *gdata;
+@@ -4288,6 +4289,9 @@ void mpCollisionInitGroundData(void)
+ 
+     mpCollisionFixGroundDataLayout(gMPCollisionGroundData);
+ }
++#else
++void mpCollisionInitGroundData(void);
++#endif /* SRD_OVERRIDE_mpCollisionInitGroundData */
+ 
+ // 0x800FC3E8
+ void mpCollisionSetPlayBGM(void)
+@@ -4448,6 +4452,7 @@ void mpCollisionGetMapObjIDsKind(s32 mapobj_kind, s32 *mapobjs)
+ }
+ 
+ // 0x800FC894
++#ifndef SRD_OVERRIDE_mpCollisionGetMapObjPositionID /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mpCollisionGetMapObjPositionID(s32 mapobj_kind, Vec3f *pos)
+ {
+ #ifdef REGION_REMIX
+@@ -4460,6 +4465,9 @@ void mpCollisionGetMapObjPositionID(s32 mapobj_kind, Vec3f *pos)
+     pos->y = gMPCollisionMapObjs->mapobjs[mapobj_kind].pos.y;
+     pos->z = 0.0F;
+ }
++#else
++void mpCollisionGetMapObjPositionID(s32 mapobj_kind, Vec3f *pos);
++#endif /* SRD_OVERRIDE_mpCollisionGetMapObjPositionID */
+ 
+ // 0x800FC8EC
+ s32 mpCollisionGetLineCountType(s32 line_type)
+diff --git a/src/mp/mpcommon.c b/src/mp/mpcommon.c
+--- a/src/mp/mpcommon.c
++++ b/src/mp/mpcommon.c
+@@ -426,6 +426,7 @@ void mpCommonUpdateFighterProjectFloor(GObj *fighter_gobj)
+ }
+ 
+ // 0x800DE368
++#ifndef SRD_OVERRIDE_mpCommonSetFighterLandingParams /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void mpCommonSetFighterLandingParams(GObj *fighter_gobj)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -480,8 +481,12 @@ void mpCommonSetFighterLandingParams(GObj *fighter_gobj)
+         break;
+     }
+ }
++#else
++void mpCommonSetFighterLandingParams(GObj *fighter_gobj);
++#endif /* SRD_OVERRIDE_mpCommonSetFighterLandingParams */
+ 
+ // 0x800DE45C
++#ifndef SRD_OVERRIDE_mpCommonRunFighterSpecialCollisions /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 mpCommonRunFighterSpecialCollisions(MPCollData *coll_data, GObj *fighter_gobj, u32 flags)
+ {
+     FTStruct *this_fp = ftGetStruct(fighter_gobj);
+@@ -600,6 +605,9 @@ sb32 mpCommonRunFighterSpecialCollisions(MPCollData *coll_data, GObj *fighter_go
+     }
+     return is_ceilstop;
+ }
++#else
++sb32 mpCommonRunFighterSpecialCollisions(MPCollData *coll_data, GObj *fighter_gobj, u32 flags);
++#endif /* SRD_OVERRIDE_mpCommonRunFighterSpecialCollisions */
+ 
+ // 0x800DE6B0
+ sb32 mpCommonCheckFighterLanding(GObj *fighter_gobj)
+diff --git a/src/sc/sc1pmode/sc1ptrainingmode.c b/src/sc/sc1pmode/sc1ptrainingmode.c
+--- a/src/sc/sc1pmode/sc1ptrainingmode.c
++++ b/src/sc/sc1pmode/sc1ptrainingmode.c
+@@ -1227,6 +1227,7 @@ void sc1PTrainingModeInitSpriteEnvColors(SObj *sobj)
+ }
+ 
+ // 0x8018E310
++#ifndef SRD_OVERRIDE_sc1PTrainingModeMakeDamageDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void sc1PTrainingModeMakeDamageDisplay(void)
+ {
+ 	GObj *interface_gobj;
+@@ -1264,6 +1265,9 @@ void sc1PTrainingModeMakeDamageDisplay(void)
+ #endif
+ 	sobj->pos.x = 100.0F;
+ }
++#else
++void sc1PTrainingModeMakeDamageDisplay(void);
++#endif /* SRD_OVERRIDE_sc1PTrainingModeMakeDamageDisplay */
+ 
+ // 0x8018E424
+ void sc1PTrainingModeUpdateComboDisplay(GObj *interface_gobj, s32 combo)
+@@ -1319,6 +1323,7 @@ void sc1PTrainingModeComboDisplayProcDisplay(GObj *interface_gobj)
+ }
+ 
+ // 0x8018E62C
++#ifndef SRD_OVERRIDE_sc1PTrainingModeMakeComboDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void sc1PTrainingModeMakeComboDisplay(void)
+ {
+ 	GObj *interface_gobj;
+@@ -1346,6 +1351,9 @@ void sc1PTrainingModeMakeComboDisplay(void)
+ 	}
+ 	sc1PTrainingModeUpdateComboDisplay(interface_gobj, 0);
+ }
++#else
++void sc1PTrainingModeMakeComboDisplay(void);
++#endif /* SRD_OVERRIDE_sc1PTrainingModeMakeComboDisplay */
+ 
+ // 0x8018E714
+ void sc1PTrainingModeUpdateSpeedDisplaySprite(void)
+@@ -1355,6 +1363,7 @@ void sc1PTrainingModeUpdateSpeedDisplaySprite(void)
+ }
+ 
+ // 0x8018E774
++#ifndef SRD_OVERRIDE_sc1PTrainingModeMakeSpeedDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void sc1PTrainingModeMakeSpeedDisplay(void)
+ {
+ 	GObj *interface_gobj;
+@@ -1380,6 +1389,9 @@ void sc1PTrainingModeMakeSpeedDisplay(void)
+ 
+ 	sc1PTrainingModeInitSpriteEnvColors(sobj);
+ }
++#else
++void sc1PTrainingModeMakeSpeedDisplay(void);
++#endif /* SRD_OVERRIDE_sc1PTrainingModeMakeSpeedDisplay */
+ 
+ // 0x8018E810
+ void sc1PTrainingModeUpdateCPDisplaySprite(void)
+@@ -1389,6 +1401,7 @@ void sc1PTrainingModeUpdateCPDisplaySprite(void)
+ }
+ 
+ // 0x8018E870
++#ifndef SRD_OVERRIDE_sc1PTrainingModeMakeCPDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void sc1PTrainingModeMakeCPDisplay(void)
+ {
+ 	GObj *interface_gobj;
+@@ -1418,6 +1431,9 @@ void sc1PTrainingModeMakeCPDisplay(void)
+ 
+ 	sc1PTrainingModeInitSpriteEnvColors(sobj);
+ }
++#else
++void sc1PTrainingModeMakeCPDisplay(void);
++#endif /* SRD_OVERRIDE_sc1PTrainingModeMakeCPDisplay */
+ 
+ // 0x8018E90C
+ void sc1PTrainingModeUpdateItemDisplaySprite(void)
+@@ -1480,6 +1496,7 @@ void sc1PTrainingModeItemDisplayProcDisplay(GObj *interface_gobj)
+ }
+ 
+ // 0x8018EA88
++#ifndef SRD_OVERRIDE_sc1PTrainingModeMakeItemDisplay /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void sc1PTrainingModeMakeItemDisplay(void)
+ {
+ 	GObj *interface_gobj;
+@@ -1519,6 +1536,9 @@ void sc1PTrainingModeMakeItemDisplay(void)
+ #endif
+ 	sc1PTrainingModeInitSpriteEnvColors(sobj);
+ }
++#else
++void sc1PTrainingModeMakeItemDisplay(void);
++#endif /* SRD_OVERRIDE_sc1PTrainingModeMakeItemDisplay */
+ 
+ // 0x8018EB64
+ void sc1PTrainingModeMakeStatDisplayAll(void)
+diff --git a/src/sys/audio.c b/src/sys/audio.c
+--- a/src/sys/audio.c
++++ b/src/sys/audio.c
+@@ -1703,6 +1703,7 @@ s32 syAudioPlayBGM(s32 sngplayer, u32 bgm)
+ }
+ 
+ // 0x80020B08
++#ifndef SRD_OVERRIDE_syAudioStopBGM /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void syAudioStopBGM(s32 sngplayer)
+ {
+     sSYAudioCSPlayerStatuses[sngplayer] = AL_PLAYING;
+@@ -1712,6 +1713,9 @@ void syAudioStopBGM(s32 sngplayer)
+     gmRemixBgmLogStop(sngplayer);
+ #endif
+ }
++#else
++void syAudioStopBGM(s32 sngplayer);
++#endif /* SRD_OVERRIDE_syAudioStopBGM */
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+ /**
+@@ -1728,6 +1732,7 @@ s32 syAudioGetBGMPlaying(s32 sngplayer)
+ #endif
+ 
+ // 0x80020B38
++#ifndef SRD_OVERRIDE_syAudioSetBGMVolume /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void syAudioSetBGMVolume(s32 sngplayer, u32 vol)
+ {
+ #if defined(PORT) && defined(REGION_REMIX)
+@@ -1741,6 +1746,9 @@ void syAudioSetBGMVolume(s32 sngplayer, u32 vol)
+     sSYAudioBGMVolumes[sngplayer] = vol;
+     sSYAudioBGMVolumeTimers[sngplayer] = 0;
+ }
++#else
++void syAudioSetBGMVolume(s32 sngplayer, u32 vol);
++#endif /* SRD_OVERRIDE_syAudioSetBGMVolume */
+ 
+ // 0x80020BC0
+ void syAudioSetBGMVolumeFade(s32 sngplayer, u32 vol, u32 time)
+@@ -1853,6 +1861,7 @@ void func_80020E28(void)
+     }
+ }
+ 
++#ifndef SRD_OVERRIDE_func_80020E64 /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void func_80020E64(u32 volume)
+ {
+     u8 vol;
+@@ -1864,6 +1873,9 @@ void func_80020E64(u32 volume)
+ 
+     func_80026070_26C70(vol);
+ }
++#else
++void func_80020E64(u32 volume);
++#endif /* SRD_OVERRIDE_func_80020E64 */
+ 
+ void func_80020EA0(s32 sndplayer, u32 arg1)
+ {
+diff --git a/src/sys/objanim.c b/src/sys/objanim.c
+--- a/src/sys/objanim.c
++++ b/src/sys/objanim.c
+@@ -950,6 +950,7 @@ f32 gcGetAObjRate(AObj *aobj)
+ #endif
+ }
+ 
++#ifndef SRD_OVERRIDE_gcPlayDObjAnimJoint /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gcPlayDObjAnimJoint(DObj *dobj)
+ {
+     f32 value; // array_dobjs
+@@ -1095,6 +1096,9 @@ void gcPlayDObjAnimJoint(DObj *dobj)
+         }
+     }
+ }
++#else
++void gcPlayDObjAnimJoint(DObj *dobj);
++#endif /* SRD_OVERRIDE_gcPlayDObjAnimJoint */
+ 
+ #ifdef REGION_REMIX
+ /* Slippy.asm animate_part_y_multiplier_: gcPlayDObjAnimJoint with the Y translation track multiplied by translate_y_scale */
+diff --git a/src/sys/objman.c b/src/sys/objman.c
+--- a/src/sys/objman.c
++++ b/src/sys/objman.c
+@@ -1878,6 +1878,7 @@ GObj* gcMakeGObjBefore(u32 id, void (*func_run)(GObj*), GObj *link_gobj)
+  * double-ejecting a freed gobj — which corrupts the free list and
+  * surfaces later as a zombie pointer deref. */
+ #define GOBJ_PORT_EJECTED_SENTINEL 0xFE
++#ifndef SRD_OVERRIDE_gcEjectGObj /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gcEjectGObj(GObj *gobj)
+ {
+ 	if ((gobj == NULL) || (gobj == gGCCurrentCommon))
+@@ -1940,6 +1941,9 @@ void gcEjectGObj(GObj *gobj)
+ 
+ 	port_trace("SSB64: gcEjectGObj EXIT gobj=%p\n", (void*)gobj);
+ }
++#else
++void gcEjectGObj(GObj *gobj);
++#endif /* SRD_OVERRIDE_gcEjectGObj */
+ 
+ // 0x80009B48
+ void gcMoveGObjCommon(s32 sw, GObj *this_gobj, u8 link, u32 priority, GObj *other_gobj)
+@@ -2371,6 +2375,7 @@ GObjProcess* gcRunGObjProcess(GObjProcess *gobjproc)
+ }
+ 
+ // 0x8000A5E4
++#ifndef SRD_OVERRIDE_gcRunAll /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void gcRunAll(void)
+ {
+ 	s32 i;
+@@ -2414,6 +2419,9 @@ void gcRunAll(void)
+ 		}
+ 	}
+ }
++#else
++void gcRunAll(void);
++#endif /* SRD_OVERRIDE_gcRunAll */
+ 
+ // 0x8000A6E0
+ void gcSetupObjman(GCSetup *setup)
+diff --git a/src/sys/scheduler.c b/src/sys/scheduler.c
+--- a/src/sys/scheduler.c
++++ b/src/sys/scheduler.c
+@@ -396,6 +396,7 @@ void func_80000E5C(SYTaskGfx *task) {
+     }
+ }
+ 
++#ifndef SRD_OVERRIDE_sySchedulerApplyViMode /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void sySchedulerApplyViMode(void)
+ {
+     sSYSchedulerPendingViMode = sSYSchedulerCurrentViMode;
+@@ -403,6 +404,9 @@ void sySchedulerApplyViMode(void)
+     osViBlack(sSYSchedulerImageSetup.blackout);
+     sSYSchedulerIsViModePending = FALSE;
+ }
++#else
++void sySchedulerApplyViMode(void);
++#endif /* SRD_OVERRIDE_sySchedulerApplyViMode */
+ 
+ // 0x80000F30
+ #ifdef PORT
+diff --git a/src/wp/wpdisplay.c b/src/wp/wpdisplay.c
+--- a/src/wp/wpdisplay.c
++++ b/src/wp/wpdisplay.c
+@@ -152,6 +152,7 @@ void wpDisplayDrawZBuffer(void)
+ }
+ 
+ // 0x80167520
++#ifndef SRD_OVERRIDE_wpDisplayMain /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void wpDisplayMain(GObj *weapon_gobj, void (*proc_display)(GObj*))
+ {
+     WPStruct *wp = wpGetStruct(weapon_gobj);
+@@ -198,6 +199,9 @@ void wpDisplayMain(GObj *weapon_gobj, void (*proc_display)(GObj*))
+     }
+     else wpDisplayHitCollisions(weapon_gobj);
+ }
++#else
++void wpDisplayMain(GObj *weapon_gobj, void (*proc_display)(GObj*));
++#endif /* SRD_OVERRIDE_wpDisplayMain */
+ 
+ // 0x801675D0
+ void wpDisplayDLHead1(GObj *weapon_gobj)
+diff --git a/src/wp/wpfox/wpfoxblaster.c b/src/wp/wpfox/wpfoxblaster.c
+--- a/src/wp/wpfox/wpfoxblaster.c
++++ b/src/wp/wpfox/wpfoxblaster.c
+@@ -110,6 +110,7 @@ sb32 wpFoxBlasterProcReflector(GObj *weapon_gobj)
+ }
+ 
+ // 0x80168A74
++#ifndef SRD_OVERRIDE_wpFoxBlasterMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpFoxBlasterMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ {
+     WPStruct *wp;
+@@ -137,3 +138,6 @@ GObj* wpFoxBlasterMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpFoxBlasterMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++#endif /* SRD_OVERRIDE_wpFoxBlasterMakeWeapon */
+diff --git a/src/wp/wpkirby/wpkirbycutter.c b/src/wp/wpkirby/wpkirbycutter.c
+--- a/src/wp/wpkirby/wpkirbycutter.c
++++ b/src/wp/wpkirby/wpkirbycutter.c
+@@ -140,6 +140,7 @@ sb32 wpKirbyCutterProcReflector(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016BE8C
++#ifndef SRD_OVERRIDE_wpKirbyCutterMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpKirbyCutterMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -171,3 +172,6 @@ GObj* wpKirbyCutterMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpKirbyCutterMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++#endif /* SRD_OVERRIDE_wpKirbyCutterMakeWeapon */
+diff --git a/src/wp/wplink/wplinkboomerang.c b/src/wp/wplink/wplinkboomerang.c
+--- a/src/wp/wplink/wplinkboomerang.c
++++ b/src/wp/wplink/wplinkboomerang.c
+@@ -285,6 +285,7 @@ f32 wpLinkBoomerangGetDistUpdateAngle(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016D31C
++#ifndef SRD_OVERRIDE_wpLinkBoomerangClearGObjs /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void wpLinkBoomerangClearGObjs(WPStruct *wp)
+ {
+     if (wp->weapon_vars.boomerang.parent_gobj != NULL)
+@@ -304,8 +305,12 @@ void wpLinkBoomerangClearGObjs(WPStruct *wp)
+         wp->weapon_vars.boomerang.parent_gobj = NULL;
+     }
+ }
++#else
++void wpLinkBoomerangClearGObjs(WPStruct *wp);
++#endif /* SRD_OVERRIDE_wpLinkBoomerangClearGObjs */
+ 
+ // 0x8016D35C
++#ifndef SRD_OVERRIDE_wpLinkBoomerangCheckOwnerCatch /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 wpLinkBoomerangCheckOwnerCatch(GObj *weapon_gobj, f32 distance)
+ {
+     WPStruct *wp = wpGetStruct(weapon_gobj);
+@@ -340,6 +345,9 @@ sb32 wpLinkBoomerangCheckOwnerCatch(GObj *weapon_gobj, f32 distance)
+     }
+     return FALSE;
+ }
++#else
++sb32 wpLinkBoomerangCheckOwnerCatch(GObj *weapon_gobj, f32 distance);
++#endif /* SRD_OVERRIDE_wpLinkBoomerangCheckOwnerCatch */
+ 
+ // 0x8016D40C
+ sb32 wpLinkBoomerangCheckBound(WPStruct *wp, Vec3f *coll_angle)
+@@ -572,6 +580,7 @@ f32 wpLinkBoomerangGetAngleSetVel(Vec3f *vel, FTStruct *fp, s32 lr, f32 vel_mul)
+ }
+ 
+ // 0x8016DA78
++#ifndef SRD_OVERRIDE_wpLinkBoomerangMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpLinkBoomerangMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -640,3 +649,6 @@ GObj* wpLinkBoomerangMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpLinkBoomerangMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++#endif /* SRD_OVERRIDE_wpLinkBoomerangMakeWeapon */
+diff --git a/src/wp/wplink/wplinkspinattack.c b/src/wp/wplink/wplinkspinattack.c
+--- a/src/wp/wplink/wplinkspinattack.c
++++ b/src/wp/wplink/wplinkspinattack.c
+@@ -115,6 +115,7 @@ sb32 wpLinkSpinAttackProcHit(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016CB1C
++#ifndef SRD_OVERRIDE_wpLinkSpinAttackMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpLinkSpinAttackMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -162,3 +163,6 @@ GObj* wpLinkSpinAttackMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpLinkSpinAttackMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++#endif /* SRD_OVERRIDE_wpLinkSpinAttackMakeWeapon */
+diff --git a/src/wp/wpmario/wpmariofireball.c b/src/wp/wpmario/wpmariofireball.c
+--- a/src/wp/wpmario/wpmariofireball.c
++++ b/src/wp/wpmario/wpmariofireball.c
+@@ -158,6 +158,7 @@ sb32 wpMarioFireballProcUpdate(GObj *weapon_gobj)
+ }
+ 
+ // 0x801685F0
++#ifndef SRD_OVERRIDE_wpMarioFireballProcMap /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 wpMarioFireballProcMap(GObj *weapon_gobj)
+ {
+     WPStruct *wp = wpGetStruct(weapon_gobj);
+@@ -189,8 +190,12 @@ sb32 wpMarioFireballProcMap(GObj *weapon_gobj)
+     }
+     return FALSE;
+ }
++#else
++sb32 wpMarioFireballProcMap(GObj *weapon_gobj);
++#endif /* SRD_OVERRIDE_wpMarioFireballProcMap */
+ 
+ // 0x801686C0
++#ifndef SRD_OVERRIDE_wpMarioFireballProcHit /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 wpMarioFireballProcHit(GObj *weapon_gobj)
+ {
+ #ifdef REGION_REMIX
+@@ -204,6 +209,9 @@ sb32 wpMarioFireballProcHit(GObj *weapon_gobj)
+ 
+     return TRUE;
+ }
++#else
++sb32 wpMarioFireballProcHit(GObj *weapon_gobj);
++#endif /* SRD_OVERRIDE_wpMarioFireballProcHit */
+ 
+ // 0x801686F8
+ sb32 wpMarioFireballProcHop(GObj *weapon_gobj)
+diff --git a/src/wp/wpness/wpnesspkfire.c b/src/wp/wpness/wpnesspkfire.c
+--- a/src/wp/wpness/wpnesspkfire.c
++++ b/src/wp/wpness/wpnesspkfire.c
+@@ -71,6 +71,7 @@ sb32 wpNessPKFireProcMap(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016AACC
++#ifndef SRD_OVERRIDE_wpNessPKFireProcHit /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 wpNessPKFireProcHit(GObj *weapon_gobj)
+ {
+     WPStruct *wp = wpGetStruct(weapon_gobj);
+@@ -99,6 +100,9 @@ sb32 wpNessPKFireProcHit(GObj *weapon_gobj)
+ 
+     return TRUE;
+ }
++#else
++sb32 wpNessPKFireProcHit(GObj *weapon_gobj);
++#endif /* SRD_OVERRIDE_wpNessPKFireProcHit */
+ 
+ // 0x8016AB84
+ sb32 wpNessPKFireProcHop(GObj *weapon_gobj)
+@@ -138,6 +142,7 @@ sb32 wpNessPKFireProcAbsorb(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016AC78
++#ifndef SRD_OVERRIDE_wpNessPKFireMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpNessPKFireMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel, f32 angle)
+ {
+     s32 unused;
+@@ -174,3 +179,6 @@ GObj* wpNessPKFireMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel, f32 ang
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpNessPKFireMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel, f32 angle);
++#endif /* SRD_OVERRIDE_wpNessPKFireMakeWeapon */
+diff --git a/src/wp/wpness/wpnesspkthunder.c b/src/wp/wpness/wpnesspkthunder.c
+--- a/src/wp/wpness/wpnesspkthunder.c
++++ b/src/wp/wpness/wpnesspkthunder.c
+@@ -336,6 +336,7 @@ sb32 wpNessPKThunderHeadProcDead(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016B2C4
++#ifndef SRD_OVERRIDE_wpNessPKThunderHeadMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpNessPKThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
+ {
+ #ifdef REGION_REMIX
+@@ -381,6 +382,9 @@ GObj* wpNessPKThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpNessPKThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
++#endif /* SRD_OVERRIDE_wpNessPKThunderHeadMakeWeapon */
+ 
+ // 0x8016B398
+ sb32 wpNessPKThunderTrailProcUpdate(GObj *weapon_gobj)
+@@ -451,6 +455,7 @@ sb32 wpNessPKThunderTrailProcHit(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016B580
++#ifndef SRD_OVERRIDE_wpNessPKThunderTrailMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpNessPKThunderTrailMakeWeapon(GObj *head_gobj, Vec3f *pos, s32 trail_id)
+ {
+     GObj *trail_gobj;
+@@ -503,6 +508,9 @@ GObj* wpNessPKThunderTrailMakeWeapon(GObj *head_gobj, Vec3f *pos, s32 trail_id)
+     }
+     return trail_gobj;
+ }
++#else
++GObj* wpNessPKThunderTrailMakeWeapon(GObj *head_gobj, Vec3f *pos, s32 trail_id);
++#endif /* SRD_OVERRIDE_wpNessPKThunderTrailMakeWeapon */
+ 
+ // 0x8016B65C
+ void wpNessPKReflectHeadMakeTrail(GObj *weapon_gobj, s32 trail_id)
+diff --git a/src/wp/wppikachu/wppikachuthunder.c b/src/wp/wppikachu/wppikachuthunder.c
+--- a/src/wp/wppikachu/wppikachuthunder.c
++++ b/src/wp/wppikachu/wppikachuthunder.c
+@@ -165,6 +165,7 @@ sb32 wpPikachuThunderHeadProcDead(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016A80C
++#ifndef SRD_OVERRIDE_wpPikachuThunderHeadMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpPikachuThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
+ {
+     s32 unused;
+@@ -205,6 +206,9 @@ GObj* wpPikachuThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpPikachuThunderHeadMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
++#endif /* SRD_OVERRIDE_wpPikachuThunderHeadMakeWeapon */
+ 
+ // 0x8016A8D8
+ sb32 wpPikachuThunderTrailProcUpdate(GObj *weapon_gobj)
+diff --git a/src/wp/wppikachu/wppikachuthunderjolt.c b/src/wp/wppikachu/wppikachuthunderjolt.c
+--- a/src/wp/wppikachu/wppikachuthunderjolt.c
++++ b/src/wp/wppikachu/wppikachuthunderjolt.c
+@@ -169,6 +169,7 @@ sb32 wpPikachuThunderJoltAirProcReflector(GObj *weapon_gobj)
+ }
+ 
+ // 0x801695E4
++#ifndef SRD_OVERRIDE_wpPikachuThunderJoltAirMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpPikachuThunderJoltAirMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel)
+ {
+ #ifdef REGION_REMIX
+@@ -200,6 +201,9 @@ GObj* wpPikachuThunderJoltAirMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *v
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpPikachuThunderJoltAirMakeWeapon(GObj *fighter_gobj, Vec3f *pos, Vec3f *vel);
++#endif /* SRD_OVERRIDE_wpPikachuThunderJoltAirMakeWeapon */
+ 
+ // 0x80169654
+ void wpPikachuThunderJoltGroundAddAnim(GObj *weapon_gobj)
+@@ -725,6 +729,7 @@ sb32 wpPikachuThunderJoltGroundProcReflector(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016A42C
++#ifndef SRD_OVERRIDE_wpPikachuThunderJoltGroundMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type)
+ {
+     s32 unused[2];
+@@ -803,3 +808,6 @@ GObj* wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll
+ 
+     return new_gobj;
+ }
++#else
++GObj* wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type);
++#endif /* SRD_OVERRIDE_wpPikachuThunderJoltGroundMakeWeapon */
+diff --git a/src/wp/wpprocess.c b/src/wp/wpprocess.c
+--- a/src/wp/wpprocess.c
++++ b/src/wp/wpprocess.c
+@@ -124,6 +124,7 @@ void wpProcessUpdateAttackRecords(GObj *weapon_gobj) // Set hitbox victim array
+ }
+ 
+ // 0x801662BC
++#ifndef SRD_OVERRIDE_wpProcessProcWeaponMain /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void wpProcessProcWeaponMain(GObj *weapon_gobj) // Run item logic pass 1 (animation, physics, collision, despawn check)
+ {
+     WPStruct *wp = wpGetStruct(weapon_gobj);
+@@ -204,8 +205,12 @@ void wpProcessProcWeaponMain(GObj *weapon_gobj) // Run item logic pass 1 (animat
+         wpProcessUpdateAttackRecords(weapon_gobj);
+     }
+ }
++#else
++void wpProcessProcWeaponMain(GObj *weapon_gobj);
++#endif /* SRD_OVERRIDE_wpProcessProcWeaponMain */
+ 
+ // 0x80166594
++#ifndef SRD_OVERRIDE_wpProcessSetHitInteractStats /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ void wpProcessSetHitInteractStats(WPAttackColl *attack_coll, GObj *victim_gobj, s32 attack_type, u32 attack_group_id)
+ {
+     s32 i;
+@@ -306,6 +311,9 @@ void wpProcessSetHitInteractStats(WPAttackColl *attack_coll, GObj *victim_gobj,
+         }
+     }
+ }
++#else
++void wpProcessSetHitInteractStats(WPAttackColl *attack_coll, GObj *victim_gobj, s32 attack_type, u32 attack_group_id);
++#endif /* SRD_OVERRIDE_wpProcessSetHitInteractStats */
+ 
+ // 0x8016679C
+ void wpProcessUpdateHitInteractStats(WPStruct *this_wp, WPAttackColl *attack_coll, GObj *victim_gobj, s32 attack_type, u32 attack_group_id)
+diff --git a/src/wp/wpsamus/wpsamusbomb.c b/src/wp/wpsamus/wpsamusbomb.c
+--- a/src/wp/wpsamus/wpsamusbomb.c
++++ b/src/wp/wpsamus/wpsamusbomb.c
+@@ -215,6 +215,7 @@ sb32 wpSamusBombProcReflector(GObj *weapon_gobj)
+ }
+ 
+ // 0x80169328
++#ifndef SRD_OVERRIDE_wpSamusBombMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpSamusBombMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ {
+ #ifdef REGION_REMIX
+@@ -243,3 +244,6 @@ GObj* wpSamusBombMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpSamusBombMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++#endif /* SRD_OVERRIDE_wpSamusBombMakeWeapon */
+diff --git a/src/wp/wpsamus/wpsamuschargeshot.c b/src/wp/wpsamus/wpsamuschargeshot.c
+--- a/src/wp/wpsamus/wpsamuschargeshot.c
++++ b/src/wp/wpsamus/wpsamuschargeshot.c
+@@ -201,6 +201,7 @@ sb32 wpSamusChargeShotProcDead(GObj *weapon_gobj) // Clear GObj pointers
+ }
+ 
+ // 0x80168BFC
++#ifndef SRD_OVERRIDE_wpSamusChargeShotProcUpdate /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ sb32 wpSamusChargeShotProcUpdate(GObj *weapon_gobj)
+ {
+     WPStruct *wp = wpGetStruct(weapon_gobj);
+@@ -225,6 +226,9 @@ sb32 wpSamusChargeShotProcUpdate(GObj *weapon_gobj)
+ 
+     return FALSE;
+ }
++#else
++sb32 wpSamusChargeShotProcUpdate(GObj *weapon_gobj);
++#endif /* SRD_OVERRIDE_wpSamusChargeShotProcUpdate */
+ 
+ // 0x80168CC4
+ sb32 wpSamusChargeShotProcMap(GObj *weapon_gobj)
+@@ -280,6 +284,7 @@ sb32 wpSamusChargeShotProcReflector(GObj *weapon_gobj)
+ }
+ 
+ // 0x80168DDC
++#ifndef SRD_OVERRIDE_wpSamusChargeShotMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpSamusChargeShotMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 charge_level, sb32 is_release) 
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -329,3 +334,6 @@ GObj* wpSamusChargeShotMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 charge_lev
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpSamusChargeShotMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 charge_level, sb32 is_release);
++#endif /* SRD_OVERRIDE_wpSamusChargeShotMakeWeapon */
+diff --git a/src/wp/wpyoshi/wpyoshieggthrow.c b/src/wp/wpyoshi/wpyoshieggthrow.c
+--- a/src/wp/wpyoshi/wpyoshieggthrow.c
++++ b/src/wp/wpyoshi/wpyoshieggthrow.c
+@@ -262,6 +262,7 @@ void wpYoshiEggThrowProcDisplay(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016C498
++#ifndef SRD_OVERRIDE_wpYoshiEggThrowMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ GObj* wpYoshiEggThrowMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ {
+     FTStruct *fp = ftGetStruct(fighter_gobj);
+@@ -298,3 +299,6 @@ GObj* wpYoshiEggThrowMakeWeapon(GObj *fighter_gobj, Vec3f *pos)
+ 
+     return weapon_gobj;
+ }
++#else
++GObj* wpYoshiEggThrowMakeWeapon(GObj *fighter_gobj, Vec3f *pos);
++#endif /* SRD_OVERRIDE_wpYoshiEggThrowMakeWeapon */
+diff --git a/src/wp/wpyoshi/wpyoshistar.c b/src/wp/wpyoshi/wpyoshistar.c
+--- a/src/wp/wpyoshi/wpyoshistar.c
++++ b/src/wp/wpyoshi/wpyoshistar.c
+@@ -161,6 +161,7 @@ sb32 wpYoshiStarProcReflector(GObj *weapon_gobj)
+ }
+ 
+ // 0x8016C834
++#ifndef SRD_OVERRIDE_wpYoshiStarMakeWeapon /* Sloppi64 twin replaces this (pc/bind/overrides.csv) */
+ #if !defined (DAIRANTOU_OPT0)
+     GObj* wpYoshiStarMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 lr)
+ #else
+@@ -204,6 +205,13 @@ sb32 wpYoshiStarProcReflector(GObj *weapon_gobj)
+         return weapon_gobj;
+     #endif
+ }
++#else
++#if !defined (DAIRANTOU_OPT0)
++    GObj* wpYoshiStarMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 lr);
++#else
++    void wpYoshiStarMakeWeapon(GObj *fighter_gobj, Vec3f *pos, s32 lr);
++#endif
++#endif /* SRD_OVERRIDE_wpYoshiStarMakeWeapon */
+ 
+ // 0x8016C954
+ GObj* wpYoshiStarMakeStars(GObj *fighter_gobj, Vec3f *pos)
