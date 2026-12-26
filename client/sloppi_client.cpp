@@ -745,6 +745,8 @@ struct SloppiClient {
 
     /* Optional E2E autotest state (SSB64_SLOPPI_AUTO) */
     int auto_phase = 0;
+    std::atomic<int> auto_sessions_ended{0};
+    bool auto_next_begun = false;
     int auto_friendlies = 0;
     std::string auto_pick_key; /* last set/game/mode the pick-screen dwell was spent on */
     uint64_t auto_next_ms = 0;
@@ -2533,6 +2535,15 @@ struct SloppiClient {
         const char *mode = std::getenv("SSB64_SLOPPI_AUTO");
         if (!mode || !*mode) return;
         uint64_t now = NowMs();
+        /* SSB64_SLOPPI_AUTO_NEXT: after the first online session, look for another match in this mode. */
+        if (const char *next = std::getenv("SSB64_SLOPPI_AUTO_NEXT"); next && *next && auto_sessions_ended > 0) {
+            mode = next;
+            if (!auto_next_begun) {
+                auto_next_begun = true;
+                auto_phase = 2;
+                auto_next_ms = now + 3000;
+            }
+        }
         if (now < auto_next_ms) return;
         if (std::strcmp(mode, "tournament") == 0) {
             TickAutoTournament(now);
@@ -3573,6 +3584,7 @@ extern "C" int sloppi_client_set_reported(void) {
 }
 
 extern "C" void sloppi_client_online_ended(void) {
+    Client().auto_sessions_ended++; /* TickAutoTest */
     auto &c = Client();
     std::lock_guard<std::mutex> lk(c.mu);
     c.online_base_id.clear();

@@ -1,0 +1,32 @@
+diff --git a/src/gr/grremix/grremixrainbowchomp.c b/src/gr/grremix/grremixrainbowchomp.c
+index ef80b21..834154f 100644
+--- a/src/gr/grremix/grremixrainbowchomp.c
++++ b/src/gr/grremix/grremixrainbowchomp.c
+@@ -9,6 +9,9 @@
+ #include "grremixrainbow.h"
+ #include "grremixhazardtimerrules.h"
+ #include <gr/ground.h>
++#include <sys/netgekko.h>
++#include <sys/netinput.h>
++#include <sys/rb_audio.h>
+ #include <sys/utils.h>
+ #include <wp/wpmanager.h>
+ #include <wp/weapon.h>
+@@ -61,8 +64,16 @@ static void grRemixRainbowChompSyncPosition(GObj *wp_gobj)
+ static void grRemixRainbowChompRollSound(GObj *wp_gobj)
+ {
+     s32 roll;
++    u8 frame = wp_gobj->frame_draw_last;
+ 
+-    if (!grRemixRainbowRulesGrowlWindowIsOpen(wp_gobj->frame_draw_last))
++    /* Online, in a replay of an online match and under the forced rollback test: the count of drawn pictures differs
++     * between two PCs and a rollback does not set it back, while the roll below moves the match's random numbers. Take
++     * the window from the match tick there. */
++    if ((g_rb_active != FALSE) || (syNetGekkoIsActive() != FALSE))
++    {
++        frame = (u8)syNetInputGetTick();
++    }
++    if (!grRemixRainbowRulesGrowlWindowIsOpen(frame))
+     {
+         return;
+     }

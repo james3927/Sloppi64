@@ -1,0 +1,131 @@
+--- a/port/remix/remix_player_panel.cpp
++++ b/port/remix/remix_player_panel.cpp
+@@ -16,6 +16,7 @@
+ 
+ extern "C" {
+ #include "port_log.h"
++int syNetGekkoUsesSharedRules(void); /* decomp/src/sys/netgekko.c */
+ }
+ 
+ namespace remix_panel {
+@@ -203,6 +204,9 @@
+     if ((tag < 1) || (tag > REMIX_PANEL_TAG_COUNT)) {
+         return "";
+     }
++    if (syNetGekkoUsesSharedRules() != 0) {
++        return ""; // a tag name can unlock a fighter variant (mnRemixVariantLookup)
++    }
+     std::string &buffer = sTagNameBuffers[tag - 1];
+     buffer = sIsTagNameOverridden[tag - 1] ? sTagNameOverrides[tag - 1] : CVarGetString(TagNameCVarName(tag).c_str(), "");
+     return buffer.c_str();
+@@ -214,6 +218,11 @@
+     if (!IsValid(option, port)) {
+         return 0;
+     }
++    /* Online the CONFIG does not carry the panel: a player's own size, knockback, D-pad map... would change the fight on
++     * one PC only. Everybody plays, and replays, on the defaults. */
++    if (syNetGekkoUsesSharedRules() != 0) {
++        return kOptions[option].fallback;
++    }
+     if (sIsOverridden[option][port]) {
+         return sOverrides[option][port];
+     }
+@@ -227,6 +236,9 @@
+     if (!IsValid(option, port)) {
+         return;
+     }
++    if (syNetGekkoUsesSharedRules() != 0) {
++        return; // and nobody's own panel is changed by a match
++    }
+     const Option &entry = kOptions[option];
+     sIsOverridden[option][port] = false;
+     remix_cvar_set_saved(CVarName(entry, port).c_str(), Clamp(entry, value));
+--- a/port/enhancements/BonusStages.cpp
++++ b/port/enhancements/BonusStages.cpp
+@@ -13,7 +13,11 @@
+ // selection, and reroutes a restored cursor back to page 0.
+ constexpr const char* kBonusStagesCVar = "gEnhancements.BonusStagesEnabled";
+ 
++extern "C" int syNetGekkoUsesSharedRules(void); // decomp/src/sys/netgekko.c
++
+ extern "C" int port_enhancement_bonus_stages_enabled(void) {
++    // Online every player sees the same stage select.
++    if (syNetGekkoUsesSharedRules() != 0) return 1;
+     return CVarGetInteger(kBonusStagesCVar, 1) != 0;
+ }
+ 
+--- a/port/enhancements/CompRuleset.cpp
++++ b/port/enhancements/CompRuleset.cpp
+@@ -11,7 +11,11 @@
+     } // namespace enhancements
+ } // namespace ssb64
+ 
++extern "C" int syNetGekkoUsesSharedRules(void); // decomp/src/sys/netgekko.c
++
+ extern "C" int port_get_comp_ruleset(void) {
++    // Online matches have rules of their own; this option would skip the stage select on one PC only.
++    if (syNetGekkoUsesSharedRules() != 0) return 0;
+     // Reads the CVar from the UI bridge.
+     // The != 0 ensures it strictly returns a 1 or 0 boolean state for the C engine.
+     return CVarGetInteger(ssb64::enhancements::CompRulesetCVarName(), 0) != 0;
+--- a/port/enhancements/CpuLevel9.cpp
++++ b/port/enhancements/CpuLevel9.cpp
+@@ -11,6 +11,10 @@
+     } // namespace enhancements
+ } // namespace ssb64
+ 
++extern "C" int syNetGekkoUsesSharedRules(void); // decomp/src/sys/netgekko.c
++
+ extern "C" int port_enhancement_cpu_level_9(void) {
++    // Online the character select is the same on every PC.
++    if (syNetGekkoUsesSharedRules() != 0) return 0;
+     return CVarGetInteger(ssb64::enhancements::CpuLevel9CVarName(), 0) != 0;
+ }
+--- a/port/enhancements/ClassicCoop.cpp
++++ b/port/enhancements/ClassicCoop.cpp
+@@ -46,7 +46,11 @@
+     return sClassicCoopLatched;
+ }
+ 
++extern "C" int syNetGekkoUsesSharedRules(void); // decomp/src/sys/netgekko.c
++
+ extern "C" int port_classic_coop_context(void) {
++    // An online match can start while this player is in the co-op character select.
++    if (syNetGekkoUsesSharedRules() != 0) return 0;
+     return sClassicCoopContext;
+ }
+ 
+--- a/port/enhancements/FailedZCancelFlash.cpp
++++ b/port/enhancements/FailedZCancelFlash.cpp
+@@ -11,6 +11,10 @@
+     } // namespace enhancements
+ } // namespace ssb64
+ 
++extern "C" int syNetGekkoUsesSharedRules(void); // decomp/src/sys/netgekko.c
++
+ extern "C" int port_enhancement_IsFailedZCancelFlashEnabled(void) {
++    // Online the flash would play on one PC only, and its flames can draw from the match's random numbers.
++    if (syNetGekkoUsesSharedRules() != 0) return 0;
+     return CVarGetInteger(ssb64::enhancements::FailedZCancelCVarName(), 0) != 0;
+ }
+--- a/port/enhancements/MusicSelection.cpp
++++ b/port/enhancements/MusicSelection.cpp
+@@ -6,6 +6,8 @@
+ 
+ constexpr const char* kMusicSelectionCVar = "gEnhancements.MusicSelection";
+ 
++extern "C" int syNetGekkoUsesSharedRules(void); // decomp/src/sys/netgekko.c
++
+ namespace {
+     // Tracks whether the player is currently picking a song
+     bool sIsSelectingMusic = false;
+@@ -32,7 +34,8 @@
+     // 1 = Phase 1 (Stage locked, wait for music selection)
+     // 2 = Phase 2 (Music locked, proceed to battle)
+     int32_t port_enhancement_music_select_handle_a(uint32_t bgm_id) {
+-        if (CVarGetInteger(kMusicSelectionCVar, 0) == 0) {
++        // Online it would take one more press on this PC than on the other, and the stage selects would run apart.
++        if (syNetGekkoUsesSharedRules() != 0 || CVarGetInteger(kMusicSelectionCVar, 0) == 0) {
+             return 0;
+         }
+ 

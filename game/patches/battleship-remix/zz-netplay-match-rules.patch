@@ -1,0 +1,192 @@
+diff --git a/port/enhancements/AutoZCancel.cpp b/port/enhancements/AutoZCancel.cpp
+index 84d33b7..1471eb7 100644
+--- a/port/enhancements/AutoZCancel.cpp
++++ b/port/enhancements/AutoZCancel.cpp
+@@ -12,5 +12,5 @@ namespace ssb64 {
+ } // namespace ssb64
+ 
+ extern "C" int port_enhancement_IsAutoZCancelEnabled(void) {
+-    return CVarGetInteger(ssb64::enhancements::AutoZCancelCVarName(), 0) != 0;
++    return port_enhancement_rule(ssb64::enhancements::AutoZCancelCVarName()) != 0;
+ }
+diff --git a/port/enhancements/DisableStageHazards.cpp b/port/enhancements/DisableStageHazards.cpp
+index 93ef5cf..512f987 100644
+--- a/port/enhancements/DisableStageHazards.cpp
++++ b/port/enhancements/DisableStageHazards.cpp
+@@ -213,7 +213,7 @@ void LatchBattleSettingIfNeeded() {
+ 
+     BattleKey key = CurrentBattleKey();
+     if (IsNewBattle(key)) {
+-        sDisableHazardsForBattle = CVarGetInteger(kStageHazardsDisabledCVar, 0) != 0;
++        sDisableHazardsForBattle = port_enhancement_rule(kStageHazardsDisabledCVar) != 0;
+     }
+ 
+     sWasInBattle = true;
+diff --git a/port/enhancements/MatchRules.cpp b/port/enhancements/MatchRules.cpp
+new file mode 100644
+index 0000000..4aef9b5
+--- /dev/null
++++ b/port/enhancements/MatchRules.cpp
+@@ -0,0 +1,22 @@
++#include "enhancements.h"
++#include <libultraship/bridge/consolevariablebridge.h>
++
++#include <map>
++#include <string>
++
++namespace {
++std::map<std::string, int> sMatchRules;
++} // namespace
++
++extern "C" void port_enhancement_set_match_rule(const char *cvar, int value) {
++    sMatchRules[cvar] = value;
++}
++
++extern "C" void port_enhancement_clear_match_rules(void) {
++    sMatchRules.clear();
++}
++
++extern "C" int port_enhancement_rule(const char *cvar) {
++    const auto found = sMatchRules.find(cvar);
++    return (found != sMatchRules.end()) ? found->second : CVarGetInteger(cvar, 0);
++}
+diff --git a/port/enhancements/NeutralSpawns.cpp b/port/enhancements/NeutralSpawns.cpp
+index 171b9ed..87f1fe2 100644
+--- a/port/enhancements/NeutralSpawns.cpp
++++ b/port/enhancements/NeutralSpawns.cpp
+@@ -12,5 +12,5 @@ namespace ssb64 {
+ } // namespace ssb64
+ 
+ extern "C" int port_enhancement_neutral_spawns(void) {
+-    return CVarGetInteger(ssb64::enhancements::NeutralSpawnsCVarName(), 0) != 0;
++    return port_enhancement_rule(ssb64::enhancements::NeutralSpawnsCVarName()) != 0;
+ }
+diff --git a/port/enhancements/TapJump.cpp b/port/enhancements/TapJump.cpp
+index bc26e32..6c46533 100644
+--- a/port/enhancements/TapJump.cpp
++++ b/port/enhancements/TapJump.cpp
+@@ -17,7 +17,7 @@ extern "C" int port_enhancement_tap_jump_disabled(int playerIndex) {
+     if (playerIndex < 0 || playerIndex >= PORT_ENHANCEMENT_MAX_PLAYERS) {
+         return 0;
+     }
+-    return CVarGetInteger(kTapJumpCVars[playerIndex], 0) != 0;
++    return port_enhancement_rule(kTapJumpCVars[playerIndex]) != 0;
+ }
+ 
+ namespace ssb64 {
+diff --git a/port/enhancements/enhancements.h b/port/enhancements/enhancements.h
+index 6139d39..e2c597f 100644
+--- a/port/enhancements/enhancements.h
++++ b/port/enhancements/enhancements.h
+@@ -80,6 +80,12 @@ int port_classic_coop_context(void);
+ void port_classic_coop_set_context(int active);
+ int port_classic_coop_friendly_fire(void);
+ 
++/* A netplay match's own values for settings the simulation reads, by CVar name. While one is set the game reads it
++ * instead of the player's saved value, which is never written: the menu keeps changing only their own. */
++void port_enhancement_set_match_rule(const char *cvar, int value);
++void port_enhancement_clear_match_rules(void);
++int port_enhancement_rule(const char *cvar); /* the match's value, else the player's CVar (0 when unset) */
++
+ #ifdef __cplusplus
+ }
+ 
+diff --git a/port/remix/remix_toggle_actions.cpp b/port/remix/remix_toggle_actions.cpp
+index 9b1eb09..ecb0b0e 100644
+--- a/port/remix/remix_toggle_actions.cpp
++++ b/port/remix/remix_toggle_actions.cpp
+@@ -163,7 +163,7 @@ extern "C" void remix_toggle_action_toggle_all(uint32_t title_addr) {
+     }
+     const int value = gmRemixToggleActionGetToggleAllValue(remix_toggle_get(row->followers.front()));
+     for (const uint32_t follower : row->followers) {
+-        remix_toggle_set(follower, value);
++        remix_toggle_save(follower, value);
+     }
+ }
+ 
+@@ -180,6 +180,6 @@ extern "C" void remix_toggle_action_load_sub_profile(uint32_t loader_entry_addr,
+     }
+     for (size_t i = 0; i < row->followers.size(); i++) {
+         const uint32_t value = remix_ram_image_read_word(defaults + static_cast<uint32_t>(i) * 4);
+-        remix_toggle_set(row->followers[i], static_cast<int>(value));
++        remix_toggle_save(row->followers[i], static_cast<int>(value));
+     }
+ }
+diff --git a/port/remix/remix_toggles.cpp b/port/remix/remix_toggles.cpp
+index 956c942..e77c9f3 100644
+--- a/port/remix/remix_toggles.cpp
++++ b/port/remix/remix_toggles.cpp
+@@ -55,6 +55,7 @@ std::vector<Toggle> sToggles;
+ std::vector<ToggleAllRow> sToggleAllRows;
+ std::unordered_map<uint32_t, size_t> sByAddress;
+ std::unordered_map<size_t, int> sOverrides;
++bool sHeld = false; /* a netplay match's values are in the overrides */
+ /* Netplay (task 04): while frozen every read returns the value captured by remix_toggles_freeze(1). */
+ bool sFrozen = false;
+ std::vector<int> sFrozenValues;
+@@ -350,6 +351,10 @@ extern "C" int remix_toggle_get(uint32_t entry_addr) {
+     return (found != sByAddress.end()) ? ValueOf(found->second) : 0;
+ }
+ 
++extern "C" void remix_toggles_hold(int held) {
++    remix_toggles::sHeld = held != 0;
++}
++
+ extern "C" void remix_toggle_set(uint32_t entry_addr, int value) {
+     using namespace remix_toggles;
+ 
+@@ -358,10 +363,28 @@ extern "C" void remix_toggle_set(uint32_t entry_addr, int value) {
+         return;
+     }
+     const Toggle &toggle = sToggles[found->second];
++    if (sHeld) { /* the game changing the match's own value, as L does on the online stage select: nothing is saved */
++        sOverrides[found->second] = Clamp(toggle, value);
++        return;
++    }
+     sOverrides.erase(found->second);
+     remix_cvar_set_saved(toggle.cvar.c_str(), Clamp(toggle, value));
+ }
+ 
++extern "C" void remix_toggle_save(uint32_t entry_addr, int value) {
++    using namespace remix_toggles;
++
++    const auto found = sByAddress.find(entry_addr);
++    if (found == sByAddress.end()) {
++        return;
++    }
++    const Toggle &toggle = sToggles[found->second];
++    if (!sHeld) {
++        sOverrides.erase(found->second);
++    }
++    remix_cvar_set_saved(toggle.cvar.c_str(), Clamp(toggle, value));
++}
++
+ extern "C" void remix_toggle_set_runtime(uint32_t entry_addr, int value) {
+     using namespace remix_toggles;
+ 
+@@ -403,7 +426,9 @@ extern "C" void remix_toggles_load_profile(int profile) {
+         return;
+     }
+     for (size_t i = 0; i < sToggles.size(); i++) {
+-        sOverrides.erase(i);
++        if (!sHeld) {
++            sOverrides.erase(i);
++        }
+         remix_cvar_set_saved(sToggles[i].cvar.c_str(), Clamp(sToggles[i], sToggles[i].defaults[profile]));
+     }
+ }
+diff --git a/port/remix/remix_toggles.h b/port/remix/remix_toggles.h
+index 91631cc..3b48687 100644
+--- a/port/remix/remix_toggles.h
++++ b/port/remix/remix_toggles.h
+@@ -29,6 +29,10 @@ int remix_toggle_get(uint32_t entry_addr);
+ 
+ /** Sets that toggle, clamped to its range, and stores it in its CVar. */
+ void remix_toggle_set(uint32_t entry_addr, int value);
++/* The menu's write: the player's own saved value. A held match value stays in force. */
++void remix_toggle_save(uint32_t entry_addr, int value);
++/* While held, the overrides are a netplay match's rules: neither the menu nor the game may drop or save them. */
++void remix_toggles_hold(int held);
+ 
+ /**
+  * Sets that toggle for this run only, clamped to its range, without storing it in its CVar: the asm writes the value of

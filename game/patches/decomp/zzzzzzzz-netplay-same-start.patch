@@ -1,0 +1,184 @@
+--- a/src/gm/gmremixspawnsetup.c
++++ b/src/gm/gmremixspawnsetup.c
+@@ -281,6 +281,12 @@
+ /* AI.is_default_cpu_lvl_set */
+ static sb32 sGMRemixIsDefaultCPULevelSet = FALSE;
+ 
++/** Netplay (syNetGekkoForgetLocalState): the default CPU level is applied again, as after a start of the game. */
++void gmRemixDefaultCPULevelForget(void)
++{
++    sGMRemixIsDefaultCPULevelSet = FALSE;
++}
++
+ /**
+  * Writes a CPU level into the four player slots and marks the default as set.
+  * @param level CPU level, 1 to 9.
+--- a/src/mn/mnmaps/mnmaps.c
++++ b/src/mn/mnmaps/mnmaps.c
+@@ -342,6 +342,14 @@
+ /* Stages.row, column and page_number live in Remix RAM, so the cursor is where it was left when the screen opens again. */
+ static s32 sMNMapsRemixSavedPage = 0;
+ static s32 sMNMapsRemixSavedSlot = 0;
++
++/* Netplay (syNetGekkoForgetLocalState): the stage select opens on the same stage on every player's PC. */
++void mnMapsForgetSelection(void)
++{
++	sMNMapsRemixSavedPage = 0;
++	sMNMapsRemixSavedSlot = 0;
++	sMNMapsScrollWait = 0; /* mnMapsInitVars leaves it */
++}
+ #else
+ s32 dMNMapsPageGkinds[nMNMapsPageCount][nMNMapsSlotCount] =
+ {
+--- a/src/mn/mnmaps/mnremixstagevariant.c
++++ b/src/mn/mnmaps/mnremixstagevariant.c
+@@ -22,6 +22,12 @@
+ 
+ static s32 sMNRemixMapsVariantType = MNREMIX_STAGE_VARIANT_DEFAULT;
+ 
++/** Netplay (syNetGekkoForgetLocalState): the stage variant of an earlier stage select is not carried over. */
++void mnRemixMapsForgetVariant(void)
++{
++    sMNRemixMapsVariantType = MNREMIX_STAGE_VARIANT_DEFAULT;
++}
++
+ static s32 mnRemixMapsReadVariant(s32 gkind, s32 type)
+ {
+     u32 ram_addr;
+--- a/src/mn/mnplayers/mnplayersvs.c
++++ b/src/mn/mnplayers/mnplayersvs.c
+@@ -260,7 +260,8 @@
+ /* Bumped from 120 in vanilla. CE-registered synthetic fighters (Crash)
+  * add file_main + extern-deps loads on top of the 12 vanilla previews;
+  * the original cap was sized to fit only vanilla content. */
+-LBFileNode sMNPlayersVSStatusBuffer[256];
++/* Netplay branch: 256 was full after a browse through most of the Remix fighters, which ended the game. */
++LBFileNode sMNPlayersVSStatusBuffer[1024];
+ 
+ // 0x8013C4A0
+ void *sMNPlayersVSFiles[ARRAY_COUNT(dMNPlayersVSFileIDs)];
+@@ -4525,7 +4526,8 @@
+ {
+ 	s32 player = gobj->user_data.s;
+ 
+-	if (sMNPlayersVSSlots[player].is_fighter_selected == FALSE)
++	/* A closed slot can still have a fighter selected: the label would make itself again in the same frame, for ever. */
++	if ((sMNPlayersVSSlots[player].is_fighter_selected == FALSE) || (sMNPlayersVSSlots[player].pkind == nFTPlayerKindNot))
+ 	{
+ 		mnPlayersVSDestroyHandicapLevel(player);
+ 	}
+@@ -7013,6 +7015,19 @@
+ /* random_char_flag_vs: the players whose RANDOM token was resolved when the CSS was left, so it comes back on the Random bookend. */
+ static sb32 sMNPlayersVSIsRandomResolved[GMCOMMON_PLAYERS_MAX];
+ 
++/* Netplay (syNetGekkoForgetLocalState): a random pick of an earlier match is no longer waiting to be put back. */
++void mnPlayersVSForgetRandomPicks(void)
++{
++	bzero(sMNPlayersVSIsRandomResolved, sizeof(sMNPlayersVSIsRandomResolved));
++}
++
++/* The slots of an earlier character select. The N64 clears them when it loads the overlay; here they stay, and
++ * mnPlayersVSResetPlayer leaves is_fighter_selected and the B button's timer as they were. */
++static void mnPlayersVSForgetSlots(void)
++{
++	bzero(sMNPlayersVSSlots, sizeof(sMNPlayersVSSlots));
++}
++
+ /** Rolls the fighter a RANDOM token stands for (CharacterSelect.asm get_random_char_id_ with the recent randoms of the player). */
+ static s32 mnPlayersVSRollRandomFighterKind(s32 port)
+ {
+@@ -8132,6 +8147,12 @@
+ 	LBRelocSetup rl_setup;
+ 	s32 unused2;
+ 	s32 i, j;
++#ifdef PORT
++	extern void syNetGekkoOnlineSelectBegin(void);
++
++	mnPlayersVSForgetSlots();
++	syNetGekkoOnlineSelectBegin();
++#endif
+ 
+ #if defined(PORT) && defined(REGION_REMIX)
+ 	/* CharacterSelect.asm setup_ _begin: every character select puts back the Special Model Display Training started with */
+--- a/src/mn/mnplayers/mnremixcssrandom.c
++++ b/src/mn/mnplayers/mnremixcssrandom.c
+@@ -20,6 +20,12 @@
+ static MNRemixCssRecentRandoms sMNRemixCssRecentRandoms[MNREMIX_CSS_RANDOM_PLAYERS];
+ static sb32 sMNRemixCssRecentRandomsReady;
+ 
++/** Netplay (syNetGekkoForgetLocalState): the next random pick starts with an empty list, on every player's PC. */
++void mnRemixCssRandomForget(void)
++{
++    sMNRemixCssRecentRandomsReady = FALSE;
++}
++
+ static void mnRemixCssRandomPrepareBookendSprite(SObj *sobj)
+ {
+     sobj->pos.x = MNREMIX_CSS_RANDOM_BOOKEND_X;
+--- a/src/mn/mnplayers/mnremixvariants.c
++++ b/src/mn/mnplayers/mnremixvariants.c
+@@ -34,6 +34,17 @@
+ 
+ static u8 sMNRemixVariantOffsets[MNREMIX_VARIANT_PLAYERS_MAX];
+ 
++/** Netplay (syNetGekkoForgetLocalState): no hand holds a variant slot from an earlier character select. */
++void mnRemixVariantForget(void)
++{
++    s32 player;
++
++    for (player = 0; player < MNREMIX_VARIANT_PLAYERS_MAX; player++)
++    {
++        sMNRemixVariantOffsets[player] = MNREMIX_VARIANT_NONE;
++    }
++}
++
+ static sb32 mnRemixVariantReadByte(u32 ram_addr, u8 *value)
+ {
+     const u32 *word = (const u32*)remix_ram_image_resolve(ram_addr & ~3U);
+--- a/src/sc/scmanager.c
++++ b/src/sc/scmanager.c
+@@ -1223,6 +1223,11 @@
+ 
+ 		port_log("SSB64: scManagerRunLoop — entering scene %d (t=%.0f ms)\n",
+ 		         (int)gSCManagerSceneData.scene_curr, port_log_uptime_ms());
++		{
++			extern void syNetGekkoSceneBegin(void);
++
++			syNetGekkoSceneBegin(); /* after netplay: this player's own VS settings again */
++		}
+ 
+ 		/* Issue #103 defence: clear cross-scene GObj pointers in the three
+ 		 * persistent battle-state structs before dispatching the next scene.
+--- a/src/mn/mnplayers/mnplayers1pbonus.c
++++ b/src/mn/mnplayers/mnplayers1pbonus.c
+@@ -161,7 +161,7 @@
+ #ifdef PORT
+ /* PORT: 120 overflows loading a synth fighter's full file set in the 1P preview
+  * (lbRelocAddStatusBufferFile "Status Buffer is full" abort); VS uses 256. */
+-LBFileNode sMNPlayers1PBonusStatusBuffer[256];
++LBFileNode sMNPlayers1PBonusStatusBuffer[1024];
+ #else
+ LBFileNode sMNPlayers1PBonusStatusBuffer[120];
+ #endif
+--- a/src/mn/mnplayers/mnplayers1ptraining.c
++++ b/src/mn/mnplayers/mnplayers1ptraining.c
+@@ -165,7 +165,7 @@
+ #ifdef PORT
+ /* PORT: 120 overflows loading a synth fighter's full file set in the 1P preview
+  * (lbRelocAddStatusBufferFile "Status Buffer is full" abort); VS uses 256. */
+-LBFileNode sMNPlayers1PTrainingStatusBuffer[256];
++LBFileNode sMNPlayers1PTrainingStatusBuffer[1024];
+ #else
+ LBFileNode sMNPlayers1PTrainingStatusBuffer[120];
+ #endif
+--- a/src/mn/mnplayers/mnplayers1pgame.c
++++ b/src/mn/mnplayers/mnplayers1pgame.c
+@@ -195,7 +195,7 @@
+ #ifdef PORT
+ /* PORT: 120 overflows loading a synth fighter's full file set in the 1P preview
+  * (lbRelocAddStatusBufferFile "Status Buffer is full" abort); VS uses 256. */
+-LBFileNode sMNPlayers1PGameStatusBuffer[256];
++LBFileNode sMNPlayers1PGameStatusBuffer[1024];
+ #else
+ LBFileNode sMNPlayers1PGameStatusBuffer[120];
+ #endif

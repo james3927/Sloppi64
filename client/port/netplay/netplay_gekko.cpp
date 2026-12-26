@@ -50,6 +50,7 @@ extern "C" {
 
 #ifdef REGION_REMIX
 #include "remix/remix_toggles.h"
+#include "enhancements/enhancements.h"
 #endif
 
 #ifdef SRD_NETPLAY
@@ -338,10 +339,43 @@ std::vector<uint8_t> BuildConfig(const NetplayPick *picks, int player_count, int
     return w.b;
 }
 
-std::vector<uint8_t> SharedSettings() {
+/* This run's Remix toggle overrides from before a match, which replaces them. Tap jump and the shared settings are not
+ * here: a match holds its own values for those (port_enhancement_set_match_rule) and never writes the player's. */
+struct SavedCVars {
+    bool saved = false;
+    std::vector<std::pair<bool, int>> toggles; /* set, value */
+};
+
+SavedCVars LocalCVars() {
+    SavedCVars kept;
+    kept.saved = true;
+#ifdef REGION_REMIX
+    for (const auto &t : remix_toggles::All()) {
+        int value = 0;
+        const bool set = remix_toggle_get_runtime(t.entryAddr, &value) != 0;
+        kept.toggles.push_back({ set, value });
+    }
+#endif
+    return kept;
+}
+
+void PutLocalCVars(const SavedCVars &kept) {
+#ifdef REGION_REMIX
+    const auto &all = remix_toggles::All();
+    for (size_t i = 0; i < all.size() && i < kept.toggles.size(); i++) {
+        if (kept.toggles[i].first) remix_toggle_set_runtime(all[i].entryAddr, kept.toggles[i].second);
+        else remix_toggle_clear_runtime(all[i].entryAddr);
+    }
+#else
+    (void)kept;
+#endif
+}
+
+/* The rules as they are in force here, or (`standard`) with the shared settings at their standard values. */
+std::vector<uint8_t> SharedSettings(bool standard = false) {
     Writer w;
     w.u8((uint8_t)kSharedCVarCount);
-    for (int i = 0; i < kSharedCVarCount; i++) w.u8((uint8_t)CVarGetInteger(kSharedCVars[i], 0));
+    for (int i = 0; i < kSharedCVarCount; i++) w.u8(standard ? 0 : (uint8_t)port_enhancement_rule(kSharedCVars[i]));
 #ifdef REGION_REMIX
     const auto &toggles = remix_toggles::All();
     w.u16((uint16_t)toggles.size());
@@ -387,9 +421,9 @@ bool ApplyConfig(const uint8_t *p, size_t n, int player_count) {
         port_log("SSB64 Netplay: the match config is invalid\n");
         return false;
     }
-    /* In-memory only: these are the match's rules, not this player's saved settings. */
-    for (int i = 0; i < player_count; ++i) CVarSetInteger(kTapJumpCVars[i], tap[i]);
-    for (int i = 0; i < kSharedCVarCount; i++) CVarSetInteger(kSharedCVars[i], shared[i]);
+    /* These are the match's rules (played or watched), not this player's saved settings: RestoreLocalCVars drops them. */
+    for (int i = 0; i < player_count; ++i) port_enhancement_set_match_rule(kTapJumpCVars[i], tap[i]);
+    for (int i = 0; i < kSharedCVarCount; i++) port_enhancement_set_match_rule(kSharedCVars[i], shared[i]);
 #ifdef REGION_REMIX
     const auto &all = remix_toggles::All();
     if (all.size() != toggle_count) {
@@ -397,6 +431,7 @@ bool ApplyConfig(const uint8_t *p, size_t n, int player_count) {
         return false;
     }
     for (size_t i = 0; i < all.size(); i++) remix_toggle_set_runtime(all[i].entryAddr, toggles[i]);
+    remix_toggles_hold(1); /* the menu's "toggle all" and profile buttons now change only the player's own values */
     const uint64_t mine = remix_toggles_hash();
     port_log("SSB64 Netplay: Remix toggles hash %016llx (host %016llx) %s\n", (unsigned long long)mine,
              (unsigned long long)toggles_hash, (mine == toggles_hash) ? "match" : "MISMATCH");
@@ -743,6 +778,9 @@ uint32_t sRbDesyncs = 0;
 
 extern "C" void port_netplay_session_stop(void);
 static GekkoNetworkStats SlowestLink();
+namespace {
+void RestoreLocalCVars(); /* below, with the lobby providers */
+} // namespace
 
 #ifdef SRD_RMGK_CORE
 extern "C" uint32_t port_netplay_build_id(void);
@@ -789,6 +827,7 @@ static int RmgkSessionStart(int rollback) {
     sLastTick = sLastFullHash = 0;
     if (port_rmgk_core_session_start(sPlayerCount, sLocalPlayer, addresses, sDelay, rollback, adapter) == 0) {
         port_log("SSB64 Netplay: RMG-K core session start FAILED\n");
+        RestoreLocalCVars(); /* it plays on locally: with this player's own settings */
         sRealAdapter = nullptr;
         if (sUsingSloppiAdapter) {
             sloppi_adapter_close();
@@ -1164,7 +1203,30 @@ static void AutoDelayFromPing(uint32_t tick) {
     gekko_set_local_delay(sSession, sLocalPlayer, (unsigned char)sDelay);
 }
 
+/* Tests only, SSB64_NETPLAY_TEST_MENU="tick:cvar=value,...": changes a setting at that match tick, as the port menu does
+ * (and writes the settings file, as it does). */
+static void TestMenuChanges(uint32_t tick) {
+    static const char *const plan = std::getenv("SSB64_NETPLAY_TEST_MENU");
+    static uint32_t done_tick = 0;
+    if (plan == nullptr || tick == done_tick) return;
+    done_tick = tick;
+    for (std::string rest = plan; !rest.empty();) {
+        const size_t comma = rest.find(',');
+        const std::string item = rest.substr(0, comma);
+        rest = (comma == std::string::npos) ? std::string() : rest.substr(comma + 1);
+        const size_t colon = item.find(':'), equals = item.find('=');
+        if (colon == std::string::npos || equals == std::string::npos || equals < colon) continue;
+        if ((uint32_t)std::atoi(item.c_str()) != tick) continue;
+        const std::string name = item.substr(colon + 1, equals - colon - 1);
+        const int value = std::atoi(item.c_str() + equals + 1);
+        CVarSetInteger(name.c_str(), value);
+        CVarSave();
+        port_log("SSB64 Netplay: test menu change at tick %u: %s=%d\n", tick, name.c_str(), value);
+    }
+}
+
 extern "C" void port_netplay_note_tick(uint32_t tick, uint32_t full_hash) {
+    TestMenuChanges(tick);
 #ifdef SRD_RMGK_CORE
     if (sRmgkSession) {
         // The core sets its own delay from ping (RMG-K's auto delay); this samples ping and logs.
@@ -1386,20 +1448,20 @@ namespace {
 struct LobbyFighter { int fkind; std::string name; };
 
 /* The match changes these CVars in memory (they are the match's rules); each player's own values come back after. */
-struct SavedCVars { bool saved = false; int tap[MAXCONTROLLERS] = {}; int shared[kSharedCVarCount] = {}; };
 SavedCVars sSaved;
 
 void SaveLocalCVars() {
     if (sSaved.saved) return;
-    for (int i = 0; i < MAXCONTROLLERS; i++) sSaved.tap[i] = CVarGetInteger(kTapJumpCVars[i], 0);
-    for (int i = 0; i < kSharedCVarCount; i++) sSaved.shared[i] = CVarGetInteger(kSharedCVars[i], 0);
-    sSaved.saved = true;
+    sSaved = LocalCVars();
 }
 
 void RestoreLocalCVars() {
+    port_enhancement_clear_match_rules();
+#ifdef REGION_REMIX
+    remix_toggles_hold(0);
+#endif
     if (!sSaved.saved) return;
-    for (int i = 0; i < MAXCONTROLLERS; i++) CVarSetInteger(kTapJumpCVars[i], sSaved.tap[i]);
-    for (int i = 0; i < kSharedCVarCount; i++) CVarSetInteger(kSharedCVars[i], sSaved.shared[i]);
+    PutLocalCVars(sSaved);
     sSaved.saved = false;
 }
 
@@ -1466,11 +1528,23 @@ extern "C" const char *port_netplay_stage_name(int i) { return (i >= 0 && i < po
 extern "C" int port_netplay_stage_kind(int i) { return (i >= 0 && i < port_netplay_stage_count()) ? kStageKinds[i] : 0x06; }
 
 extern "C" int port_netplay_tap_jump_disabled_local(void) {
-    return (sSaved.saved ? sSaved.tap[0] : CVarGetInteger(kTapJumpCVars[0], 0)) != 0;
+    return CVarGetInteger(kTapJumpCVars[0], 0) != 0;
 }
 
 std::vector<uint8_t> netplay::shared_settings() {
     return SharedSettings();
+}
+
+/* What a player who changed nothing has. Quick Play and friend code have no host to choose the rules, so both players
+ * build these; each one's own saved rules would make two different battles. */
+std::vector<uint8_t> netplay::standard_settings() {
+    const SavedCVars kept = LocalCVars();
+#ifdef REGION_REMIX
+    for (const auto &t : remix_toggles::All()) remix_toggle_set_runtime(t.entryAddr, t.defaults[0]);
+#endif
+    auto settings = SharedSettings(true);
+    PutLocalCVars(kept);
+    return settings;
 }
 
 /* This battle's start, at battle start (netgekko.c: after its metadata is final). */
@@ -1487,7 +1561,7 @@ bool netplay::match_start_capture(MatchStart &out) {
     w.u8(0); /* rollback: whoever plays it again runs in lockstep on confirmed input */
     w.u16((uint16_t)metadata_len);
     w.bytes(metadata, metadata_len);
-    for (int i = 0; i < sPlayerCount; ++i) w.u8((uint8_t)(CVarGetInteger(kTapJumpCVars[i], 0) ? 1 : 0));
+    for (int i = 0; i < sPlayerCount; ++i) w.u8((uint8_t)(port_enhancement_rule(kTapJumpCVars[i]) ? 1 : 0));
     const auto settings = SharedSettings();
     w.bytes(settings.data(), settings.size());
     out.config = std::move(w.b);
@@ -1562,9 +1636,9 @@ bool netplay::apply_room_config(const LobbyView &room, uint32_t seed, const std:
     sDelay = room.delay;
     port_netplay_set_rollback_frames(room.rollback_frames);
     syNetGekkoSetStageKind(room.stage_kind);
-    const auto cfg = settings.empty()
-        ? BuildConfig(room.picks, room.player_count, room.stocks, room.minutes, seed)
-        : BuildConfig(room.picks, room.player_count, room.stocks, room.minutes, seed, settings);
+    /* No settings from a host: Quick Play. */
+    const auto cfg = BuildConfig(room.picks, room.player_count, room.stocks, room.minutes, seed,
+                                 settings.empty() ? netplay::standard_settings() : settings);
     return !cfg.empty() && port_netplay_apply_config(cfg.data(), (uint32_t)cfg.size(), room.player_count);
 }
 
@@ -1577,6 +1651,20 @@ extern "C" uint32_t port_netplay_build_config(const NetplayPick *picks, int play
     port_netplay_set_rollback_frames(rollback_frames);
     syNetGekkoSetStageKind(stage_kind);
     const auto cfg = BuildConfig(picks, player_count, stocks, minutes, seed);
+    if (cfg.empty() || cfg.size() > cap) return 0;
+    std::memcpy(out, cfg.data(), cfg.size());
+    return (uint32_t)cfg.size();
+}
+
+extern "C" uint32_t port_netplay_build_standard_config(const NetplayPick *picks, int player_count, int stage_kind,
+                                                       int delay, int rollback_frames, uint32_t seed, uint8_t *out,
+                                                       uint32_t cap) {
+    if (!picks || player_count < 2 || player_count > MAXCONTROLLERS) return 0;
+    port_netplay_build_id();
+    sDelay = std::clamp(delay, 0, 8);
+    port_netplay_set_rollback_frames(rollback_frames);
+    syNetGekkoSetStageKind(stage_kind);
+    const auto cfg = BuildConfig(picks, player_count, 4, 0, seed, netplay::standard_settings());
     if (cfg.empty() || cfg.size() > cap) return 0;
     std::memcpy(out, cfg.data(), cfg.size());
     return (uint32_t)cfg.size();
@@ -1634,6 +1722,35 @@ extern "C" void port_netplay_set_online_opponent(const char *tag) { sOnlineOppon
 extern "C" const char *port_netplay_online_opponent_tag(void) { return sOnlineOpponent.c_str(); }
 
 /** The online session ended (0 this player left, 1 the other player left, 2 desync). */
+/* Test only, SSB64_NETPLAY_STATE_DUMP=<path prefix>, Linux: before the first tick of each
+ * scene of a netplay match, all of this program's variables (.data and .bss) go into <prefix>.<number>.<scene>, and the
+ * memory map into the same name + ".maps". Two players' files must be equal but for addresses. */
+#ifdef __linux__
+extern "C" char __data_start, _end;
+#endif
+extern "C" void port_netplay_test_state_dump(int scene) {
+#ifdef __linux__
+    static const char *const prefix = std::getenv("SSB64_NETPLAY_STATE_DUMP");
+    static int number = 0, last = -1;
+    if (prefix == nullptr || scene == last) return;
+    last = scene;
+    const std::string name = std::string(prefix) + "." + std::to_string(++number) + "." + std::to_string(scene);
+    if (FILE *f = std::fopen(name.c_str(), "wb")) {
+        const uint64_t start = (uint64_t)(uintptr_t)&__data_start;
+        std::fwrite(&start, sizeof(start), 1, f);
+        std::fwrite(&__data_start, 1, (size_t)(&_end - &__data_start), f);
+        std::fclose(f);
+    }
+    FILE *in = std::fopen("/proc/self/maps", "rb"), *out = std::fopen((name + ".maps").c_str(), "wb");
+    char buf[4096];
+    for (size_t n; in != nullptr && out != nullptr && (n = std::fread(buf, 1, sizeof(buf), in)) > 0;) std::fwrite(buf, 1, n, out);
+    if (in != nullptr) std::fclose(in);
+    if (out != nullptr) std::fclose(out);
+#else
+    (void)scene;
+#endif
+}
+
 extern "C" void port_netplay_online_ended(int reason) {
     port_log("SSB64 Netplay: online session ended (reason %d)\n", reason);
     sConfigured = false;
@@ -1658,6 +1775,8 @@ extern "C" void port_netplay_match_ended(int reason, const int32_t *stocks, cons
     if (!online) {
         sConfigured = false;
         RestoreLocalCVars();
+        /* Tests: a player saves settings at any later time; this does it now, so that a match value left behind shows. */
+        if (std::getenv("SSB64_NETPLAY_TEST_MENU") != nullptr) CVarSave();
         port_netplay_lobby_on_match_end(reason);
     }
 #if defined(SRD_NETPLAY) && defined(SRD_RMGK_CORE)

@@ -8088,10 +8088,10 @@ index b2d9d27..37d4288 100644
      }
 diff --git a/src/sys/netgekko.c b/src/sys/netgekko.c
 new file mode 100644
-index 0000000..3251d32
+index 0000000..ed85384
 --- /dev/null
 +++ b/src/sys/netgekko.c
-@@ -0,0 +1,2347 @@
+@@ -0,0 +1,2627 @@
 +#include <sys/netgekko.h>
 +
 +#include <ft/fighter.h>
@@ -8176,9 +8176,21 @@ index 0000000..3251d32
 +extern s32 port_netplay_spectate_catchup(u32 tick);          /* viewer: extra ticks to run this frame */
 +extern s32 port_netplay_spectate_peek(u32 tick, u32 *inputs); /* viewer: 1 = that tick's inputs are here */
 +extern void port_netplay_online_ended(int reason);
++extern void port_netplay_test_state_dump(int scene);
 +extern void port_input_script_online_step(void); /* tests: SSB64_INPUT_SCRIPT_ONLINE counts submitted inputs */
 +#ifdef REGION_REMIX
 +extern void remix_toggles_freeze(int enable);
++extern void mnPlayersVSForgetRandomPicks(void);
++extern void itRemixRestoreExtendedToggles(void);
++extern void mnRemixCssRandomForget(void);
++extern void mnRemixVariantForget(void);
++extern void mnRemixVariantHandleInput(s32 held_player, u16 button_tap);
++extern void mnRemixMapsForgetVariant(void);
++extern void mnMapsForgetSelection(void);
++extern void gmRemixDefaultCPULevelForget(void);
++extern void mnRemixSonicClassicReset(s32 player);
++extern void mnRemixSonicClassicSaveVS(void);
++extern void scRemixTournamentApplyVSDefaults(SCBattleState *battle_state);
 +#endif
 +#endif
 +
@@ -8576,18 +8588,131 @@ index 0000000..3251d32
 +}
 +#endif
 +
++#if defined(PORT) && defined(REGION_REMIX)
++/* netrb_table.c: every variable that a rollback saves */
++typedef struct SYNetRBTableExpose
++{
++	void *(*addr)(void);
++	unsigned long (*size)(void);
++	const char *src;
++	const char *name;
++
++} SYNetRBTableExpose;
++extern const SYNetRBTableExpose gSYNetRBTableExposed[];
++typedef struct SYNetRBTableVar
++{
++	void *addr;
++	unsigned long size;
++	const char *name;
++
++} SYNetRBTableVar;
++extern const SYNetRBTableVar gSYNetRBTableVars[];
++extern int strcmp(const char *a, const char *b);
++extern int strncmp(const char *a, const char *b, size_t n);
++
++/* Remix keeps about 250 memories of its own for fighters, items, stages and weapons (a button pressed for Banjo's up
++ * special, a timer, who was hit last), and most are not cleared by a new battle. Players come with different ones. */
++static sb32 syNetGekkoIsRemixMemory(const SYNetRBTableExpose *var)
++{
++	static const char *const kFolders[] = {
++		"decomp/src/ft/ftremix/", "decomp/src/it/itremix/", "decomp/src/gr/grremix/", "decomp/src/wp/",
++		/* the battles of the Remix modes: an offline Smashketball overtime left its time limit for the next battle */
++		"decomp/src/gm/gmremixsmashketball", "decomp/src/gm/gmremixkoth", "decomp/src/gm/gmremixtugofwar",
++		"decomp/src/gm/gmremixstamina", "decomp/src/gm/gmremixspecialzoom", "decomp/src/gm/gmremixcamera" };
++	/* chosen on the character select for the battle to come; and this player's own item switches */
++	static const char *const kKept[] = { "sFTRemixSonicIsClassic", "sFTRemixSonicClassicMenuMotion", "sFTRemixSonicClassicSelectFrame",
++	                                     "sITRemixExtendedTogglesSaved" };
++	s32 i;
++
++	for (i = 0; i < ARRAY_COUNT(kKept); i++)
++	{
++		if (strcmp(var->name, kKept[i]) == 0)
++		{
++			return FALSE;
++		}
++	}
++	for (i = 0; i < ARRAY_COUNT(kFolders); i++)
++	{
++		if (strncmp(var->src, kFolders[i], strlen(kFolders[i])) == 0)
++		{
++			return TRUE;
++		}
++	}
++	return FALSE;
++}
++
++/* First call, before the first scene: keeps those memories as a started game has them. Later calls, as an online session's
++ * first character select opens and before a netplay battle builds its fighters and stage: puts them back. */
++static void syNetGekkoRemixMemoriesFromStart(void)
++{
++	extern void *malloc(size_t size);
++	static u8 *kept;
++	const SYNetRBTableExpose *var;
++	sb32 is_first = (kept == NULL) ? TRUE : FALSE;
++	size_t at = 0;
++	const SYNetRBTableVar *global;
++	extern WPDesc dITStarRodWeaponStarWeaponDesc;
++	static WPDesc star; /* a smash throw of the Star Rod changes the description, and the game never puts it back */
++
++	if (is_first != FALSE) star = dITStarRodWeaponStarWeaponDesc;
++	else
++	{
++		dITStarRodWeaponStarWeaponDesc = star;
++		gSCManagerVSBattleState = dSCManagerDefaultBattleState; /* Remix's Lightning reads the last results' team rule */
++	}
++
++	for (global = gSYNetRBTableVars; (is_first == FALSE) && (global->addr != NULL); global++)
++	{
++		if ((strcmp(global->name, "gGMRemixKoth") == 0) || (strcmp(global->name, "gGMRemixSmashketball") == 0) ||
++		    (strcmp(global->name, "gFTMainIsDamageDetect") == 0))
++		{
++			memset(global->addr, 0, global->size); /* zero in a started game */
++		}
++	}
++	if (is_first != FALSE)
++	{
++		for (var = gSYNetRBTableExposed; var->addr != NULL; var++)
++		{
++			at += (syNetGekkoIsRemixMemory(var) != FALSE) ? var->size() : 0;
++		}
++		kept = malloc(at + 1);
++
++		if (kept == NULL)
++		{
++			return;
++		}
++		at = 0;
++	}
++	for (var = gSYNetRBTableExposed; var->addr != NULL; var++)
++	{
++		if (syNetGekkoIsRemixMemory(var) != FALSE)
++		{
++			if (is_first != FALSE) memcpy(kept + at, var->addr(), var->size());
++			else memcpy(var->addr(), kept + at, var->size());
++			at += var->size();
++		}
++	}
++}
++#endif
++
 +/* State a battle only initialises when it uses it (the item spawner and Poke Ball queue with items on, some camera
 + * fields) keeps whatever the last battle on this machine left, e.g. the title screen's attract demo. Peers that sat
 + * through a different number of demos then hash, and could play, differently. Every netplay battle starts from the
 + * values a fresh boot has. */
 +static void syNetGekkoResetCarriedBattleState(void)
 +{
++	extern s32 sFTCommonThrownScriptID; /* ftcommonthrown2.c */
++
 +	memset(&gITManagerAppearActor, 0, sizeof(gITManagerAppearActor));
 +	memset(&gITManagerRandomWeights, 0, sizeof(gITManagerRandomWeights));
 +	memset(&gITManagerMonsterData, 0, sizeof(gITManagerMonsterData));
 +	memset(&gGMCameraStruct, 0, sizeof(gGMCameraStruct));
 +	gGMCameraPauseCameraEyeX = 0.0F;
 +	gGMCameraPauseCameraEyeY = 0.0F;
++	sFTCommonThrownScriptID = 0;
++#if defined(PORT) && defined(REGION_REMIX)
++	syNetGekkoRemixMemoriesFromStart();
++#endif
 +}
 +
 +void syNetGekkoInitDebugEnv(void)
@@ -8609,6 +8734,90 @@ index 0000000..3251d32
 +#endif
 +}
 +
++#ifdef PORT
++/* Test hook: SSB64_NETPLAY_TEST_PAST=1 gives this player leftovers of an offline match (a human against a CPU, a stage, a
++ * variant slot) just before they are cleared. The online_css_past scenario sets it for one player only. */
++static void syNetGekkoTestPast(void)
++{
++	SCBattleState *bs = &gSCManagerTransferBattleState;
++
++	if (getenv("SSB64_NETPLAY_TEST_PAST") == NULL)
++	{
++		return;
++	}
++	bs->is_reset_players = FALSE;
++	bs->is_stage_select = FALSE;
++	bs->is_show_score = FALSE;
++	bs->players[0].pkind = nFTPlayerKindMan;
++	bs->players[0].fkind = nFTKindMario;
++	bs->players[0].costume = 1;
++	bs->players[1].pkind = nFTPlayerKindCom;
++	bs->players[1].fkind = nFTKindFox;
++	bs->players[1].level = 9;
++	bs->players[3].score = 2;
++	gSCManagerSceneData.gkind = gSCManagerSceneData.maps_vsmode_gkind = nGRKindYamabuki;
++#ifdef REGION_REMIX
++	mnRemixVariantHandleInput(0, U_JPAD);
++#endif
++	port_log("SSB64 NetGekko: TEST: this player has leftovers of an offline match\n");
++}
++
++/* This player's own VS settings and last picks, from before a netplay match cleared them (syNetGekkoForgetLocalState) until
++ * the first scene after it (syNetGekkoSceneBegin). */
++static SCBattleState sSYNetGekkoLocalBattleState;
++static u8 sSYNetGekkoLocalGKinds[2];
++#ifdef REGION_REMIX
++static s32 sSYNetGekkoLocalModes[3]; /* the Remix VS mode, the stamina rule and its HP */
++#endif
++static sb32 sSYNetGekkoLocalSaved;
++
++/* What the character select, the stage select and a battle take over from whatever this player did before: the last
++ * fighters, costumes, slots and rules, a stage, a variant, recent random picks. The players did different things, so the
++ * same inputs would then pick other fighters on each PC (26 Dec, the first beta5 matches). Every netplay session and
++ * match starts from what a fresh start of the game has. */
++static void syNetGekkoForgetLocalState(void)
++{
++	s32 player;
++
++	if (sSYNetGekkoLocalSaved == FALSE)
++	{
++		sSYNetGekkoLocalBattleState = gSCManagerTransferBattleState;
++		sSYNetGekkoLocalGKinds[0] = gSCManagerSceneData.gkind;
++		sSYNetGekkoLocalGKinds[1] = gSCManagerSceneData.maps_vsmode_gkind;
++#ifdef REGION_REMIX
++		sSYNetGekkoLocalModes[0] = gMNVSModeRemixMode;
++		sSYNetGekkoLocalModes[1] = gGMRemixStaminaRule;
++		sSYNetGekkoLocalModes[2] = gGMRemixStaminaHP;
++#endif
++		sSYNetGekkoLocalSaved = TRUE;
++	}
++	syNetGekkoTestPast();
++	gSCManagerTransferBattleState = dSCManagerDefaultBattleState;
++	gSCManagerSceneData.gkind = dSCManagerDefaultSceneData.gkind;
++	gSCManagerSceneData.maps_vsmode_gkind = dSCManagerDefaultSceneData.maps_vsmode_gkind;
++#ifdef REGION_REMIX
++	scRemixTournamentApplyVSDefaults(&gSCManagerTransferBattleState);
++	gMNVSModeRemixMode = MNREMIX_VSMODE_DEFAULT;
++	gGMRemixStaminaRule = FALSE;
++	gGMRemixStaminaHP = GMREMIX_STAMINA_HP_DEFAULT;
++	gITRemixExtendedToggles = 0;
++	gmRemixStockModeResetLast();
++	gmRemixDefaultCPULevelForget();
++	mnPlayersVSForgetRandomPicks();
++	mnRemixCssRandomForget();
++	mnRemixVariantForget();
++	mnRemixMapsForgetVariant();
++	mnMapsForgetSelection();
++
++	for (player = 0; player < GMCOMMON_PLAYERS_MAX; player++)
++	{
++		mnRemixSonicClassicReset(player);
++	}
++	mnRemixSonicClassicSaveVS();
++#endif
++}
++#endif
++
 +/* Starts the configured netplay match from whatever scene is running (lobby in the port menu). Clears menu state
 + * that would make peers build different battles (R1-match-end-flow.md 2.2). */
 +void syNetGekkoRequestStartMatch(void)
@@ -8618,14 +8827,8 @@ index 0000000..3251d32
 +	{
 +		return;
 +	}
++	syNetGekkoForgetLocalState();
 +	syNetReplayApplyBattleMetadata(&sSYNetGekkoMetadata);
-+#ifdef REGION_REMIX
-+	gMNVSModeRemixMode = MNREMIX_VSMODE_DEFAULT;
-+	gGMRemixStaminaRule = FALSE;
-+	gITRemixExtendedToggles = 0;
-+	gmRemixStockModeClearModes();
-+	gmRemixStockModeResetLast();
-+#endif
 +	port_log("SSB64 NetGekko: starting netplay match stage=%u players=%u stocks=%u time=%u\n",
 +	         sSYNetGekkoMetadata.stage_kind, sSYNetGekkoMetadata.player_count, sSYNetGekkoMetadata.stocks + 1,
 +	         sSYNetGekkoMetadata.time_limit);
@@ -8751,6 +8954,7 @@ index 0000000..3251d32
 +static sb32 sSYNetGekkoOnline;
 +static sb32 sSYNetGekkoMenuPhase;
 +static sb32 sSYNetGekkoOnlineRanked;
++static sb32 sSYNetGekkoSelectPending; /* the session's first character select has not opened yet */
 +static u32 sSYNetGekkoOnlineGames;
 +static u16 sSYNetGekkoLocalFighterMask; /* this player's own save, put back for every save write and on leave */
 +static u8 sSYNetGekkoLocalUnlockMask;
@@ -9634,6 +9838,10 @@ index 0000000..3251d32
 +		sSYNetGekkoOwnInput[target & (SYNETGEKKO_OWN_RING - 1)] = submitted;
 +		sSYNetGekkoOwnFrame[target & (SYNETGEKKO_OWN_RING - 1)] = target;
 +	}
++	if (sSYNetGekkoSelectPending == FALSE)
++	{
++		port_netplay_test_state_dump((int)gSCManagerSceneData.scene_curr); /* before the first tick of each online scene */
++	}
 +	return 1;
 +}
 +
@@ -9975,6 +10183,12 @@ index 0000000..3251d32
 +
 +/* ---- Online lockstep session (N2b) ---- */
 +
++/* port_input_script.cpp's random pads (tests) leave the online hub alone, where they would cancel the search. */
++sb32 syNetGekkoIsHub(void)
++{
++	return (gSCManagerSceneData.scene_curr == nSCKindNetplay) ? TRUE : FALSE;
++}
++
 +sb32 syNetGekkoOnlineActive(void)
 +{
 +	return sSYNetGekkoOnline;
@@ -10065,13 +10279,9 @@ index 0000000..3251d32
 +		return FALSE;
 +	}
 +#ifdef REGION_REMIX
-+	gMNVSModeRemixMode = MNREMIX_VSMODE_DEFAULT;
-+	gGMRemixStaminaRule = FALSE;
-+	gITRemixExtendedToggles = 0;
-+	gmRemixStockModeClearModes();
-+	gmRemixStockModeResetLast();
 +	remix_toggles_freeze(1);
 +#endif
++	sSYNetGekkoSelectPending = TRUE; /* the state is cleared when the character select opens: syNetGekkoOnlineSelectBegin */
 +	sSYNetGekkoOnline = TRUE;
 +	sSYNetGekkoOnlineRanked = ranked;
 +	sSYNetGekkoOnlineGames = 0;
@@ -10087,8 +10297,6 @@ index 0000000..3251d32
 +	gSCManagerBackupData.fighter_mask = LBBACKUP_CHARACTER_MASK_ALL;
 +	gSCManagerBackupData.unlock_mask = LBBACKUP_UNLOCK_MASK_ALL;
 +
-+	/* Menus advance the RNG every frame: both sims start them from the session seed. */
-+	syUtilsSetRandomSeed(sSYNetGekkoMetadata.rng_seed);
 +	syNetInputReset();
 +	syNetGekkoMenuPhaseBegin();
 +	port_log("SSB64 NetGekko: online session start local_player=%d ranked=%d\n", port_netplay_local_player(),
@@ -10096,6 +10304,63 @@ index 0000000..3251d32
 +	portSCManagerRequestScene(nSCKindPlayersVS);
 +
 +	return TRUE;
++}
++
++/* mnplayersvs.c, as an online character select opens. The first one of a session starts from the same state and the same
++ * random seed on both PCs. Not earlier: the scene the player comes from still runs one more update after the session
++ * starts, and an offline battle draws random numbers in it. */
++void syNetGekkoOnlineSelectBegin(void)
++{
++	if (sSYNetGekkoOnline == FALSE)
++	{
++		return;
++	}
++#ifdef REGION_REMIX
++	gITRemixExtendedToggles = 0; /* scmanager.c has just put this player's own item switches back */
++#endif
++	if (sSYNetGekkoSelectPending == FALSE)
++	{
++		return; /* a rematch keeps the picks */
++	}
++	sSYNetGekkoSelectPending = FALSE;
++	syNetGekkoForgetLocalState();
++	gSCManagerBattleState = NULL; /* no battle yet; the next one sets it */
++#ifdef REGION_REMIX
++	syNetGekkoRemixMemoriesFromStart(); /* the random knockback draws numbers for each screen it hasn't seen last */
++#endif
++	gSCManagerSceneData.scene_prev = nSCKindNetplay; /* whatever scene the match was found in; the menu checksum has it */
++	syUtilsSetRandomSeed(sSYNetGekkoMetadata.rng_seed); /* menus advance the RNG every frame */
++}
++
++/* scmanager.c, before each scene: after netplay the player gets their own VS settings and picks back. Not while the match
++ * that cleared them is still to come or runs. */
++void syNetGekkoSceneBegin(void)
++{
++#ifdef REGION_REMIX
++	static sb32 is_started;
++
++	if (is_started == FALSE)
++	{
++		is_started = TRUE;
++		syNetGekkoRemixMemoriesFromStart();
++	}
++#endif
++	if ((sSYNetGekkoLocalSaved == FALSE) || (sSYNetGekkoOnline != FALSE) || (sSYNetGekkoIsActive != FALSE) ||
++	    (gSCManagerSceneData.scene_curr == nSCKindVSBattle) || (gSCManagerSceneData.scene_curr == nSCKindVSResults))
++	{
++		return;
++	}
++	gSCManagerTransferBattleState = sSYNetGekkoLocalBattleState;
++#ifdef REGION_REMIX
++	gMNVSModeRemixMode = sSYNetGekkoLocalModes[0];
++	gGMRemixStaminaRule = sSYNetGekkoLocalModes[1];
++	gGMRemixStaminaHP = sSYNetGekkoLocalModes[2];
++	itRemixRestoreExtendedToggles();
++#endif
++	gSCManagerSceneData.gkind = sSYNetGekkoLocalGKinds[0];
++	gSCManagerSceneData.maps_vsmode_gkind = sSYNetGekkoLocalGKinds[1];
++	sSYNetGekkoLocalSaved = FALSE;
++	port_log("SSB64 NetGekko: this player's own VS settings are back\n");
 +}
 +
 +/* A player left (here or on the other machine): end the session. The caller picks the next scene. */
@@ -10108,6 +10373,7 @@ index 0000000..3251d32
 +	port_log("SSB64 NetGekko: online session end reason=%d tick=%u games=%u\n", reason, syNetInputGetTick(),
 +	         sSYNetGekkoOnlineGames);
 +	sSYNetGekkoOnline = FALSE;
++	sSYNetGekkoSelectPending = FALSE;
 +	sSYNetGekkoMenuPhase = FALSE;
 +	sSYNetGekkoIsActive = FALSE;
 +	sSYNetGekkoIsStalled = FALSE;
@@ -10246,7 +10512,9 @@ index 0000000..3251d32
 +	s32 damage[MAXCONTROLLERS] = { 0 };
 +	u32 player;
 +
-+	if (sSYNetGekkoIsActive == FALSE)
++	/* In a menu phase the battle that closes here is not the session's: this player was in an offline one when the online
++	 * session started. Counting it would report a result nobody played and give the first online battle another seed. */
++	if ((sSYNetGekkoIsActive == FALSE) || (sSYNetGekkoMenuPhase != FALSE))
 +	{
 +		return;
 +	}
@@ -10321,6 +10589,18 @@ index 0000000..3251d32
 +	}
 +#endif
 +	return sSYNetGekkoIsActive;
++}
++
++/* Whether settings that only this player's PC knows must not count: in an online session and in every netplay battle, live or
++ * played again. The Remix player panel and some of the port's enhancements ask (they are not in the CONFIG). */
++sb32 syNetGekkoUsesSharedRules(void)
++{
++#ifdef PORT
++	/* also until the next scene: a character select that the session ended in runs one more update */
++	return ((sSYNetGekkoOnline != FALSE) || (sSYNetGekkoLocalSaved != FALSE) || (syNetGekkoIsActive() != FALSE)) ? TRUE : FALSE;
++#else
++	return FALSE;
++#endif
 +}
 +
 +sb32 syNetGekkoIsStalled(void)

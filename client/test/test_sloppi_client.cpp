@@ -123,6 +123,7 @@ int port_netplay_tap_jump_disabled_local(void) { return 0; }
 uint32_t port_netplay_build_id(void) { return 7; }
 uint32_t port_netplay_build_config(const NetplayPick *, int, int, int, int, int, int, uint32_t, uint8_t *, uint32_t) { return 0; }
 int port_netplay_apply_config(const uint8_t *, uint32_t, int) { return 0; }
+uint32_t port_netplay_build_standard_config(const NetplayPick *, int, int, int, int, uint32_t, uint8_t *, uint32_t) { return 0; }
 void port_netplay_begin_match(int, const char *const *, int, uint16_t) {}
 void sloppi_adapter_close(void) {}
 void sloppi_adapter_poll(void) {}

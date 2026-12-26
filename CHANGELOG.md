@@ -1,5 +1,20 @@
 # Changelog
 
+## beta5.1
+A repair for online play. Nothing else is new. It can't play online against beta5: every player needs the same version. Beta5 asks whether you
+want the update, unless you turned CHECK FOR UPDATES off.
+- In beta5, the two games of an online match could play two different fights, because each one used things that only its own player had: other
+  settings, or fighters and a stage left over from an earlier match. The match then ended without a winner. Now both games start alike, whatever
+  each player has played or set before.
+- Quick Play, friend code and tournament sets always use the standard rules, whatever your own Remix settings and stage hazards are. Yours come
+  back after the match. In ROOMS and by Direct IP the host's settings count, as before.
+- The Player Panel (size, knockback, handicap, D-pad map, taunt button and so on), the competitive ruleset, music selection and the flash on a
+  failed Z-cancel don't count online, also not in ROOMS and by Direct IP. Your own settings stay as they are for playing offline.
+- Changed settings in the menu no longer disturb an online match that is running; they count for you afterwards. L (Hazards) on the online
+  stage select no longer changes your saved settings.
+- Rainbow Road: the Chain Chomp's growl could also make the two games go different ways.
+- The VS character select no longer closes the game after browsing most of the fighters.
+
 ## beta5
 The first build made from this repository. It can't play online against beta4: every player needs the same build.
 - The game can update itself. When a newer version is out it asks on the title screen or main menu, and installs it only if you say yes.

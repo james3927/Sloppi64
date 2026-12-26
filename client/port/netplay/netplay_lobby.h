@@ -42,6 +42,9 @@ int port_netplay_stage_kind(int i);
 uint32_t port_netplay_build_config(const struct NetplayPick *picks, int player_count,
                                    int stage_kind, int delay, int rollback_frames, int stocks, int minutes, uint32_t seed,
                                    uint8_t *out, uint32_t cap);
+/* The same with the standard rules instead of this player's own: a match with no host (friend code, a set). */
+uint32_t port_netplay_build_standard_config(const struct NetplayPick *picks, int player_count, int stage_kind,
+                                            int delay, int rollback_frames, uint32_t seed, uint8_t *out, uint32_t cap);
 int port_netplay_apply_config(const uint8_t *cfg, uint32_t len, int player_count);
 void port_netplay_cancel_config(void);
 void port_netplay_begin_match(int local_player, const char *const *addresses, int player_count, uint16_t local_port);
@@ -65,7 +68,7 @@ int port_netplay_tap_jump_disabled_local(void);
 inline uint32_t port_netplay_build_config(const NetplayPick *p1, const NetplayPick *p2, int stage, int delay,
                                           int rollback, uint32_t seed, uint8_t *out, uint32_t cap) {
     const NetplayPick picks[] = {*p1, *p2};
-    return port_netplay_build_config(picks, 2, stage, delay, rollback, 4, 0, seed, out, cap);
+    return port_netplay_build_standard_config(picks, 2, stage, delay, rollback, seed, out, cap);
 }
 inline int port_netplay_apply_config(const uint8_t *cfg, uint32_t len) {
     return port_netplay_apply_config(cfg, len, 2);
@@ -108,6 +111,7 @@ struct LobbyView {
 
 // Rooms receive metadata fields from Sloppi and the same CONFIG suffix as a LAN guest.
 std::vector<uint8_t> shared_settings();
+std::vector<uint8_t> standard_settings();
 bool valid_room_picks(const LobbyView &room);
 bool apply_room_config(const LobbyView &room, uint32_t seed, const std::vector<uint8_t> &settings);
 
