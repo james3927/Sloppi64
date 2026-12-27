@@ -1,0 +1,25 @@
+name: Idea or suggestion
+description: Suggest a change or new feature for Sloppi64
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach logs, crash files (`crash_….dmp`), replays, ROMs, or other players' names or addresses. If you found a security problem, use **Report a vulnerability** on the Security tab or email `admin@analogueone.com` instead.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is your idea?
+      description: Tell us what you would like to see and how it would help.
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Extra details or examples, if helpful.
+    validations:
+      required: false

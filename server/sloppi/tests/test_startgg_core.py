@@ -322,8 +322,9 @@ def test_no_reports_and_late_results(tmp_path):
         for uid, ext in ((a, 1001), (b, 1002)):
             api.save_link(uid, ext, "stub", dict(access_token="mock", expires_at=time.time()+60))
         await api.sync(a, slug=fixture["event"]["slug"], rules=dict(best_of=3, stage_kinds=[6], time_minutes=8))
-        peer = SimpleNamespace(build_id=1)
-        hub = SimpleNamespace(online={a: peer, b: peer}, send=AsyncMock(), leave_queues=lambda uid: None, _pair=AsyncMock())
+        peer = SimpleNamespace(build_id=1, exact_id=1)
+        hub = SimpleNamespace(can_meet=lambda a, b: True, online={a: peer, b: peer}, send=AsyncMock(), leave_queues=lambda uid: None, _pair=AsyncMock(),
+                              outdated=lambda build_id: False)
         play = SetPlay(hub, api)
         msg = dict(type="set_ready", set_id="s1", game_number=1, fkind=0, costume=0)
         assert (await play.message(b, msg))["type"] == "set_waiting"
@@ -360,8 +361,9 @@ def test_warmup_disconnect_between_tournament_games(tmp_path):
             api.save_link(uid, ext, "stub", dict(access_token="mock", expires_at=time.time()+60))
         rules = dict(best_of=3, stage_kinds=[6, 49], time_minutes=8)
         await api.sync(a, slug=fixture["event"]["slug"], rules=rules)
-        peer = SimpleNamespace(build_id=1)
-        hub = SimpleNamespace(online={a: peer, b: peer}, send=AsyncMock(), leave_queues=lambda uid: None, _pair=AsyncMock())
+        peer = SimpleNamespace(build_id=1, exact_id=1)
+        hub = SimpleNamespace(can_meet=lambda a, b: True, online={a: peer, b: peer}, send=AsyncMock(), leave_queues=lambda uid: None, _pair=AsyncMock(),
+                              outdated=lambda build_id: False)
         play = SetPlay(hub, api)
         mid = db.create_match("direct", a, b, 1, 6, "s1", 1)
         for uid in (a, b):

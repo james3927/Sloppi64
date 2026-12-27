@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
+from . import live
 from .config import WEB_COOKIE
 from .db import normalize_region, verify_password
 from .bracket import pool_rounds, pools, set_detail
@@ -70,7 +71,7 @@ FOOTER = (f'<footer><a href="/beta">Get the game</a><a href="/beta#faq">FAQ</a>'
 
 
 def page(title, content, user=None, status=200):
-    account = ('<a href="/matches">My matches</a><a href="/account">My account</a>' if user
+    account = ('<a href="/live">Live</a><a href="/matches">My matches</a><a href="/account">My account</a>' if user
                else '<a href="/beta">Get the game</a><a href="/login">Sign in</a>')
     return HTMLResponse(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -133,10 +134,12 @@ def beta_page(user, contact=""):
          '<a href="/to">Tournament desk</a>. You can follow the bracket and download replays of finished games. '
          "Players join their set in game under TOURNAMENT."),
         ("Can I watch matches live?", "In game, yes: press R on Quick Play to open WHO'S ONLINE, then A on someone who "
-         "is playing. Watching on this website is coming soon, first for tournament organisers."),
+         "is playing. On Windows, from beta6 on, you can also press Watch on the Live page, which opens the game. Don't want to be watched? Turn off "
+         'Let others watch my matches under <a href="/account">My account</a>: then nobody can watch a match that you play in, '
+         "except a tournament match."),
         ("The game went out of sync or crashed.",
          f'To report it, {who} or email <a href="mailto:{CONTACT}">{CONTACT}</a> with roughly when it happened, the characters and stage. If '
-         "Replay uploads were on for that match, add the newest <code>replay_….slrp</code> from <code>%APPDATA%\\BattleShip-Remix</code>. If the game crashes when you reopen it, delete reloc_sizes.cache next to "
+         "you can, add the newest <code>replay_….slrp</code> from <code>%APPDATA%\\BattleShip-Remix\\replays</code> (up to beta5.1: from the folder above it). If the game crashes when you reopen it, delete reloc_sizes.cache next to "
          "Sloppi64.exe."),
         ("I lost my password.", 'Use your recovery code on <a href="/recover">Recover account</a>. No code? Email us.'),
         ("How do I delete my account?", 'At the bottom of <a href="/account">My account</a>. It removes your tag, '
@@ -193,7 +196,7 @@ def auth_form(csrf, *, register=False, organizer=False, pair=False, error="", st
         {'' if register else '<p><a href="/recover">Forgot your password?</a></p>'}</section>""", status=status)
 
 
-RETURN_TO = ("/to", "/pair", "/matches")  # the only places a sign-in sends you back to
+RETURN_TO = ("/to", "/pair", "/matches", "/live")  # the only places a sign-in sends you back to
 
 CONFIRM_FIELD = """<small>Use at least 8 characters.</small>
         <label>Confirm password<input type="password" name="confirm" required maxlength="128" minlength="8"
@@ -280,8 +283,18 @@ def upload_question(user, csrf, what):
         <button name="{kind}" value="on-{user[kind + '_id']}">Yes, turn on {name.lower()}</button></form></section>""", user)
 
 
+def watching_switch(user, csrf):
+    # Both ways act at once: watching is on unless a player says no. Each button has a form and an address of its own that say what will be so
+    # after it, so a second click, a page loaded again or an old tab only does that again.
+    on = user["allow_watching"]
+    buttons = "".join(
+        f'<form action="/account/watching/{word}" method="post">{csrf}<button class="secondary" aria-label="Watching: turn {word}"'
+        f' aria-current="{str(value == on).lower()}">{word.title()}</button></form>' for word, value in (("off", False), ("on", True)))
+    return f'<div class="row"><span>Watching is <strong>{"on" if on else "off"}</strong></span><div class="choice">{buttons}</div></div>'
+
+
 def account_page(user, ratings, link, csrf, message="", status=200, *, deleting=False, has_recovery=False,
-                 uploads=""):
+                 uploads="", watching=""):
     rows = "".join(
         f'<tr><th scope="row">{escape(ladder_label(row["mode"]))}</th><td>{row["rating"]:.0f}</td>'
         f'<td>{row["wins"]}–{row["losses"]}</td></tr>' for row in ratings
@@ -307,6 +320,11 @@ def account_page(user, ratings, link, csrf, message="", status=200, *, deleting=
         {upload_switch(user, "replays")}
         {upload_switch(user, "debug")}</form>
         {notice(uploads, error=status >= 400)}</section></div>
+        <section class="panel"><h2>Let others watch my matches</h2>
+        {watching_switch(user, csrf)}
+        <p>With this off, nobody can watch a match that you play in. One player with it off is enough to hide a match.
+        Tournament matches can always be watched.</p>
+        {notice(watching)}</section>
         <section class="panel"><h2>Recovery code</h2>
         <p>{'You have a recovery code. A new one replaces it.' if has_recovery else
             'No recovery code yet. Get one so a lost password never locks you out.'}</p>
@@ -455,7 +473,7 @@ def bracket_page(event, pool_list, current, rounds, user):
         <p><a href="/to">Back to the desk</a> &nbsp;·&nbsp; <a href="/to/events/{escape(eid)}/replays">Replays</a>
         &nbsp;·&nbsp; <a href="{link}" rel="noopener">Open on start.gg</a></p>
         {tabs}<section class="panel">{body}</section>
-        <p>Pick a set to see its games and replays. Scores update as games finish. Live viewing is coming soon.</p>""",
+        <p>Pick a set to see its games and replays. Scores update as games finish. A game being played is on <a href="/live">Live</a>.</p>""",
         user)
 
 
@@ -473,7 +491,7 @@ def set_page(event, detail, games, replays, user):
         files = " ".join(f'<a href="/to/replays/{escape(r["upload_id"])}" download>Replay ({escape(r["uploader"])})</a>'
                          for r in by_match.get(g["id"], []))
         if g["status"] == "active":
-            files = '<span class="soon">Live view coming soon</span>'
+            files = '<a href="/live">Watch live</a>'
         stage = STAGES.get(g["stage_kind"], "Stage " + str(g["stage_kind"]))
         rows += (f'<tr><td class="game">Game {g["game_number"] or "?"}</td><td class="state">{escape(state)}</td>'
                  f'<td class="winner"><span class="label">Winner </span>{winner}</td><td class="stage">{escape(stage)}</td>'
@@ -623,6 +641,10 @@ def install_web(app: FastAPI):
             <p>Each region has its own rating: only ranked games in that region's Quick Play count.</p>
             <section class="panel">{standings(db.get_leaderboard(mode, 50, region=region), user)}</section>""", user)
 
+    @router.get("/live")
+    async def live_matches(user=Depends(signed_in)):
+        return page("Live matches", live.content(live.matches(hub, db, user["id"])), user)
+
     @router.get("/beta")
     async def beta(request: Request):
         return beta_page(viewer(request), cfg.beta_invite)
@@ -747,17 +769,19 @@ def install_web(app: FastAPI):
         db.revoke_token(session(request))
         return sign_out("/")
 
-    def account_view(request, user, message="", status=200, *, deleting=False, uploads=""):
+    def account_view(request, user, message="", status=200, *, deleting=False, uploads="", watching=""):
         link = api.status(user["id"])
         if link["linked"] and request.query_params.get("linked") == "1" and status == 200:
             message = "Your start.gg account is linked."
         return account_page(user, db.player_ratings(user["id"]), link, csrf_field(session(request)),
-                            message, status, deleting=deleting, has_recovery=db.has_recovery_code(user["id"]), uploads=uploads)
+                            message, status, deleting=deleting, has_recovery=db.has_recovery_code(user["id"]), uploads=uploads,
+                            watching=watching)
 
     @router.get("/account")
     async def account(request: Request, user=Depends(signed_in)):
         # Below the buttons, which stay where they are.
-        return account_view(request, user, uploads="Saved." if request.query_params.get("saved") == "1" else "")
+        return account_view(request, user, uploads="Saved." if request.query_params.get("saved") == "1" else "",
+                            watching="Saved." if request.query_params.get("watching") == "saved" else "")
 
     @router.get("/account/uploads/{what}")
     async def ask_uploads(what: str, request: Request, user=Depends(signed_in)):
@@ -776,6 +800,13 @@ def install_web(app: FastAPI):
             return account_view(request, db.get_user_by_id(user["id"]), status=409, uploads="Nothing was turned on: "
                                 "these settings had changed since you opened the page. This is how they are now.")
         return RedirectResponse("/account?saved=1", status_code=303)
+
+    @router.post("/account/watching/{word}")
+    async def watching(word: str, form=Depends(checked_form), user=Depends(signed_in)):
+        if word not in ("off", "on"):
+            raise HTTPException(404)
+        await hub.set_allow_watching(user["id"], word == "on")
+        return RedirectResponse("/account?watching=saved", status_code=303)
 
     @router.get("/account/startgg/link")
     async def link(request: Request, user=Depends(signed_in)):

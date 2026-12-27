@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import secrets
+import time
 import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -20,11 +21,16 @@ def integer(msg: dict, name: str, low: int, high: int) -> int:
     return value
 
 
+# A game is launched, connects, is measured (6 s at most) and asks for 15 s: no question is open longer than this.
+DECLINE_SECONDS = 40.0
+
+
 @dataclass
 class Room:
     code: str
     capacity: int
     build_id: int
+    exact_id: int  # the host's; Quick Play: the one who waited
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     picks: dict[str, dict] = field(default_factory=dict)
     stage: int = 6
@@ -37,6 +43,7 @@ class Room:
     # "friendly" for Friend Code rooms; "ranked"/"unranked" for a private two-player Quick Play lobby.
     mode: str = "friendly"
     region: str = "global"  # the Quick Play queue the lobby came from; picks the rating ladder
+    started: float = 0.0  # when the last game was launched (time.monotonic)
 
     def snapshot(self) -> dict:
         return dict(room_id=self.id, code=self.code, max_players=self.capacity,
@@ -51,11 +58,12 @@ class Rooms:
         self.hub = hub
         self.by_code: dict[str, Room] = {}
         self.members: dict[str, Room] = {}
+        self.refused_hosts: set[str] = set()  # outdated players who asked to host, until their connection ends
         self.by_match: dict[str, Room] = {}  # Quick Play lobby matches, which use the two-player result path
 
     async def open_quick(self, mode: str, entries: list[QueueEntry]) -> None:
         """Seat a freshly paired Quick Play couple in a private lobby, keeping their queue picks."""
-        room = Room("", 2, entries[0].build_id, mode=mode, region=entries[0].region)
+        room = Room("", 2, entries[0].build_id, entries[0].exact_id, mode=mode, region=entries[0].region)
         for e in entries:
             user = self.hub.online[e.user_id].user
             pick = dict(tag=user["tag"], ready=False, fkind=e.fkind, costume=e.costume,
@@ -77,17 +85,30 @@ class Rooms:
                     raise ValueError("Already in a room.")
                 if self.hub.sets.busy(uid) or uid in self.hub.sets.joined:
                     raise ValueError("Leave the set first.")
+                code = str(msg.get("code", "")).strip().upper()  # room_join's
+                if self.hub.outdated(client.build_id):
+                    if action == "room_join":
+                        await self.tell_host_outdated(code, client)
+                    else:
+                        self.refused_hosts.add(uid)
+                    raise ValueError(self.hub.outdated_message())
                 if action == "room_host":
                     code = client.user["friend_code"].upper()
-                    room = Room(code, integer(msg, "max_players", 2, 4), client.build_id)
+                    room = Room(code, integer(msg, "max_players", 2, 4), client.build_id, client.exact_id)
                     self.by_code[code] = room
                 else:
-                    room = self.by_code.get(str(msg.get("code", "")).strip().upper())
+                    room = self.by_code.get(code)
+                    owner = self.hub.by_code.get(code, "")
+                    if owner in self.refused_hosts:
+                        # An outdated friend was refused the room, so there is none: say why instead.
+                        raise ValueError(self.hub.mismatch_message(client.build_id, self.hub.online[owner].build_id))
                     if not room or room.match_id:
                         raise ValueError("Room is not open.")
                     if room.build_id != client.build_id:
                         raise ValueError(self.hub.mismatch_message(client.build_id, room.build_id,
                                                                    "Room build version mismatch."))
+                    if not self.hub.can_meet(room, client):
+                        raise ValueError("Your Sloppi64 and this room's can't be matched right now.")
                     if len(room.picks) >= room.capacity:
                         raise ValueError("Room is full.")
                 self.hub.leave_queues(uid)
@@ -96,7 +117,10 @@ class Rooms:
             elif not room:
                 raise ValueError("Not in a room.")
             elif action == "room_leave":
-                await self.leave(uid)
+                if room.mode != "friendly" and room.match_id and msg.get("declined") == room.match_id:
+                    await self.decline(uid, room)
+                else:
+                    await self.leave(uid)
                 return
             elif room.match_id:
                 raise ValueError("Match already started.")
@@ -143,6 +167,16 @@ class Rooms:
         except ValueError as exc:
             await self.hub.send(client, dict(type="error", request=action, message=str(exc)))
 
+    async def tell_host_outdated(self, code: str, client) -> None:
+        """A host with a free slot waits for this friend, who is about to be refused."""
+        room = self.by_code.get(code)
+        if not room or room.match_id or len(room.picks) >= room.capacity:
+            return
+        host = self.hub.online.get(next(iter(room.picks)))
+        if host:
+            await self.hub.send(host, dict(type="error",
+                                           message=self.hub.mismatch_message(host.build_id, client.build_id)))
+
     async def broadcast(self, room: Room, launch: dict | None = None, keys: tuple[int, ...] = ()) -> None:
         room.revision += 1
         revision = room.revision
@@ -160,15 +194,16 @@ class Rooms:
 
     async def start(self, room: Room, settings: list[int]) -> None:
         players = list(room.picks)
+        exact_ids = [self.hub.online[uid].exact_id for uid in players]
         if room.mode == "friendly":
             room.match_id = self.hub.db.create_match("friendly", players[0], players[1], room.build_id,
-                                                     room.stage, room_id=room.id, players=players)
+                                                     room.stage, room_id=room.id, players=players, exact_ids=exact_ids)
         else:
             # A plain two-player row, so Ranked rating and the result checks work as for any Quick Play match.
             room.stage = QUICK_STAGES[0] if room.mode == "ranked" else secrets.choice(
                 [p["stage_pick"] for p in room.picks.values()])
             room.match_id = self.hub.db.create_match(room.mode, players[0], players[1], room.build_id, room.stage,
-                                                     region=room.region)
+                                                     region=room.region, exact_ids=exact_ids)
             self.by_match[room.match_id] = room
         self.hub.udp.unregister_session(room.token)  # the last game's relay, kept by quick_finished
         room.token = secrets.randbits(63) or 1
@@ -181,7 +216,9 @@ class Rooms:
         self.hub.spectate.open(room.match_id, players, room.build_id, {
             "mode": room.mode, "stage_kind": room.stage, "rng_seed": launch["rng_seed"], "shared_settings": settings,
             "players": [p["tag"] for p in room.picks.values()],
-            "picks": [{k: p.get(k) for k in ("fkind", "costume", "tap_jump_disabled")} for p in room.picks.values()]})
+            "picks": [{k: p.get(k) for k in ("fkind", "costume", "tap_jump_disabled")} for p in room.picks.values()]},
+            always=False)
+        room.started = time.monotonic()
         await self.broadcast(room, launch, keys)
 
     def reset(self, room: Room, status: str, *, keep_relay: bool = False) -> None:
@@ -211,7 +248,20 @@ class Rooms:
             self.reset(room, "desync" if status == "disputed" else status, keep_relay=True)
             await self.broadcast(room)
 
-    async def leave(self, uid: str) -> None:
+    async def decline(self, uid: str, room: Room) -> None:
+        """A Quick Play player passes on a slow connection: the lobby closes, nothing counts, and the two are not
+        paired again for a while. Once the game has sent anything, or later than the question can be open, it is a
+        player leaving a match like any other."""
+        if time.monotonic() - room.started > DECLINE_SECONDS or self.hub.spectate.has_data(room.match_id):
+            await self.leave(uid)
+            return
+        self.hub.keep_apart(*room.picks)
+        self.hub.db.decline_match(room.match_id)
+        await self.hub.spectate.end(room.match_id, "disconnected")
+        self.reset(room, "declined")
+        await self.leave(uid, reason="declined")
+
+    async def leave(self, uid: str, reason: str = "") -> None:
         room = self.members.get(uid)
         if not room:
             return
@@ -237,7 +287,7 @@ class Rooms:
             peer = self.hub.online.get(member)
             if peer:
                 await self.hub.send(peer, dict(type="room_closed", room_id=room.id,
-                                               reason=("left" if member == uid else "opponent_left") if quick
+                                               reason=("left" if member == uid else reason or "opponent_left") if quick
                                                else "host_left" if host else "left"))
         if not host and room.picks:
             await self.broadcast(room)

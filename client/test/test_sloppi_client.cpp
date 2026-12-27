@@ -132,6 +132,10 @@ int sloppi_adapter_is_relayed(void) { return 0; }
 int sloppi_adapter_state(void) { return 0; }
 const char *sloppi_adapter_address(int) { return ""; }
 int sloppi_adapter_begin_room(const char *, uint16_t, uint64_t, int, int, uint64_t) { return 0; }
+void sloppi_adapter_check_start(int) {}
+void sloppi_adapter_check_stop(void) {}
+int sloppi_adapter_check(int *, int *, int *) { return 0; }
+void sloppi_adapter_check_answer(int) {}
 }
 
 static const std::string kKnownLine = "SSB64 Netplay: DESYNC at frame 200 (local 0011aabb remote 2233ccdd)\n";
@@ -143,9 +147,11 @@ std::vector<uint8_t> shared_settings() { return {}; }
 bool match_costumes(const NetplayPick *, int, uint8_t *) { return true; }
 namespace telemetry {
 json Report(const std::string &, uint32_t, uint32_t, uint32_t) { return json::object(); }
-std::filesystem::path WriteReplay(const std::filesystem::path &, const std::string &id) { // a replay without one input
-    const auto path = folder / ("replay_" + id + ".slrp");
-    std::ofstream(path, std::ios::binary) << TestReplay(TestReplayStart(2), "");
+static int kept = 0; // matches that stayed on this PC. Each one's file has its number at the place of the first input
+std::filesystem::path WriteReplay(const std::filesystem::path &into) {
+    std::filesystem::create_directories(into);
+    const auto path = into / ("replay_" + std::to_string(++kept) + ".slrp");
+    std::ofstream(path, std::ios::binary) << TestReplay(TestReplayStart(2), "KEPT" + std::to_string(1000 + kept % 9000)); // 8 bytes: one step of two players
     return path;
 }
 static std::string log; // the game's
@@ -369,7 +375,7 @@ static void Start() {
 static void Fresh(const char *name) {
     test = name;
     std::error_code ec;
-    for (const auto &file : std::filesystem::directory_iterator(folder)) std::filesystem::remove(file, ec);
+    for (const auto &file : std::filesystem::directory_iterator(folder)) std::filesystem::remove_all(file, ec);
     Registry(true);
     for (const char *what : {sloppi::kRefusals, sloppi::kSignedOut}) sloppi::ForgetNotes(kRefusalNote, NoteName(what), "");
     Start();
@@ -450,6 +456,122 @@ static std::shared_ptr<Call> NextUpload(const char *kind, bool replays = true, b
     return NextPost(kind);
 }
 static void Leaderboard() { Answer(Next("GET", "/v1/leaderboard?mode=unranked&region=global&limit=20"), 200, "{\"entries\":[]}"); }
+
+// ---------------------------------------------------------------------------------------------------------------- watching
+// "Let others watch my matches": the server keeps it, the game shows what the server said and sends what the player presses.
+static std::string Watch() { return sloppi_client_watch_text(); } // the menu draws the row
+static std::string Watches(const char *code, bool allow) {
+    json user = json::parse(User(code, false, false));
+    user["allow_watching"] = allow;
+    return user.dump();
+}
+// The row comes onto the screen, and the game asks what counts now.
+static void Look(const std::string &answer) {
+    sloppi_client_hide_uploads();
+    Watch();
+    Answer(Next("GET", "/v1/me"), 200, answer);
+    Quiet();
+}
+static std::shared_ptr<Call> NextWatch(bool allow, const char *token = kTokenA) {
+    auto call = Next("PATCH", "/v1/me/watching");
+    Expect(json::parse(call->body) == json{{"allow_watching", allow}}, "wrong change: " + call->body);
+    Expect(call->token == token, "a change under another session");
+    return call;
+}
+
+static void Watching() {
+    Fresh("watching: signed out, and a server that does not have the setting");
+    Expect(Watch() == "SIGN IN" && !sloppi_client_press_watch(), "signed out");
+    Quiet();
+    SignInAs("ALPHA#1", kTokenA, false, false);
+    Look(User("ALPHA#1", false, false));
+    Expect(Watch() == "NOT YET", "an old server: " + Watch());
+    Expect(!sloppi_client_press_watch(), "a press on NOT YET changed something");
+    Answer(Next("GET", "/v1/me"), 200, User("ALPHA#1", false, false)); // it only asks again
+    Quiet();
+    Turn(kReplay, true); // uploads are as before
+    Answer(NextChange(kR, true), 200, User("ALPHA#1", true, false));
+    Quiet();
+    Expect(Is(kReplay) == 1, "uploads with an old server");
+    Stop();
+
+    Fresh("watching: off and on again, and quick presses");
+    SignInAs("ALPHA#1", kTokenA, false, false);
+    Look(Watches("ALPHA#1", true));
+    Expect(Watch() == "ON", "not on: " + Watch());
+    Expect(sloppi_client_press_watch() == 1, "the row does not work");
+    Expect(Watch() == "SENDING" && !sloppi_client_press_watch(), "a second press while the first is on its way");
+    Answer(NextWatch(false), 200, Watches("ALPHA#1", false));
+    Quiet();
+    Expect(Watch() == "OFF", "not off: " + Watch());
+    SloppiClient::look_ms = 60000; // nobody has had the time to read OFF
+    Expect(!sloppi_client_press_watch() && Watch() == "OFF", "on again at once");
+    Quiet();
+    SloppiClient::look_ms = 0;
+    Expect(sloppi_client_press_watch() == 1, "it can't be turned on again");
+    Answer(NextWatch(true), 200, Watches("ALPHA#1", true));
+    Quiet();
+    Expect(Watch() == "ON", "not on again");
+    Command again{CmdKind::RefreshMe}; // changed on the website, and heard after the row was drawn
+    again.i1 = 1;
+    Client().Enqueue(std::move(again));
+    Answer(Next("GET", "/v1/me"), 200, Watches("ALPHA#1", false));
+    Quiet();
+    Expect(!sloppi_client_press_watch(), "a press changed what the screen did not say");
+    Quiet();
+    Expect(Watch() == "OFF", "the new answer does not show");
+    Stop();
+
+    Fresh("watching: a change that the server does not confirm");
+    SignInAs("ALPHA#1", kTokenA, false, false);
+    Look(Watches("ALPHA#1", true));
+    Watch();
+    sloppi_client_press_watch();
+    Answer(NextWatch(false), 0); // no answer: it may or may not have arrived
+    auto asked = Next("GET", "/v1/me");
+    Expect(Watch() == "CHECKING", "it shows what nobody knows: " + Watch());
+    Expect(std::string(sloppi_client_watch_help()).find("DID NOT GO THROUGH") != std::string::npos, "the player is not told");
+    Answer(asked, 500);
+    Quiet();
+    Expect(Watch() == "CHECKING" && !sloppi_client_press_watch(), "it shows what nobody knows");
+    Answer(Next("GET", "/v1/me"), 200, Watches("ALPHA#1", true));
+    Quiet();
+    Expect(Watch() == "ON" && sloppi_client_press_watch() == 1, "no second try");
+    Answer(NextWatch(false), 200, Watches("BRAVO#2", false)); // about another account
+    Answer(Next("GET", "/v1/me"), 200, Watches("ALPHA#1", false));
+    Quiet();
+    Expect(Watch() == "OFF", "what the server says does not show");
+    sloppi_client_press_watch();
+    Answer(NextWatch(true), 401);
+    Quiet();
+    Expect(Watch() == "SIGN IN", "a session that has ended stays signed in");
+    Stop();
+
+    Fresh("watching: another account signs in while a change is on its way");
+    SignInAs("ALPHA#1", kTokenA, false, false);
+    Look(Watches("ALPHA#1", true));
+    Watch();
+    sloppi_client_press_watch();
+    auto old = NextWatch(false);
+    sloppi_client_logout();
+    Expect(Watch() == "SIGN IN", "still ALPHA's: " + Watch());
+    LogIn("BRAVO#2");
+    Answer(old, 200, Watches("ALPHA#1", false));
+    Answer(Next("POST", "/v1/auth/logout"), 200);
+    Answer(Next("POST", "/v1/auth/login"), 200, Session("BRAVO#2", kTokenB, false, false));
+    Answer(Next("GET", "/v1/me"), 200, Watches("BRAVO#2", true));
+    Quiet();
+    Look(Watches("BRAVO#2", true));
+    Expect(Watch() == "ON", "ALPHA's answer counts for BRAVO: " + Watch());
+    // And one that has not left the game yet when its session ends is not sent.
+    sloppi_client_fetch_leaderboard("unranked");
+    auto busy = Next("GET", "/v1/leaderboard?mode=unranked&region=global&limit=20");
+    Expect(sloppi_client_press_watch() == 1, "the row does not work for BRAVO");
+    sloppi_client_logout();
+    Answer(busy, 200, "{\"entries\":[]}");
+    Answer(Next("POST", "/v1/auth/logout"), 200);
+    Stop();
+}
 
 // ---------------------------------------------------------------------------------------------------------------- consent
 static void OldAnswers() {
@@ -571,6 +693,57 @@ static void Uploads() {
     Leaderboard(); // and no upload, although the setting is on
     Quiet();
     Expect(Is(kReplay) == 1, "not on again");
+    Stop();
+}
+
+// Every match stays on this PC. That sends nothing: not now, not when uploads are turned on later, and not after a new start.
+static void KeptButNotSent() {
+    Fresh("a match that was played while uploads were off stays here and is never sent");
+    using netplay::telemetry::kept;
+    const int before = kept;
+    const auto file = [&](int n) { return folder / "replays" / ("replay_" + std::to_string(before + n) + ".slrp"); };
+    const auto number = [&](int n) { return "KEPT" + std::to_string(1000 + (before + n) % 9000); };
+    SignInAs("ALPHA#1", kTokenA, false, false);
+    EndMatch("m-off", true);
+    Answer(ResultThen("m-off"), 200);
+    Leaderboard();
+    Quiet(); // no upload
+    Expect(kept == before + 1 && std::filesystem::exists(file(1)), "the match is not kept");
+    // A rematch, and a match by Direct IP: the server knows neither.
+    const int32_t stocks[4] = {1, 0}, damage[4] = {};
+    sloppi_client_on_match_start();
+    sloppi_client_on_match_end(0, 100, 0x1234, 2, stocks, damage, 0);
+    Quiet();
+    Expect(kept == before + 2 && std::filesystem::exists(file(2)), "a match that the server doesn't know is not kept");
+
+    test = "turned on while a match is running: that match is not sent either";
+    StartMatch("m-between");
+    Turn(kReplay, true);
+    Answer(NextChange(kR, true), 200, User("ALPHA#1", true, false));
+    Quiet(); // nothing of the matches before
+    Expect(Is(kReplay) == 1, "not on");
+    EndMatch("m-between", false);
+    Answer(ResultThen("m-between"), 200);
+    Leaderboard();
+    Quiet();
+
+    test = "only the match that was played while uploads were on is sent";
+    EndMatch("m-on", false);
+    Answer(ResultThen("m-on"), 200);
+    Leaderboard();
+    auto upload = NextUpload("replay", true, false);
+    Expect(upload->body.find(number(4)) != std::string::npos && upload->body.find("m-on") != std::string::npos, "not the match that was just played");
+    for (int n = 1; n <= 3; ++n) Expect(upload->body.find(number(n)) == std::string::npos, "an earlier match is sent");
+    Answer(upload, 200);
+    Quiet();
+
+    test = "after a new start the kept matches are still not sent";
+    Stop();
+    Start();
+    Answer(Next("GET", "/v1/me"), 200, User("ALPHA#1", true, false));
+    Quiet();
+    for (int n = 1; n <= 4; ++n) Expect(std::filesystem::exists(file(n)), "a kept match is gone");
+    Expect(kept == before + 4, "a match too many");
     Stop();
 }
 
@@ -1234,7 +1407,7 @@ struct NoSaving {
 };
 static bool Leftovers() {
     for (const auto &file : std::filesystem::directory_iterator(folder))
-        if (file.path().filename() != "sloppi_auth.json" && file.path().filename() != "sloppi_auth.json.lock") return true;
+        if (file.path().filename() != "sloppi_auth.json" && file.path().filename() != "sloppi_auth.json.lock" && file.path().filename() != "replays") return true;
     return false;
 }
 static void RetryNow() { // if the client means to try again at all
@@ -5397,6 +5570,9 @@ static int WithServer() {
         else if (what == "log in") sloppi_client_login(asked["code"].get<std::string>().c_str(), asked["password"].get<std::string>().c_str());
         else if (what == "log out") sloppi_client_logout();
         else if (what == "press") says["counts"] = sloppi_client_upload_text(asked["k"]) && sloppi_client_press_upload(asked["k"]);
+        else if (what == "watch") says["watch"] = sloppi_client_watch_text(); // the menu draws the row
+        else if (what == "press watch") says["counts"] = sloppi_client_press_watch() != 0;
+        else if (what == "leave page") sloppi_client_hide_uploads();
         else if (what == "pair") Client().HandleWsMessage(json{{"type", "match_paired"}, {"mode", "direct"}, {"match_id", asked["match"]}, {"opponent", "BRAVO#2"}}.dump());
         else if (what == "play") StartMatch(asked["match"].get<std::string>().c_str());
         else if (what == "finish") EndMatch(asked["match"].get<std::string>().c_str(), asked["desync"]);
@@ -5439,6 +5615,7 @@ int main(int argc, char **argv) {
         OldAnswers();
         Repeats();
         Uploads();
+        KeptButNotSent();
         AskedBeforeEachUpload();
         ConsentAlone();
         DuringAnUpload();
@@ -5448,6 +5625,7 @@ int main(int argc, char **argv) {
         Sessions();
         Refusals();
         AnyOrder();
+        Watching();
     }
     if (part.empty() || part == "saving") {
         SavedSignIn();

@@ -109,8 +109,14 @@ extern "C" void *sloppi_brand_sprite(int which) {
         case SLOPPI_BRAND_BRACKET:
             b = build(kSloppiBrandBracket, SLOPPI_BRAND_BRACKET_W, SLOPPI_BRAND_BRACKET_H);
             break;
-        default:
+        case SLOPPI_BRAND_BRACKET_DARK:
             b = build(kSloppiBrandBracketDark, SLOPPI_BRAND_BRACKET_DARK_W, SLOPPI_BRAND_BRACKET_DARK_H);
+            break;
+        case SLOPPI_BRAND_REPLAY:
+            b = build(kSloppiBrandReplay, SLOPPI_BRAND_REPLAY_W, SLOPPI_BRAND_REPLAY_H);
+            break;
+        default:
+            b = build(kSloppiBrandReplayDark, SLOPPI_BRAND_REPLAY_DARK_W, SLOPPI_BRAND_REPLAY_DARK_H);
             break;
         }
         if (!b.sprite) return nullptr;

@@ -3,10 +3,10 @@
 # Sloppi64
 
 Sloppi64 is a Windows PC port of **Smash Remix 2.0.1** with online play built in: rollback netcode, ranked matchmaking,
-rooms and tournaments. It is in **beta**.
+rooms and tournaments. It is in **beta**. There is also a first version for **Linux, as an experiment**.
 
-You need your own Smash Remix 2.0.1 ROM. Neither this repository nor the game's download contains a ROM, or graphics, sound,
-models, animations or levels from one. The program is built from decompiled game code:
+You need your own ROM: the original Super Smash Bros. for the N64 (US version) or Smash Remix 2.0.1. Either gives you the same
+game. Neither this repository nor the game's download contains a ROM, or graphics, sound, models, animations or levels from one. The program is built from decompiled game code:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) says what that means.
 
 ## What is in this repository
@@ -15,8 +15,9 @@ models, animations or levels from one. The program is built from decompiled game
 | --- | --- | --- |
 | `server/sloppi` | The online service and website: accounts, Quick Play, ratings, relay, tournaments (Python) | Yes |
 | `server/rooms` | Set-up for the ROOMS server, which is Jay-Day's lobby server (Go) | Yes; a script downloads its source |
-| `game` | Our changes to the game, our C versions of Smash Remix's routines, and the script that builds `Sloppi64.exe` | Yes, on Windows |
+| `game` | Our changes to the game, our C versions of Smash Remix's routines, and the script that builds `Sloppi64.exe` | Yes, on Windows; on Linux as an experiment |
 | `client` | The game's online code: server client, lobby, netcode glue, raphnet adapter input, vendored RMG-K netcode (C++) | Yes: built into the game, and its tests build alone |
+| `viewer` | The replay page: the page itself, the changes that turn the game into an engine for the browser, and their tests | Yes, with Emscripten |
 | `docs` | Playing, building, running a server, the Quick Play protocol | |
 | `scripts` | The check that keeps personal data, secrets and ROM content out | Yes |
 | `brand` | The Sloppi64 logo and icon | |
@@ -33,10 +34,13 @@ applies our changes and builds the game. It needs no ROM: you choose yours the f
 - A relay when two players can't connect directly.
 - **WHO'S ONLINE**, and watching a live match in the game.
 - **Tournaments** through start.gg: import an event, play your set in the game, results reported for you.
+- **REPLAYS:** your own online matches in your web browser, played again by the game itself, with other cameras, hit boxes and bookmarks.
 - Website with leaderboards, match history, and replays if you turn uploads on.
 - raphnet N64 adapters are detected and read directly.
-- First-run set-up that checks your ROM and builds the game files from it.
-- The game can update itself: it asks first, and refuses updates that aren't signed with one of our keys.
+- First-run set-up that checks your ROM and builds the game files from it. With the original ROM it also needs the Smash Remix team's patch, and
+  offers to download it from their page on GitHub.
+- On Windows the game can update itself: it asks first, and refuses updates that aren't signed with one of our keys. On Linux it only says
+  that a newer version is out.
 
 How it was checked: beta4 passed all 21 suites of the project's own regression run (online
 matches, hits in 2- to 4-player games, relay, rooms, spectating, first run, start-up). On Dream Land 1v1, 1,171 of
@@ -44,14 +48,18 @@ matches, hits in 2- to 4-player games, relay, rooms, spectating, first run, star
 of this repository.
 
 ### Not tested yet
+- The replay page in other browsers than Chrome.
+- The Linux version on a real PC, with a screen, sound and a controller. So far it ran on a server with a virtual screen.
 - Two players on two different home networks. Online tests so far ran two copies on one PC.
 - A clean PC with no developer tools installed.
+- The Smash Remix team's patch downloaded from GitHub at the first start. The tests used a stand-in server on the same PC.
 - An update downloaded from GitHub. The tests used a stand-in server on the same PC, and no clean PC's antivirus.
 - A real raphnet adapter with the latest R button fix (tested with simulated input only).
 - Stages other than Dream Land, and modes other than 1v1, compared with the console.
 
 ### Not in this build
-- Playing against RMG-K or other emulator players: parked, coming soon.
+- Playing against people on RMG-K or another emulator. You can't do that in this version. Play against RMG-K is planned for later, with no
+  date and no promise.
 - Watching matches on the website.
 
 ## Play

@@ -1,0 +1,1857 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4d735c1..92ecf8b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -177,6 +177,15 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Android")
+     set(USE_OPENGLES ON CACHE BOOL "" FORCE)
+ endif()
+ 
++# Emscripten/WASM: GLES3 -> WebGL2, no runtime function hooking (no JIT in
++# WASM), no shader transpiler (glslang/SPIRV-Cross bulk; the GLES shader
++# path doesn't need it).
++if (EMSCRIPTEN)
++    set(USE_OPENGLES ON CACHE BOOL "" FORCE)
++    set(DISABLE_SCRIPTING ON CACHE BOOL "" FORCE)
++    set(LUS_ENABLE_POSTPROCESS_TRANSPILER OFF CACHE BOOL "" FORCE)
++endif()
++
+ # Build Torch as the original standalone sidecar executable on desktop.
+ # Android ships Torch as a SHARED library (libtorch_runner.so) inside the
+ # APK so the first-run UI can extract the user's ROM on-device via JNI —
+@@ -663,6 +672,17 @@ if(BATTLESHIP_UWP)
+     list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/port_window_icon\\.cpp$")
+     list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/first_run\\.cpp$")
+ endif()
++if (EMSCRIPTEN)
++    # renderdoc_app.h has no Emscripten platform branch (graphics debugger,
++    # meaningless in a browser).
++    list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/renderdoc_trigger\\.cpp$")
++    # Same network-dependent feature drops as Android (no curl, no discord),
++    # plus the JNI torch bridge which is Android-only anyway.
++    list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/android_torch_bridge\\.cpp$")
++    list(FILTER SSB64_SRC_PORT EXCLUDE REGEX
++        "port/enhancements/(Updater|DiscordRichPresence|ShaderDownloader)\\.cpp$")
++    list(FILTER SSB64_SRC_PORT EXCLUDE REGEX "port/port_window_icon\\.cpp$")
++endif()
+ # Treat the generated icon header as a source so CMake schedules it ahead
+ # of any port TU compilation (port_window_icon.cpp #includes it).
+ if (NOT CMAKE_SYSTEM_NAME STREQUAL "Android" AND NOT BATTLESHIP_UWP
+@@ -901,7 +921,7 @@ if (NOT MSVC)
+     # clang-cl does both by default, so the Windows release is built that way. The decomp reads floats as ints and lets
+     # integers overflow; without these, a Linux program could calculate a fight differently than a Windows one.
+     target_compile_options(ssb64_game PRIVATE -fno-strict-aliasing -fwrapv)
+-    if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86|x86)$")
++    if (NOT EMSCRIPTEN AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86|x86)$")
+         target_compile_options(ssb64_game PRIVATE -msse2 -mfpmath=sse)
+     endif()
+ elseif (CMAKE_C_COMPILER_ID MATCHES "Clang")
+@@ -994,7 +1014,7 @@ endif()
+ # Fetch Discord RPC (desktop only — Android drops Discord Rich Presence
+ # along with the rest of the network-dependent features).
+ ################################################################################
+-if (NOT CMAKE_SYSTEM_NAME STREQUAL "Android" AND NOT BATTLESHIP_UWP AND NOT SRD_NO_NET
++if (NOT CMAKE_SYSTEM_NAME STREQUAL "Android" AND NOT EMSCRIPTEN AND NOT BATTLESHIP_UWP AND NOT SRD_NO_NET
+     AND NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" AND NOT CMAKE_SYSTEM_NAME STREQUAL "PS5")
+     # discord-rpc v3.4.0's CMakeLists declares cmake_minimum_required(VERSION 2.x),
+     # which CMake 3.30+ refuses to honor. Force a baseline policy version for the
+@@ -1141,6 +1161,37 @@ endif()
+ if (CMAKE_SYSTEM_NAME STREQUAL "Android")
+     add_dependencies(${PROJECT_NAME} libultraship)
+     target_link_libraries(${PROJECT_NAME} PRIVATE libultraship)
++elseif (EMSCRIPTEN)
++    # The replay page brings the assets from the player's own install, so Torch is not built here.
++    add_dependencies(${PROJECT_NAME} libultraship)
++    target_link_libraries(${PROJECT_NAME} PRIVATE libultraship)
++
++    # Emits a .js and a .wasm; the page is viewer/page.
++    # ASYNCIFY powers the N64-thread fibers (port/coroutine_emscripten.cpp)
++    # and lets the game keep its blocking main loop (SDL_Delay -> browser).
++    target_link_options(${PROJECT_NAME} PRIVATE
++        -sASYNCIFY=1
++        -sASYNCIFY_STACK_SIZE=131072
++        -sASYNCIFY_IMPORTS=viewer_sleep
++        # Our C files hold functions with a result behind pointers without one, and the like. A PC doesn't mind; WebAssembly would stop.
++        -sEMULATE_FUNCTION_POINTER_CASTS=1
++        "-sBINARYEN_EXTRA_PASSES=--pass-arg=max-func-params@32"
++        -sFULL_ES3=1
++        -sMIN_WEBGL_VERSION=2
++        -sMAX_WEBGL_VERSION=2
++        -sGL_ENABLE_GET_PROC_ADDRESS=1
++        -sALLOW_MEMORY_GROWTH=1
++        # The drawing code knows the N64's addresses by their size: below 0x10000000. No pointer of this program may be there.
++        -sGLOBAL_BASE=268435456
++        -sINITIAL_MEMORY=536870912
++        -sSTACK_SIZE=8388608
++        -sFORCE_FILESYSTEM=1
++        -sEXPORTED_RUNTIME_METHODS=FS,callMain,ENV,HEAPU8
++        -sINVOKE_RUN=0
++        -sEXIT_RUNTIME=0
++        --profiling-funcs # function names, so that a fault can be read
++        -Wl,--fatal-warnings # WebAssembly stops the game when a caller and a function disagree about its type
++    )
+ elseif(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+     # SDL2/glad come from the devkitPro portlibs. libultraship's switch.cmake
+     # only exposes those includes to ImGui (PRIVATE), so port/ TUs that pull
+@@ -1255,9 +1306,19 @@ if(SRD_TWINS)
+             endif()
+         endforeach()
+     endforeach()
+-    foreach(_srd_fn ${SRD_OVERRIDES})
+-        target_compile_definitions(ssb64_game PRIVATE SRD_OVERRIDE_${_srd_fn}=1)
+-    endforeach()
++    if(EMSCRIPTEN)
++        # emcc expands response files before it starts clang: ~1000 -D flags exceed Windows' 32 KB command line.
++        set(_srd_defs "")
++        foreach(_srd_fn ${SRD_OVERRIDES})
++            string(APPEND _srd_defs "#define SRD_OVERRIDE_${_srd_fn} 1\n")
++        endforeach()
++        file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/srd_override_defs.h" CONTENT "${_srd_defs}" @ONLY)
++        target_compile_options(ssb64_game PRIVATE "SHELL:-include ${CMAKE_BINARY_DIR}/srd_override_defs.h")
++    else()
++        foreach(_srd_fn ${SRD_OVERRIDES})
++            target_compile_definitions(ssb64_game PRIVATE SRD_OVERRIDE_${_srd_fn}=1)
++        endforeach()
++    endif()
+     if(MSVC)
+         set(_srd_twin_opts "/FI${SRD_ROOT}/pc/bind/overrides.h" "/I${SRD_ROOT}/pc/include")
+         if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+@@ -1416,6 +1477,9 @@ if (NOT CMAKE_SYSTEM_NAME STREQUAL "Android" AND NOT CMAKE_SYSTEM_NAME STREQUAL
+         COMMENT "Packaging Fast3D shaders into f3d.o2r"
+     )
+ 
++    if(NOT EMSCRIPTEN) # a browser does not read ROMs
++        set(SSB64_COPY_TORCH COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TORCH_EXECUTABLE} $<TARGET_FILE_DIR:${PROJECT_NAME}>/${TORCH_SIDECAR_NAME})
++    endif()
+     add_dependencies(${PROJECT_NAME} GenerateF3DO2R)
+     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+         COMMAND ${CMAKE_COMMAND} -E make_directory
+@@ -1440,9 +1504,7 @@ if (NOT CMAKE_SYSTEM_NAME STREQUAL "Android" AND NOT CMAKE_SYSTEM_NAME STREQUAL
+         COMMAND ${CMAKE_COMMAND} -E copy_directory
+             ${CMAKE_SOURCE_DIR}/yamls/${SSB64_VERSION}
+             $<TARGET_FILE_DIR:${PROJECT_NAME}>/yamls/${SSB64_VERSION}
+-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-            ${TORCH_EXECUTABLE}
+-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/${TORCH_SIDECAR_NAME}
++        ${SSB64_COPY_TORCH}
+         # CSS stage asset PNGs (final_destination_background.png, etc.) are
+         # copied in a separate POST_BUILD step added by the DeriveStageAssets
+         # block further below, after SSB64_BASEROM is resolved.
+@@ -1841,6 +1903,9 @@ if(SRD_NETPLAY)
+     FetchContent_MakeAvailable(gekkonet)
+     set(BUILD_SHARED_LIBS ${SRD_NETPLAY_SAVED_SHARED})
+     target_compile_definitions(${PROJECT_NAME} PRIVATE SRD_NETPLAY=1)
++    if(EMSCRIPTEN AND SLOPPI_SIM_BUILD_ID) # the release that this browser engine calculates like: port/netplay/build_id.h
++        set_property(SOURCE port/netplay/netplay_gekko.cpp APPEND PROPERTY COMPILE_DEFINITIONS SLOPPI_SIM_BUILD_ID=${SLOPPI_SIM_BUILD_ID})
++    endif()
+     # The start-up update check. Release builds pass both from version.json; 0 never checks.
+     set(SLOPPI_RELEASE 0 CACHE STRING "Release number, one higher each release")
+     set(SLOPPI_VERSION "dev" CACHE STRING "Version name shown to players")
+@@ -1850,8 +1915,10 @@ if(SRD_NETPLAY)
+         "SLOPPI_RELEASE=${SLOPPI_RELEASE};SLOPPI_VERSION=\"${SLOPPI_VERSION}\";SLOPPI_UPDATE_KEYS=\"${SLOPPI_UPDATE_KEYS}\"$<$<BOOL:${SLOPPI_UPDATE_TEST}>:;SLOPPI_UPDATE_TEST=1>")
+     set_source_files_properties(port/enhancements/SloppiInstall.cpp PROPERTIES COMPILE_DEFINITIONS
+         "$<$<BOOL:${SLOPPI_UPDATE_TEST}>:SLOPPI_UPDATE_TEST=1>")
+-    find_package(libzip REQUIRED)
+-    target_link_libraries(${PROJECT_NAME} PRIVATE libzip::zip)
++    if(NOT EMSCRIPTEN) # there it is built from source, and part of libultraship
++        find_package(libzip REQUIRED)
++        target_link_libraries(${PROJECT_NAME} PRIVATE libzip::zip)
++    endif()
+     target_link_libraries(${PROJECT_NAME} PRIVATE GekkoNet)
+     if(WIN32)
+         target_compile_definitions(GekkoNet PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+diff --git a/decomp/include/PR/os.h b/decomp/include/PR/os.h
+--- a/decomp/include/PR/os.h
++++ b/decomp/include/PR/os.h
+@@ -898,7 +898,9 @@ extern "C"
+ 
+ 	/* Address translation routines and macros */
+ 
+-#ifdef PORT
++#ifdef SLOPPI_VIEWER
++	extern __UINTPTR_TYPE__ osVirtualToPhysical(void*); /* what os_vm.cpp gives back: as wide as a pointer, here 32 bits */
++#elif defined(PORT)
+ 	extern u64 osVirtualToPhysical(void*);
+ #else
+ 	extern u32 osVirtualToPhysical(void*);
+diff --git a/decomp/src/sys/netreplay.c b/decomp/src/sys/netreplay.c
+index 1da98c4..307e4b9 100644
+--- a/decomp/src/sys/netreplay.c
++++ b/decomp/src/sys/netreplay.c
+@@ -956,6 +956,9 @@ void syNetReplayRollbackStartVSSession(void)
+ 	{
+ 		syNetReplayRollbackParseEnv();
+ 	}
++#ifdef SLOPPI_VIEWER
++	sSYNetReplayRBForceN = 0; /* the replay page plays by the rules of online matches, without rollbacks */
++#endif
+ 	sSYNetReplayRBForceActive = FALSE;
+ 
+ 	if (sSYNetReplayRBForceN < 0)
+@@ -987,10 +990,12 @@ void syNetReplayRollbackReport(void)
+ 
+ void syNetReplayRollbackPreDraw(void)
+ {
++#ifndef SLOPPI_VIEWER
+ 	if (sSYNetReplayRBForceActive != FALSE)
+ 	{
+ 		syNetRollbackCapturePreDraw();
+ 	}
++#endif
+ }
+ 
+ static void syNetReplayRollbackDesync(const char *what, u32 tick)
+@@ -1062,6 +1067,14 @@ void syNetReplayRollbackTickBoundary(void)
+ 	{
+ 		return;
+ 	}
++#ifdef SLOPPI_VIEWER
++	{
++		extern void syNetViewerStarted(void);
++
++		syNetViewerStarted(); /* the page keeps places itself */
++		return;
++	}
++#endif
+ 	tick = (s32)syNetInputGetTick();
+ 
+ 	if (syNetRollbackSave(tick) != FALSE)
+diff --git a/decomp/src/sys/netrollback.c b/decomp/src/sys/netrollback.c
+index 89a2da9..15ce0f8 100644
+--- a/decomp/src/sys/netrollback.c
++++ b/decomp/src/sys/netrollback.c
+@@ -1126,6 +1126,48 @@ sb32 syNetRollbackLoad(s32 key)
+ 	return TRUE;
+ }
+ 
++#ifdef SLOPPI_VIEWER
++/* ------------------------------------------------------------------------ */
++/* the replay page's places                                                  */
++
++/* port/coroutine_emscripten.cpp: the game's own threads (the countdown, a fighter's entry). In a browser their stacks are ordinary memory, so a
++ * place can hold them, and there is no need to wait for GO. */
++extern void *port_coroutine_keep(void *old);
++extern void port_coroutine_back(const void *kept);
++
++static SYNetRBEntry sSYNetRBKept[SYNETRB_KEPT];
++static void *sSYNetRBKeptThreads[SYNETRB_KEPT];
++
++u32 syNetRollbackKeep(s32 place)
++{
++	SYNetRBEntry *e = &sSYNetRBKept[place];
++
++	syNetRollbackCapture(e);
++	e->valid = TRUE;
++	sSYNetRBKeptThreads[place] = port_coroutine_keep(sSYNetRBKeptThreads[place]);
++
++	return (u32)e->len;
++}
++
++sb32 syNetRollbackBack(s32 place)
++{
++	SYNetRBEntry ring = sSYNetRBRing[0];
++	sb32 is_loaded;
++
++	if (sSYNetRBKept[place].valid == FALSE)
++	{
++		return FALSE;
++	}
++	sSYNetRBRing[0] = sSYNetRBKept[place];
++	sSYNetRBRing[0].key = 0;
++	is_loaded = syNetRollbackLoad(0);
++	sSYNetRBRing[0] = ring;
++	port_coroutine_back(sSYNetRBKeptThreads[place]);
++
++	return is_loaded;
++}
++#endif
++
+ /* ------------------------------------------------------------------------ */
+ /* hashing                                                                   */
+ 
+diff --git a/decomp/src/sys/netrollback.h b/decomp/src/sys/netrollback.h
+index 7d9369d..cd21633 100644
+--- a/decomp/src/sys/netrollback.h
++++ b/decomp/src/sys/netrollback.h
+@@ -65,6 +65,13 @@ extern sb32 syNetRollbackSnapColumnEnabled(void);
+ extern void syNetRollbackEnableSnapColumn(void);
+ extern u32 syNetRollbackSnapColumn(void);
+ 
++#ifdef SLOPPI_VIEWER
++/* Replay page (viewer.c): places in a match that stay until they are replaced, also far apart and before GO. */
++#define SYNETRB_KEPT 256
++extern u32 syNetRollbackKeep(s32 place);
++extern sb32 syNetRollbackBack(s32 place);
++#endif
++
+ /* Counters for logs. */
+ extern u32 syNetRollbackCountLoads(void);
+ extern u32 syNetRollbackCountSaves(void);
+diff --git a/decomp/src/sys/rb_audio.c b/decomp/src/sys/rb_audio.c
+index ef27c33..c40673b 100644
+--- a/decomp/src/sys/rb_audio.c
++++ b/decomp/src/sys/rb_audio.c
+@@ -135,6 +135,38 @@ void rb_audio_reconcile_loops(void)
+     }
+ }
+ 
++#ifdef SLOPPI_VIEWER
++void rb_audio_viewer_forget(sb32 (*keeps)(s32 slot))
++{
++    s32 slot;
++
++    for (slot = 0; slot < RB_AUDIO_SLOTS; slot++)
++    {
++        if ((sRBAudioSide[slot].pending != 0) && (keeps(slot) == FALSE))
++        {
++            sRBAudioSide[slot].pending = 0;
++        }
++    }
++}
++
++s32 rb_audio_viewer_voices(s32 what)
++{
++    s32 slot, count = 0;
++
++    for (slot = 0; slot < RB_AUDIO_SLOTS; slot++)
++    {
++        const RBAudioSide *side = &sRBAudioSide[slot];
++
++        if ((side->real != NULL) &&
++            ((what == 0) || (gRBAudioVirt.live[slot] == 0) || (side->sfx_id != gRBAudioVirt.sfx_id[slot])))
++        {
++            count++;
++        }
++    }
++    return count;
++}
++#endif
++
+ /* ------------------------------------------------------------------------ */
+ /* positional one-shots                                                      */
+ /* ------------------------------------------------------------------------ */
+diff --git a/decomp/src/sys/rb_audio.h b/decomp/src/sys/rb_audio.h
+index 76ea0f6..eb7460e 100644
+--- a/decomp/src/sys/rb_audio.h
++++ b/decomp/src/sys/rb_audio.h
+@@ -42,6 +42,12 @@ extern u32 rb_audio_state_size(void);
+ extern void rb_audio_save_state(void *dst);
+ extern void rb_audio_restore_state(const void *src);
+ extern void rb_audio_reconcile_loops(void);
++#ifdef SLOPPI_VIEWER
++/* Replay page (viewer.c): forgets the sounds that began in silent steps, except those that `keeps` names; how many voices play for a slot
++ * (0), and how many of them for a sound that is not there any more (1). */
++extern void rb_audio_viewer_forget(sb32 (*keeps)(s32 slot));
++extern s32 rb_audio_viewer_voices(s32 what);
++#endif
+ extern void rb_audio_reset(void);
+ 
+ /* Real-audio and handle helpers implemented in n_env.c (the virtual handle type is private to that file). */
+diff --git a/decomp/src/sys/taskman.c b/decomp/src/sys/taskman.c
+index 4bdef99..e81177f 100644
+--- a/decomp/src/sys/taskman.c
++++ b/decomp/src/sys/taskman.c
+@@ -973,6 +973,14 @@ void func_80005BFC(void)
+ // 0x80005C74
+ void syTaskmanSetLoadScene(void)
+ {
++#ifdef SLOPPI_VIEWER
++	extern sb32 syNetViewerIsOver(void);
++
++	if (syNetViewerIsOver() != FALSE)
++	{
++		return; /* the replay page stays in the match: nothing comes after it, and one can go back from its end */
++	}
++#endif
+ 	sSYTaskmanStatus = nSYTaskmanStatusLoadScene;
+ }
+ 
+diff --git a/decomp/src/sys/viewer.c b/decomp/src/sys/viewer.c
+new file mode 100644
+index 0000000..1ddff88
+--- /dev/null
++++ b/decomp/src/sys/viewer.c
+@@ -0,0 +1,177 @@
++/* Replay page: places in a match, and what the page reads of it. Only a build with SLOPPI_VIEWER has this; see port/viewer_control.cpp.
++ *
++ * The page calls these while the program sleeps between two frames, so no part of the game is in the middle of anything. */
++#ifdef SLOPPI_VIEWER
++#include <ft/fighter.h>
++#include <sc/scene.h>
++#include <sys/audio.h>
++#include <sys/netinput.h>
++#include <sys/netrollback.h>
++#include <sys/netsync.h>
++#include <sys/rb_audio.h>
++#include <emscripten/em_macros.h>
++
++static sb32 sSYNetViewerIsStarted;
++static s32 sSYNetViewerPlaceTick[SYNETRB_KEPT];
++static s32 sSYNetViewerEnd = -1;
++/* Ebisumaru's food depends on the sound clock, unless the match was online (mnRemixRandomIntSafe). Rollbacks leave that clock alone. */
++static u32 sSYNetViewerPlaceTic[SYNETRB_KEPT];
++extern s32 dSYAudioCurrentTic;
++
++/* From the forced-rollback driver at the top of every tick: the match has begun. */
++void syNetViewerStarted(void)
++{
++	sSYNetViewerIsStarted = TRUE;
++}
++
++s32 syNetViewerTick(void)
++{
++	return (sSYNetViewerIsStarted != FALSE) ? (s32)syNetInputGetTick() : -1;
++}
++
++/* The match wants to leave for the results screen. */
++sb32 syNetViewerIsOver(void)
++{
++	if (sSYNetViewerIsStarted == FALSE)
++	{
++		return FALSE;
++	}
++	if (sSYNetViewerEnd < 0)
++	{
++		sSYNetViewerEnd = (s32)syNetInputGetTick();
++	}
++	return TRUE;
++}
++
++/* The step at which the match is over, -1 while that is not known. */
++EMSCRIPTEN_KEEPALIVE s32 viewer_end(void)
++{
++	return sSYNetViewerEnd;
++}
++
++/* The step that the match is at, -1 before it begins. */
++EMSCRIPTEN_KEEPALIVE s32 viewer_tick(void)
++{
++	return syNetViewerTick();
++}
++
++/* The sound that a fighter holds on to: a loop, such as a charge. */
++static sb32 syNetViewerIsLoop(s32 slot)
++{
++	GObj *gobj;
++
++	for (gobj = gGCCommonLinks[nGCCommonLinkIDFighter]; gobj != NULL; gobj = gobj->link_next)
++	{
++		if ((ftGetStruct(gobj)->p_loop_sfx != NULL) && (rb_audio_env_slot_of(ftGetStruct(gobj)->p_loop_sfx) == slot))
++		{
++			return TRUE;
++		}
++	}
++	return FALSE;
++}
++
++/* No sound starts or stops in a silent frame, as in a rollback; afterwards the ones that should be heard are put right. A rollback is a few
++ * frames long, and its new sounds start late. After a jump only the loops start: the others were over long ago. */
++void syNetViewerSilent(s32 silent)
++{
++	static s32 frames;
++	sb32 was = g_rb_resim;
++
++	if (sSYNetViewerIsStarted == FALSE)
++	{
++		return;
++	}
++	g_rb_resim = (silent != 0) ? TRUE : FALSE;
++
++	if (g_rb_resim != FALSE)
++	{
++		frames++;
++	}
++	else if (was != FALSE)
++	{
++		if (frames > RB_ONESHOT_MAX_LATE)
++		{
++			rb_audio_viewer_forget(syNetViewerIsLoop);
++		}
++		rb_audio_reconcile_loops();
++		frames = 0;
++	}
++}
++
++/* Keeps this place of the match under a number; answers its size in bytes. */
++EMSCRIPTEN_KEEPALIVE u32 viewer_keep(s32 place)
++{
++	if ((place < 0) || (place >= SYNETRB_KEPT) || (sSYNetViewerIsStarted == FALSE))
++	{
++		return 0;
++	}
++	sSYNetViewerPlaceTick[place] = (s32)syNetInputGetTick();
++	sSYNetViewerPlaceTic[place] = (u32)dSYAudioCurrentTic;
++	return syNetRollbackKeep(place);
++}
++
++/* Goes back (or forward) to a kept place; answers its step, or -1. The cameras and boxes of the page stay as they are. */
++EMSCRIPTEN_KEEPALIVE s32 viewer_back(s32 place)
++{
++	if ((place < 0) || (place >= SYNETRB_KEPT) || (syNetRollbackBack(place) == FALSE))
++	{
++		return -1;
++	}
++	dSYAudioCurrentTic = (s32)sSYNetViewerPlaceTic[place];
++	rb_audio_oneshot_rollback((u32)sSYNetViewerPlaceTick[place]);
++	g_rb_resim = TRUE; /* sounds from after this place stop with the next picture, also when no silent frame lies between */
++	return sSYNetViewerPlaceTick[place];
++}
++
++/* The state of the game at this step as one number: what two players' games compare, and joints, camera and effects. */
++EMSCRIPTEN_KEEPALIVE u32 viewer_fingerprint(void)
++{
++	SYNetSyncTickHash hash;
++
++	syNetSyncHashTick(&hash);
++
++	return (((hash.column[nSYNetSyncColumnFull] * 31) ^ hash.column[nSYNetSyncColumnJoints]) * 31 ^ hash.column[nSYNetSyncColumnCamera]) * 31 ^
++	       hash.column[nSYNetSyncColumnEffects];
++}
++
++/* For tests: how many sounds the game holds on to, or (1) how many of them don't belong to this place any more. */
++EMSCRIPTEN_KEEPALIVE s32 viewer_voices(s32 what)
++{
++	return rb_audio_viewer_voices(what);
++}
++
++/* One of the columns that the desktop game writes into its trace (SSB64_SYNC_TRACE), to compare the two. */
++EMSCRIPTEN_KEEPALIVE u32 viewer_column(s32 column)
++{
++	static SYNetSyncTickHash hash;
++
++	if (column == 0)
++	{
++		syNetSyncHashTick(&hash);
++	}
++	return ((column >= 0) && (column < SYNETSYNC_COLUMN_NUM)) ? hash.column[column] : 0;
++}
++
++/* what: 0 damage, 1 lives left, 2 fighter, 3 costume, 4 the stage. -1 when nobody plays there. */
++EMSCRIPTEN_KEEPALIVE s32 viewer_player(s32 player, s32 what)
++{
++	GObj *gobj;
++
++	if ((player < 0) || (player >= GMCOMMON_PLAYERS_MAX) || (gSCManagerBattleState == NULL) ||
++	    (gSCManagerBattleState->players[player].pkind == nFTPlayerKindNot))
++	{
++		return -1;
++	}
++	gobj = gSCManagerBattleState->players[player].fighter_gobj;
++
++	switch (what)
++	{
++	case 0: return (gobj != NULL) ? ftGetStruct(gobj)->percent_damage : 0;
++	case 1: return gSCManagerBattleState->players[player].stock_count + 1;
++	case 2: return gSCManagerBattleState->players[player].fkind;
++	case 3: return gSCManagerBattleState->players[player].costume;
++	case 4: return gSCManagerBattleState->gkind;
++	}
++	return -1;
++}
++#endif
+diff --git a/libultraship/CMakeLists.txt b/libultraship/CMakeLists.txt
+index 0595871..e63f8ee 100644
+--- a/libultraship/CMakeLists.txt
++++ b/libultraship/CMakeLists.txt
+@@ -38,6 +38,10 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Android")
+ 	include(cmake/dependencies/android.cmake)
+ endif()
+ 
++if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
++    include(cmake/dependencies/emscripten.cmake)
++endif()
++
+ if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+     include(cmake/dependencies/mac.cmake)
+ endif()
+diff --git a/libultraship/cmake/dependencies/common.cmake b/libultraship/cmake/dependencies/common.cmake
+index 36953de..5fe7af8 100644
+--- a/libultraship/cmake/dependencies/common.cmake
++++ b/libultraship/cmake/dependencies/common.cmake
+@@ -129,7 +129,7 @@ endif()
+ # targets that don't yet have a CRT-shader UI. Desktops get it ON so user
+ # .glsl drops Just Work cross-backend.
+ if (CMAKE_SYSTEM_NAME STREQUAL "iOS" OR CMAKE_SYSTEM_NAME STREQUAL "Android"
+-    OR CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" OR CMAKE_SYSTEM_NAME STREQUAL "PS5")
++    OR CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" OR CMAKE_SYSTEM_NAME STREQUAL "PS5" OR CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+     set(_LUS_PP_TRANSPILER_DEFAULT OFF)
+ else()
+     set(_LUS_PP_TRANSPILER_DEFAULT ON)
+@@ -189,10 +189,17 @@ list(APPEND ADDITIONAL_LIB_INCLUDES ${threadpool_SOURCE_DIR}/include)
+ 
+ #=========== prism ===========
+ option(PRISM_STANDALONE "Build prism as a standalone library" OFF)
++# parse_header patch: pre-reserve the line vector — the push_back realloc
++# memcpy reads past the old buffer (caught by ASan as container-overflow on
++# wasm; on normal builds it's silent heap-layout-dependent corruption that
++# manifested as boot hangs when unrelated allocations shifted).
++set(prism_patch_file ${CMAKE_CURRENT_SOURCE_DIR}/cmake/dependencies/patches/prism-reserve-lines.patch)
++set(prism_apply_patch_command ${CMAKE_COMMAND} -Dpatch_file=${prism_patch_file} -Dwith_reset=TRUE -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/dependencies/git-patch.cmake)
+ FetchContent_Declare(
+     prism
+     GIT_REPOSITORY https://github.com/KiritoDv/prism-processor.git
+     GIT_TAG 1de054450e7b3c5f777d2e3dfcb228ad120c329d
++    PATCH_COMMAND ${prism_apply_patch_command}
+ )
+ FetchContent_MakeAvailable(prism)
+ 
+@@ -209,7 +216,7 @@ FetchContent_MakeAvailable(prism)
+ # the SDL2 / Java HIDDeviceManager handles everything that's actually
+ # present.
+ if (CMAKE_SYSTEM_NAME STREQUAL "Android" OR CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch"
+-    OR CMAKE_SYSTEM_NAME STREQUAL "PS5")
++    OR CMAKE_SYSTEM_NAME STREQUAL "PS5" OR CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+     set(_LUS_HIDAPI_STUB_DIR ${CMAKE_CURRENT_BINARY_DIR}/hidapi_stub)
+     file(MAKE_DIRECTORY ${_LUS_HIDAPI_STUB_DIR})
+     file(WRITE ${_LUS_HIDAPI_STUB_DIR}/hidapi.h [=[
+diff --git a/libultraship/cmake/dependencies/emscripten.cmake b/libultraship/cmake/dependencies/emscripten.cmake
+new file mode 100644
+index 0000000..cfb4fe8
+--- /dev/null
++++ b/libultraship/cmake/dependencies/emscripten.cmake
+@@ -0,0 +1,113 @@
++include(FetchContent)
++
++# Emscripten cross-build: no system packages exist, so everything is built
++# from source (mirrors android.cmake). GL comes from Emscripten's GLES3 ->
++# WebGL2 emulation (-sFULL_ES3 at link), so no GL library is linked here.
++
++#=================== zlib (libzip dependency) ===================
++find_package(ZLIB QUIET)
++if (NOT ZLIB_FOUND)
++    set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
++    FetchContent_Declare(
++        ZLIB
++        GIT_REPOSITORY https://github.com/madler/zlib.git
++        GIT_TAG 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf # v1.3.1
++        OVERRIDE_FIND_PACKAGE
++    )
++    FetchContent_MakeAvailable(ZLIB)
++    # zlib's CMake gives the shared and static libs the same libz.a output
++    # under some generators — disambiguate so ninja doesn't see two rules.
++    if (TARGET zlibstatic)
++        set_target_properties(zlibstatic PROPERTIES OUTPUT_NAME zstatic)
++    endif()
++    if (NOT TARGET ZLIB::ZLIB)
++        add_library(ZLIB::ZLIB INTERFACE IMPORTED GLOBAL)
++        target_link_libraries(ZLIB::ZLIB INTERFACE zlibstatic)
++        target_include_directories(ZLIB::ZLIB INTERFACE ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
++    endif()
++endif()
++
++#=================== SDL2 ===================
++# Built from source: SDL2 has first-class Emscripten support and this keeps
++# the SDL2::SDL2 CMake target shape the rest of the build expects.
++set(SDL_SHARED OFF CACHE BOOL "" FORCE)
++set(SDL_STATIC ON CACHE BOOL "" FORCE)
++set(SDL_TEST OFF CACHE BOOL "" FORCE)
++FetchContent_Declare(
++    SDL2
++    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
++    GIT_TAG 5d249570393f7a37e037abf22cd6012a4cc56a71 # release-2.32.10
++)
++FetchContent_MakeAvailable(SDL2)
++if (NOT TARGET SDL2::SDL2)
++    add_library(SDL2::SDL2 ALIAS SDL2-static)
++endif()
++
++#=================== nlohmann-json ===================
++find_package(nlohmann_json QUIET)
++if (NOT ${nlohmann_json_FOUND})
++    FetchContent_Declare(
++        nlohmann_json
++        GIT_REPOSITORY https://github.com/nlohmann/json.git
++        GIT_TAG 55f93686c01528224f448c19128836e7df245f72 # v3.12.0
++        OVERRIDE_FIND_PACKAGE
++    )
++    FetchContent_MakeAvailable(nlohmann_json)
++endif()
++
++#=================== tinyxml2 ===================
++find_package(tinyxml2 QUIET)
++if (NOT ${tinyxml2_FOUND})
++    set(tinyxml2_BUILD_TESTING OFF)
++    FetchContent_Declare(
++        tinyxml2
++        GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git
++        GIT_TAG 9148bdf719e997d1f474be6bcc7943881046dba1 # 11.0.0
++        OVERRIDE_FIND_PACKAGE
++    )
++    FetchContent_MakeAvailable(tinyxml2)
++endif()
++
++#=================== spdlog ===================
++find_package(spdlog QUIET)
++if (NOT ${spdlog_FOUND})
++    FetchContent_Declare(
++        spdlog
++        GIT_REPOSITORY https://github.com/gabime/spdlog.git
++        GIT_TAG 486b55554f11c9cccc913e11a87085b2a91f706f # v1.16.0
++        OVERRIDE_FIND_PACKAGE
++    )
++    FetchContent_MakeAvailable(spdlog)
++endif()
++
++#=================== libzip ===================
++find_package(libzip QUIET)
++if (NOT ${libzip_FOUND})
++    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
++    set(BUILD_TOOLS OFF)
++    set(BUILD_REGRESS OFF)
++    set(BUILD_EXAMPLES OFF)
++    set(BUILD_DOC OFF)
++    set(BUILD_OSSFUZZ OFF)
++    set(BUILD_SHARED_LIBS OFF)
++    set(ENABLE_COMMONCRYPTO OFF)
++    set(ENABLE_GNUTLS OFF)
++    set(ENABLE_MBEDTLS OFF)
++    set(ENABLE_OPENSSL OFF)
++    set(ENABLE_WINDOWS_CRYPTO OFF)
++    set(ENABLE_BZIP2 OFF)
++    set(ENABLE_LZMA OFF)
++    set(ENABLE_ZSTD OFF)
++    FetchContent_Declare(
++        libzip
++        GIT_REPOSITORY https://github.com/nih-at/libzip.git
++        GIT_TAG 6f8a0cdd24a0dc6cce9dac4a7679da784ab124ea # v1.11.4
++        OVERRIDE_FIND_PACKAGE
++    )
++    FetchContent_MakeAvailable(libzip)
++    list(APPEND ADDITIONAL_LIB_INCLUDES ${libzip_SOURCE_DIR}/lib ${libzip_BINARY_DIR})
++endif()
++
++#=================== ImGui ===================
++target_link_libraries(ImGui PUBLIC SDL2::SDL2)
++add_compile_definitions(IMGUI_IMPL_OPENGL_ES3)
+diff --git a/libultraship/cmake/dependencies/patches/prism-reserve-lines.patch b/libultraship/cmake/dependencies/patches/prism-reserve-lines.patch
+new file mode 100644
+index 0000000..6b52921
+--- /dev/null
++++ b/libultraship/cmake/dependencies/patches/prism-reserve-lines.patch
+@@ -0,0 +1,22 @@
++diff --git a/src/prism/processor.cpp b/src/prism/processor.cpp
++index 4130b29..e787c1a 100644
++--- a/src/prism/processor.cpp
+++++ b/src/prism/processor.cpp
++@@ -1,4 +1,5 @@
++ #include "processor.h"
+++#include <algorithm>
++ 
++ #include <spdlog/spdlog.h>
++ #include <sstream>
++@@ -35,6 +36,11 @@ void prism::Processor::populate(const ContextItems& items) {
++ 
++ std::string prism::Processor::parse_header(const std::string& data) {
++     std::vector<std::string> m_lines;
+++    /* Pre-reserve to avoid vector reallocation during push_back: the
+++     * reallocation memcpy reads past the old buffer (ASan container-
+++     * overflow, silent heap corruption on non-ASan builds whose effect
+++     * depends on heap layout). */
+++    m_lines.reserve((size_t)std::count(data.begin(), data.end(), '\n') + 2);
++     std::stringstream ss(data);
++     std::string line;
++     std::string result;
+diff --git a/libultraship/include/libultraship/libultra/message.h b/libultraship/include/libultraship/libultra/message.h
+index dca268f..c26a232 100644
+--- a/libultraship/include/libultraship/libultra/message.h
++++ b/libultraship/include/libultraship/libultra/message.h
+@@ -6,6 +6,21 @@
+ #define OS_MESG_NOBLOCK 0
+ #define OS_MESG_BLOCK 1
+ 
++#ifdef __EMSCRIPTEN__
++/* wasm32: the C ABI passes multi-member unions INDIRECTLY (pointer to a
++ * temporary) while the C TUs that implement osSendMesg/osRecvMesg declare
++ * OSMesg as a plain void* (passed as a scalar). On x86-64/arm64 both happen
++ * to travel in one register, so the mismatch is latent; on wasm the callee
++ * reads the temporary's ADDRESS as the message value (the scheduler then
++ * chased one as a task pointer — table-index trap). Use the same scalar
++ * type on every TU instead. */
++typedef void* OSMesg;
++
++#define OS_MESG_8(x) ((OSMesg)(uintptr_t)(x))
++#define OS_MESG_16(x) ((OSMesg)(uintptr_t)(x))
++#define OS_MESG_32(x) ((OSMesg)(uintptr_t)(x))
++#define OS_MESG_PTR(x) ((OSMesg)(x))
++#else
+ typedef union {
+     u8 data8;
+     u16 data16;
+@@ -17,6 +32,7 @@ typedef union {
+ #define OS_MESG_16(x) ((OSMesg){ .data16 = (x) })
+ #define OS_MESG_32(x) ((OSMesg){ .data32 = (x) })
+ #define OS_MESG_PTR(x) ((OSMesg){ .ptr = (x) })
++#endif
+ 
+ #define osSendMesg8(queue, msg, flag) osSendMesg(queue, OS_MESG_8(msg), flag)
+ #define osSendMesg16(queue, msg, flag) osSendMesg(queue, OS_MESG_16(msg), flag)
+diff --git a/libultraship/src/CMakeLists.txt b/libultraship/src/CMakeLists.txt
+index 7ad1f0a..454da5d 100644
+--- a/libultraship/src/CMakeLists.txt
++++ b/libultraship/src/CMakeLists.txt
+@@ -165,6 +165,8 @@ if (USE_OPENGLES)
+         target_link_libraries(libultraship PRIVATE GLESv3)
+     elseif(CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")
+         target_link_libraries(libultraship PRIVATE OpenGL::GLES2)
++    elseif(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
++        # GLES3 -> WebGL2 comes from -sFULL_ES3 link flags; nothing to link.
+     else()
+         find_library(OPENGLES_LIBRARY GLESv2)
+         target_link_libraries(libultraship PRIVATE GLESv2)
+diff --git a/libultraship/src/fast/backends/gfx_opengl.cpp b/libultraship/src/fast/backends/gfx_opengl.cpp
+index ffc5de6..d2805af 100644
+--- a/libultraship/src/fast/backends/gfx_opengl.cpp
++++ b/libultraship/src/fast/backends/gfx_opengl.cpp
+@@ -741,7 +741,7 @@ void GfxRenderingAPIOGL::DrawTriangles(float buf_vbo[], size_t buf_vbo_len, size
+ }
+ 
+ void GfxRenderingAPIOGL::Init() {
+-#if !defined(__SWITCH__) && !defined(__PS5__) && !defined(__linux__) && !defined(__OpenBSD__)
++#if !defined(__SWITCH__) && !defined(__PS5__) && !defined(__linux__) && !defined(__OpenBSD__) && !defined(__EMSCRIPTEN__)
+     glewInit();
+ #endif
+ 
+@@ -1165,6 +1165,8 @@ void GfxRenderingAPIOGL::SetColorWriteMask(bool enable) {
+     } else {
+         glDisable(GL_DEPTH_CLAMP);
+     }
++#else
++    (void)enable;
+ #endif
+ }
+ 
+@@ -1196,7 +1198,7 @@ void GfxRenderingAPIOGL::ClearRegionImpl(float x0, float y0, float x1, float y1,
+     }
+     glDepthMask(GL_TRUE);
+ #ifdef USE_OPENGLES
+-    glClearDepthf(depth_value);
++    glClearDepthf((GLfloat)depth_value);
+ #else
+     glClearDepth((GLdouble)depth_value);
+ #endif
+diff --git a/libultraship/src/fast/backends/gfx_sdl2.cpp b/libultraship/src/fast/backends/gfx_sdl2.cpp
+index 6f50919..d16f1d7 100644
+--- a/libultraship/src/fast/backends/gfx_sdl2.cpp
++++ b/libultraship/src/fast/backends/gfx_sdl2.cpp
+@@ -441,6 +441,17 @@ void GfxWindowBackendSDL2::Init(const char* gameName, const char* gfxApiName, bo
+ 
+ #if defined(__IOS__) || defined(__PS5__)
+     Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_SHOWN;
++#elif defined(__EMSCRIPTEN__)
++    /* No ALLOW_HIGHDPI in the browser: with it, SDL scales the canvas
++     * backing store by devicePixelRatio while parts of the pipeline keep
++     * using CSS-pixel window coordinates, rendering a dpr-times zoomed
++     * crop. Without it window == drawable == CSS pixels everywhere.
++     * No RESIZABLE either: SDL's Emscripten driver resizes a RESIZABLE
++     * window to the browser window on every resize event (including to
++     * 0x0 when the tab is hidden), fighting the 4:3 presentation. The
++     * canvas keeps the configured size as its render buffer and the
++     * shell page's CSS scales the displayed element to fit. */
++    Uint32 flags = SDL_WINDOW_SHOWN;
+ #else
+     Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+ #endif
+@@ -694,6 +705,38 @@ void GfxWindowBackendSDL2::HandleSingleEvent(SDL_Event& event) {
+                     Ship::PS5::GetDisplaySize(&mWindowWidth, &mWindowHeight);
+ #elif __APPLE__
+                     SDL_GetWindowSize(mWnd, &mWindowWidth, &mWindowHeight);
++#elif defined(__EMSCRIPTEN__)
++                    /* SDL's Emscripten driver sizes a RESIZABLE window to
++                     * fill the browser window. The N64 presents 4:3, so
++                     * clamp to the largest 4:3 rect that fits — the shell
++                     * page centers the canvas, giving letterbox/pillarbox
++                     * instead of a stretched (or cropped-FOV) picture.
++                     * Re-entrant SIZE_CHANGED from our SetWindowSize call
++                     * arrives already 4:3 and passes through unchanged. */
++                    {
++                        int dw = 0, dh = 0;
++                        SDL_GL_GetDrawableSize(mWnd, &dw, &dh);
++                        /* A hidden browser tab reports a 0-size window;
++                         * keep the last real size so the game continues
++                         * to render (headless capture relies on this). */
++                        if (dw > 0 && dh > 0) {
++                            mWindowWidth = dw;
++                            mWindowHeight = dh;
++                        }
++                    }
++                    {
++                        int fit_w = (mWindowHeight * 4) / 3;
++                        int fit_h = mWindowHeight;
++                        if (fit_w > mWindowWidth) {
++                            fit_w = mWindowWidth;
++                            fit_h = (mWindowWidth * 3) / 4;
++                        }
++                        if (fit_w != mWindowWidth || fit_h != mWindowHeight) {
++                            mWindowWidth = fit_w;
++                            mWindowHeight = fit_h;
++                            SDL_SetWindowSize(mWnd, fit_w, fit_h);
++                        }
++                    }
+ #else
+                     SDL_GL_GetDrawableSize(mWnd, &mWindowWidth, &mWindowHeight);
+ #endif
+@@ -807,7 +850,20 @@ void GfxWindowBackendSDL2::SwapBuffersBegin() {
+         SDL_RenderSetVSync(mRenderer, mVsyncEnabled ? 1 : 0);
+     }
+ 
++#ifdef __EMSCRIPTEN__
++    /* PORT: in the browser the page sets the pace (port/viewer_control.cpp).
++     * nanosleep on the emscripten main thread is a
++     * busy-wait (emscripten_thread_sleep spins), so this limiter burned the
++     * rest of every 16.7ms window on the main thread — measured ~10ms/frame
++     * of spin with SSB64_FRAME_PROFILE=1 — starving the SDL audio callback
++     * and any other event-loop work. Keep it only for the sub-frame
++     * (SetTargetFps(60*k)) mode, which relies on it. */
++    if (mTargetFps > 60) {
++        SyncFramerateWithTime();
++    }
++#else
+     SyncFramerateWithTime();
++#endif
+     SDL_GL_SwapWindow(mWnd);
+ }
+ 
+diff --git a/libultraship/src/fast/interpreter.cpp b/libultraship/src/fast/interpreter.cpp
+index b3049ed..f33fabf 100644
+--- a/libultraship/src/fast/interpreter.cpp
++++ b/libultraship/src/fast/interpreter.cpp
+@@ -355,7 +355,9 @@ bool gfxPointerInLoadedModule(const void* ptr) {
+     if (ptr == nullptr) {
+         return false;
+     }
+-#ifdef _WIN32
++#if defined(__EMSCRIPTEN__)
++    return false; // no mods
++#elif defined(_WIN32)
+     HMODULE mod = nullptr;
+     if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+@@ -539,6 +541,11 @@ bool gfxPointerHasReadableBytes(const void* ptr, size_t size) {
+     }
+ 
+     return true;
++#elif defined(__EMSCRIPTEN__)
++    // WebAssembly: every address inside linear memory is readable, and mincore(2) always fails here.
++    const size_t memoryBytes = static_cast<size_t>(__builtin_wasm_memory_size(0)) * 65536u;
++    const uintptr_t at = reinterpret_cast<uintptr_t>(ptr);
++    return at <= memoryBytes && size <= memoryBytes - at;
+ #else
+     // POSIX: probe with mincore(2) — it fails with ENOMEM when any page in
+     // the range is unmapped. This branch used to be an unconditional
+@@ -5600,7 +5607,8 @@ bool gfx_texture_handler_f3d(F3DGfx** cmd0) {
+ // malloc + memcpy a heap copy at every init.
+ static inline bool gfx_vtx_addr_is_unresolved(const void* addr) {
+     uintptr_t i = (uintptr_t)addr;
+-#if defined(__SWITCH__) || defined(__PS5__)
++#if defined(__SWITCH__) || defined(__PS5__) || defined(__EMSCRIPTEN__)
++    // The browser build keeps all of its memory above 0x10000000 (GLOBAL_BASE), so that no pointer looks like an N64 address.
+     // Switch homebrew hands out valid heap pointers below 4 GB (observed 0xa2xxxxxx), so the 4 GB cutoff
+     // below rejected every Vtx table and left a black screen. Stale N64 segment leftovers stay under
+     // 0x10000000, the same bound the SETTIMG guard uses.
+@@ -5611,6 +5619,7 @@ static inline bool gfx_vtx_addr_is_unresolved(const void* addr) {
+     if (i == 0 || i >= 0x100000000ull) {
+         return false;
+     }
++    return !gfxPointerInLoadedModule(addr);
+ #else
+     if (i > 0x0FFFFFFFu) {
+         return false;
+diff --git a/libultraship/src/ship/Context.cpp b/libultraship/src/ship/Context.cpp
+index 228aaba..c236f63 100644
+--- a/libultraship/src/ship/Context.cpp
++++ b/libultraship/src/ship/Context.cpp
+@@ -128,7 +128,7 @@ bool Context::InitLogging(spdlog::level::level_enum debugBuildLogLevel,
+ 
+     try {
+         // Setup Logging
+-#ifndef __PS5__
++#if !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+         spdlog::init_thread_pool(8192, 1);
+ #endif
+         std::vector<spdlog::sink_ptr> sinks;
+@@ -197,6 +197,10 @@ bool Context::InitLogging(spdlog::level::level_enum debugBuildLogLevel,
+         mLogger = std::make_shared<spdlog::logger>("multi_sink", sinks.begin(), sinks.end());
+         GetLogger()->set_level(debugBuildLogLevel);
+         GetLogger()->flush_on(spdlog::level::trace);
++#elif defined(__EMSCRIPTEN__)
++        mLogger = std::make_shared<spdlog::logger>(GetName(), sinks.begin(), sinks.end());
++        GetLogger()->set_level(releaseBuildLogLevel);
++        GetLogger()->flush_on(spdlog::level::info);
+ #else
+         mLogger = std::make_shared<spdlog::async_logger>(GetName(), sinks.begin(), sinks.end(), spdlog::thread_pool(),
+                                                          spdlog::async_overflow_policy::block);
+diff --git a/libultraship/src/ship/audio/SDLAudioPlayer.cpp b/libultraship/src/ship/audio/SDLAudioPlayer.cpp
+index d9f1e44..53370cf 100644
+--- a/libultraship/src/ship/audio/SDLAudioPlayer.cpp
++++ b/libultraship/src/ship/audio/SDLAudioPlayer.cpp
+@@ -45,7 +45,17 @@ bool SDLAudioPlayer::DoInit() {
+ 
+     SPDLOG_INFO("SDL Audio initialized: {} channels, {} Hz", mNumChannels, this->GetSampleRate());
+ 
++#ifndef __EMSCRIPTEN__
+     SDL_PauseAudioDevice(mDevice, 0);
++#else
++    /* WASM: leave the device paused until the first real submission
++     * (DoPlay). Unpausing here lets SDL's queue-drain callback fire
++     * JS->wasm during the boot chain's deep Asyncify fiber unwinds,
++     * which can livelock the unwind state machine — the boot hang was
++     * timing-dependent (any change to startup work moved it). Once the
++     * frame loop is running, unwinds are shallow and the callback is
++     * safe. */
++#endif
+     return true;
+ }
+ 
+@@ -53,7 +63,34 @@ int SDLAudioPlayer::Buffered() {
+     return SDL_GetQueuedAudioSize(mDevice) / (sizeof(int16_t) * mNumChannels);
+ }
+ 
++#ifdef __EMSCRIPTEN__
++/* Boot gate for the deferred unpause (see Init). SDL's emscripten audio
++ * registers a wasm-side drain callback (HandleAudioProcess) the moment the
++ * device unpauses; if it fires while the boot chain's deep Asyncify fiber
++ * swaps are mid-flight, the reentrancy corrupts the asyncify state
++ * (observed as timing-dependent boot livelocks / EM_ASM asserts). DoPlay
++ * alone is not a safe gate — the audio FIBER submits during boot. The
++ * port's main loop calls port_audio_boot_complete() once boot is done. */
++static SDL_AudioDeviceID sEmDevice = 0;
++static bool sEmBootDone = false;
++static bool sEmUnpaused = false;
++static void emMaybeUnpause() {
++    if (sEmBootDone && !sEmUnpaused && sEmDevice != 0) {
++        SDL_PauseAudioDevice(sEmDevice, 0);
++        sEmUnpaused = true;
++    }
++}
++extern "C" void port_audio_boot_complete(void) {
++    sEmBootDone = true;
++    emMaybeUnpause();
++}
++#endif
++
+ void SDLAudioPlayer::DoPlay(const uint8_t* buf, size_t len) {
++#ifdef __EMSCRIPTEN__
++    sEmDevice = mDevice;
++    emMaybeUnpause();
++#endif
+     if (Buffered() < 6000) {
+         // Don't fill the audio buffer too much in case this happens
+         SDL_QueueAudio(mDevice, buf, len);
+diff --git a/libultraship/src/ship/resource/ResourceManager.cpp b/libultraship/src/ship/resource/ResourceManager.cpp
+index ad5f6d9..cfbdd0c 100644
+--- a/libultraship/src/ship/resource/ResourceManager.cpp
++++ b/libultraship/src/ship/resource/ResourceManager.cpp
+@@ -50,11 +50,29 @@ size_t ResourceIdentifierHash::operator()(const ResourceIdentifier& rcd) const {
+ ResourceManager::ResourceManager() {
+ }
+ 
++#ifdef __EMSCRIPTEN__
++// WASM builds run single-threaded: BS::thread_pool would require -pthread
++// (SharedArrayBuffer + COOP/COEP headers), so "async" loads execute inline
++// and return an already-satisfied future instead.
++template <typename F> static auto RunInline(F&& func) {
++    using R = std::invoke_result_t<F>;
++    auto promise = std::make_shared<std::promise<R>>();
++    if constexpr (std::is_void_v<R>) {
++        func();
++        promise->set_value();
++    } else {
++        promise->set_value(func());
++    }
++    return promise->get_future().share();
++}
++#endif
++
+ void ResourceManager::Init(const std::vector<std::string>& archivePaths,
+                            const std::unordered_set<uint32_t>& validHashes, int32_t reservedThreadCount) {
+     mResourceLoader = std::make_shared<ResourceLoader>();
+     mArchiveManager = std::make_shared<ArchiveManager>();
+     GetArchiveManager()->Init(archivePaths, validHashes);
++#ifndef __EMSCRIPTEN__
+ #if defined(__SWITCH__)
+     size_t threadCount = 1;
+ #else
+@@ -67,6 +85,7 @@ void ResourceManager::Init(const std::vector<std::string>& archivePaths,
+         // Nothing ever unpauses the thread pool since nothing will ever try to load the archive again.
+         mThreadPool->pause();
+     }
++#endif
+ }
+ 
+ ResourceManager::~ResourceManager() {
+@@ -214,11 +233,17 @@ ResourceManager::LoadResourceAsync(const ResourceIdentifier& identifier, bool lo
+         return promise->get_future().share();
+     }
+ 
++#ifdef __EMSCRIPTEN__
++    return RunInline([this, identifier, loadExact, initData]() -> std::shared_ptr<IResource> {
++        return LoadResourceProcess(identifier, loadExact, initData);
++    });
++#else
+     return mThreadPool->submit_task(
+         [this, identifier, loadExact, initData]() -> std::shared_ptr<IResource> {
+             return LoadResourceProcess(identifier, loadExact, initData);
+         },
+         priority);
++#endif
+ }
+ 
+ std::shared_future<std::shared_ptr<IResource>>
+@@ -331,11 +356,17 @@ ResourceManager::LoadResourcesProcess(const ResourceFilter& filter) {
+ 
+ std::shared_future<std::shared_ptr<std::vector<std::shared_ptr<IResource>>>>
+ ResourceManager::LoadResourcesAsync(const ResourceFilter& filter, BS::priority_t priority) {
++#ifdef __EMSCRIPTEN__
++    return RunInline([this, filter]() -> std::shared_ptr<std::vector<std::shared_ptr<IResource>>> {
++        return LoadResourcesProcess(filter);
++    });
++#else
+     return mThreadPool->submit_task(
+         [this, filter]() -> std::shared_ptr<std::vector<std::shared_ptr<IResource>>> {
+             return LoadResourcesProcess(filter);
+         },
+         priority);
++#endif
+ }
+ 
+ std::shared_future<std::shared_ptr<std::vector<std::shared_ptr<IResource>>>>
+@@ -352,7 +383,7 @@ std::shared_ptr<std::vector<std::shared_ptr<IResource>>> ResourceManager::LoadRe
+ }
+ 
+ void ResourceManager::DirtyResources(const ResourceFilter& filter) {
+-    mThreadPool->submit_task([this, filter]() -> void {
++    auto task = [this, filter]() -> void {
+         auto list = GetArchiveManager()->ListFiles(filter.IncludeMasks, filter.ExcludeMasks);
+ 
+         for (const auto& key : *list.get()) {
+@@ -364,7 +395,12 @@ void ResourceManager::DirtyResources(const ResourceFilter& filter) {
+                 UnloadResource({ key, filter.Owner, filter.Parent });
+             }
+         }
+-    });
++    };
++#ifdef __EMSCRIPTEN__
++    RunInline(task);
++#else
++    mThreadPool->submit_task(task);
++#endif
+ }
+ 
+ void ResourceManager::DirtyResources(const std::string& searchMask) {
+@@ -376,7 +412,11 @@ void ResourceManager::UnloadResourcesAsync(const std::string& searchMask, BS::pr
+ }
+ 
+ void ResourceManager::UnloadResourcesAsync(const ResourceFilter& filter, BS::priority_t priority) {
++#ifdef __EMSCRIPTEN__
++    RunInline([this, filter]() -> void { UnloadResourcesProcess(filter); });
++#else
+     mThreadPool->submit_task([this, filter]() -> void { UnloadResourcesProcess(filter); }, priority);
++#endif
+ }
+ 
+ void ResourceManager::UnloadResources(const std::string& searchMask) {
+diff --git a/port/coroutine_emscripten.cpp b/port/coroutine_emscripten.cpp
+new file mode 100644
+index 0000000..76fde2c
+--- /dev/null
++++ b/port/coroutine_emscripten.cpp
+@@ -0,0 +1,303 @@
++/**
++ * coroutine_emscripten.cpp — Emscripten Fiber (Asyncify) coroutine backend.
++ *
++ * By Thomas Dimson, from github.com/turtlesoupy/BattleShip, commit 0127244da874 ("wasm: browser port"), MIT like
++ * BattleShip itself. Changed for Sloppi64: a place in a match also holds the threads' stacks (port_coroutine_keep).
++ *
++ * WASM has no user-controllable stack switching, so ucontext/fibers don't
++ * exist natively. Emscripten's fiber API (emscripten/fiber.h) provides the
++ * same shape on top of Asyncify: each fiber owns a C stack plus an
++ * "asyncify stack" that stores unwound call frames during a switch.
++ * Requires linking with -sASYNCIFY=1.
++ *
++ * Semantics mirror coroutine_posix.cpp: resume() transfers to the coroutine
++ * until it yields or its entry returns; nested resumes (main -> Thread5 ->
++ * GObj coroutine) restore the previous current-coroutine on return.
++ */
++
++#ifdef __EMSCRIPTEN__
++
++#include "coroutine.h"
++
++#include <emscripten/fiber.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define MIN_STACK_SIZE 32768
++/* Frames unwound at a switch point are copied to the asyncify stack. The
++ * game coroutine yields from DEEP call chains (render submit inside
++ * syMainLoop), and overflowing this buffer corrupts adjacent heap silently
++ * — scale it with the requested C stack instead of a fixed size. */
++#define ASYNCIFY_STACK_MIN (256 * 1024)
++#define ASYNCIFY_STACK_MAX (1024 * 1024)
++
++struct PortCoroutine {
++	emscripten_fiber_t fiber;
++	emscripten_fiber_t *caller_fiber; /* who to return to on yield/finish */
++	void (*entry)(void *);
++	void *arg;
++	int finished;
++	char *c_stack;
++	char *asyncify_stack;
++	size_t asyncify_size;
++	/* Replay page: a thread of the match itself, and whether a kept place holds it. */
++	PortCoroutine *next;
++	int is_kept;
++	int is_back;
++};
++
++/* The fiber representing the main thread's original context. */
++static emscripten_fiber_t sMainFiber;
++static char sMainAsyncifyStack[ASYNCIFY_STACK_MIN];
++static int sMainInitialized = 0;
++
++/* Currently executing coroutine (NULL = main context). */
++static PortCoroutine *sCurrentCoroutine = NULL;
++
++/* The threads of the match (GObj processes), not the program's own. */
++static PortCoroutine *sGameThreads = NULL;
++
++/* Fiber owning the CPU right now (main fiber when sCurrentCoroutine==NULL). */
++static emscripten_fiber_t *current_fiber(void)
++{
++	return sCurrentCoroutine ? &sCurrentCoroutine->fiber : &sMainFiber;
++}
++
++/*
++ * Fiber entry functions must never return (emscripten aborts if they do).
++ * Run the game entry, mark finished, then hand control back to the caller
++ * forever — resume() guards on `finished`, so control never comes back,
++ * but the loop keeps us safe if it somehow does.
++ */
++static void fiber_entry(void *vco)
++{
++	PortCoroutine *co = (PortCoroutine *)vco;
++
++	co->entry(co->arg);
++
++	co->finished = 1;
++	for (;;) {
++		sCurrentCoroutine = NULL;
++		emscripten_fiber_swap(&co->fiber, co->caller_fiber);
++	}
++}
++
++/* ========================================================================= */
++/*  Public API                                                               */
++/* ========================================================================= */
++
++void port_coroutine_init_main(void)
++{
++	if (!sMainInitialized) {
++		emscripten_fiber_init_from_current_context(&sMainFiber, sMainAsyncifyStack,
++		                                           sizeof(sMainAsyncifyStack));
++		sMainInitialized = 1;
++	}
++}
++
++PortCoroutine *port_coroutine_create(void (*entry)(void *), void *arg,
++                                     size_t stack_size)
++{
++	PortCoroutine *co;
++
++	if (!sMainInitialized) {
++		port_coroutine_init_main();
++	}
++
++	if (stack_size < MIN_STACK_SIZE) {
++		stack_size = MIN_STACK_SIZE;
++	}
++
++	co = (PortCoroutine *)calloc(1, sizeof(PortCoroutine));
++	if (co == NULL) {
++		return NULL;
++	}
++
++	co->asyncify_size = stack_size;
++	if (co->asyncify_size < ASYNCIFY_STACK_MIN) {
++		co->asyncify_size = ASYNCIFY_STACK_MIN;
++	}
++	if (co->asyncify_size > ASYNCIFY_STACK_MAX) {
++		co->asyncify_size = ASYNCIFY_STACK_MAX;
++	}
++
++	/* The wasm C ABI needs a 16-byte aligned stack, and malloc promises only 8. On a misaligned one, code that ORs an
++	 * offset into an aligned stack address (musl's __stdio_write) reads the wrong slot and loops forever. */
++	stack_size = (stack_size + 15) & ~(size_t)15;
++	co->c_stack = (char *)aligned_alloc(16, stack_size);
++	co->asyncify_stack = (char *)malloc(co->asyncify_size);
++	if (co->c_stack == NULL || co->asyncify_stack == NULL) {
++		free(co->c_stack);
++		free(co->asyncify_stack);
++		free(co);
++		return NULL;
++	}
++
++	co->entry = entry;
++	co->arg = arg;
++	co->finished = 0;
++
++	emscripten_fiber_init(&co->fiber, fiber_entry, co, co->c_stack, stack_size,
++	                      co->asyncify_stack, co->asyncify_size);
++
++	return co;
++}
++
++void port_coroutine_destroy(PortCoroutine *co)
++{
++	if (co == NULL) {
++		return;
++	}
++	if (co == sCurrentCoroutine) {
++		fprintf(stderr, "SSB64: port_coroutine_destroy on current coroutine\n");
++		abort();
++	}
++	if (co->is_kept) {
++		return; /* a jump can bring it back, so its memory stays; it runs no more, because nobody resumes it */
++	}
++	for (PortCoroutine **at = &sGameThreads; *at != NULL; at = &(*at)->next) {
++		if (*at == co) {
++			*at = co->next;
++			break;
++		}
++	}
++	free(co->c_stack);
++	free(co->asyncify_stack);
++	free(co);
++}
++
++/* ========================================================================= */
++/*  Replay page: kept places (decomp/src/sys/netrollback.c)                  */
++/* ========================================================================= */
++
++/* A thread at rest is its struct, the used end of its C stack and what Asyncify unwound. All of it is ordinary memory here. A place copies
++ * that, and a jump writes it back to the same addresses. */
++struct KeptThread {
++	PortCoroutine *co;
++	size_t c_size, asyncify_size;
++	PortCoroutine state;
++	/* then the two stacks */
++};
++
++struct KeptThreads {
++	size_t count, size;
++};
++
++static char *stack_from(const PortCoroutine *co) { return (char *)co->fiber.stack_ptr; }
++static size_t stack_used(const PortCoroutine *co) { return (size_t)((char *)co->fiber.stack_base - stack_from(co)); }
++static size_t unwound(const PortCoroutine *co) { return (size_t)((char *)co->fiber.asyncify_data.stack_ptr - co->asyncify_stack); }
++
++extern "C" void port_coroutine_of_game(PortCoroutine *co)
++{
++	co->next = sGameThreads;
++	sGameThreads = co;
++}
++
++extern "C" void *port_coroutine_keep(void *old)
++{
++	size_t size = sizeof(KeptThreads), count = 0;
++
++	free(old);
++	for (PortCoroutine *co = sGameThreads; co != NULL; co = co->next) {
++		size += sizeof(KeptThread) + stack_used(co) + unwound(co);
++		count++;
++	}
++	KeptThreads *all = (KeptThreads *)malloc(size);
++	if (all == NULL) {
++		abort();
++	}
++	all->count = count;
++	all->size = size;
++	char *to = (char *)(all + 1);
++	for (PortCoroutine *co = sGameThreads; co != NULL; co = co->next) {
++		KeptThread one;
++
++		co->is_kept = 1;
++		one.co = co;
++		one.c_size = stack_used(co);
++		one.asyncify_size = unwound(co);
++		one.state = *co;
++		memcpy(to, &one, sizeof(one));
++		memcpy(to + sizeof(one), stack_from(co), one.c_size);
++		memcpy(to + sizeof(one) + one.c_size, co->asyncify_stack, one.asyncify_size);
++		to += sizeof(one) + one.c_size + one.asyncify_size;
++	}
++	return all;
++}
++
++extern "C" void port_coroutine_back(const void *kept)
++{
++	const KeptThreads *all = (const KeptThreads *)kept;
++	const char *from = (const char *)(all + 1);
++
++	for (size_t i = 0; i < all->count; i++) {
++		KeptThread one;
++
++		memcpy(&one, from, sizeof(one));
++		PortCoroutine *next = one.co->next;
++		*one.co = one.state;
++		one.co->next = next;
++		one.co->is_kept = 1;
++		memcpy(stack_from(one.co), from + sizeof(one), one.c_size);
++		memcpy(one.co->asyncify_stack, from + sizeof(one) + one.c_size, one.asyncify_size);
++		one.co->is_back = 1;
++		from += sizeof(one) + one.c_size + one.asyncify_size;
++	}
++	/* Threads that began after this place: the match no longer knows them. */
++	for (PortCoroutine *co = sGameThreads, *next; co != NULL; co = next) {
++		next = co->next;
++		if (co->is_back || co->is_kept) {
++			co->is_back = 0;
++		} else {
++			port_coroutine_destroy(co);
++		}
++	}
++}
++
++void port_coroutine_resume(PortCoroutine *co)
++{
++	if (co == NULL || co->finished) {
++		return;
++	}
++
++	/* Save the current coroutine so nested resumes restore correctly
++	 * (see coroutine_posix.cpp for the Thread5/GObj example). */
++	PortCoroutine *prev = sCurrentCoroutine;
++	emscripten_fiber_t *from = current_fiber();
++
++	co->caller_fiber = from;
++	sCurrentCoroutine = co;
++	emscripten_fiber_swap(from, &co->fiber);
++
++	sCurrentCoroutine = prev;
++}
++
++void port_coroutine_yield(void)
++{
++	PortCoroutine *co = sCurrentCoroutine;
++	if (co == NULL) {
++		fprintf(stderr, "SSB64: port_coroutine_yield called outside coroutine\n");
++		return;
++	}
++
++	sCurrentCoroutine = NULL;
++	emscripten_fiber_swap(&co->fiber, co->caller_fiber);
++	/* Returns here when resumed. */
++}
++
++int port_coroutine_is_finished(PortCoroutine *co)
++{
++	if (co == NULL) {
++		return 1;
++	}
++	return co->finished;
++}
++
++int port_coroutine_in_coroutine(void)
++{
++	return sCurrentCoroutine != NULL;
++}
++
++#endif /* __EMSCRIPTEN__ */
+diff --git a/port/coroutine_posix.cpp b/port/coroutine_posix.cpp
+index 121995c..7f54d04 100644
+--- a/port/coroutine_posix.cpp
++++ b/port/coroutine_posix.cpp
+@@ -5,7 +5,7 @@
+  * swapcontext() provides the resume/yield mechanism.
+  */
+ 
+-#if !defined(_WIN32) && !defined(__ANDROID__)
++#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+ 
+ /*
+  * macOS marks the ucontext / swapcontext routines as deprecated and hides
+diff --git a/port/gameloop.cpp b/port/gameloop.cpp
+index ae33c6e..f889a1f 100644
+--- a/port/gameloop.cpp
++++ b/port/gameloop.cpp
+@@ -110,9 +110,15 @@ extern OSMesgQueue gSYSchedulerTaskMesgQueue;
+  */
+ static inline OSMesg port_make_os_mesg_int(uint32_t code)
+ {
++#ifdef __EMSCRIPTEN__
++	/* wasm: OSMesg is a plain void* (see message.h — union-by-value has a
++	 * mismatched ABI against the C implementations on wasm32). */
++	return (OSMesg)(uintptr_t)code;
++#else
+ 	OSMesg m{};          /* zero-initialise every union member */
+ 	m.data32 = code;     /* then set the scalar we care about */
+ 	return m;
++#endif
+ }
+ 
+ /* ========================================================================= */
+@@ -473,8 +479,16 @@ extern "C" void port_submit_display_list(void *dl)
+  * list, but the port neither walks it through Fast3D nor presents, and skips idle presents and frame pacing, so
+  * replays run as fast as the CPU allows. Game state is unchanged by this switch; note that the RCP cost model
+  * (port_get_last_dl_defer_n) never sees a walked DL here, so it always defers one VI, as SSB64_GFX_DEFER_VI=1 does. */
++#ifdef __EMSCRIPTEN__
++extern "C" int port_viewer_silent(void); /* port/viewer_control.cpp */
++#endif
+ static int port_headless_mode(void)
+ {
++#ifdef __EMSCRIPTEN__
++	if (port_viewer_silent()) {
++		return 1;
++	}
++#endif
+ 	static int sHeadless = -1;
+ 	if (sHeadless < 0) {
+ 		const char *env = std::getenv("SSB64_HEADLESS");
+@@ -938,7 +952,7 @@ void PortPushFrame(void)
+ 	port_enhancement_stage_hazards_tick();
+ 	port_widescreen_tick();
+ 
+-#if !defined(__ANDROID__) && !defined(__SWITCH__) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(__SWITCH__) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+ #if !defined(BATTLESHIP_UWP)
+ 	ssb64::enhancements::TickDiscordPresence(); // DRP
+ #endif
+@@ -1074,6 +1088,7 @@ void PortPushFrame(void)
+ 			}
+ 
+ 			if (!idlePresented) {
++#ifndef __EMSCRIPTEN__
+ 				/* Fallback pace to one VI period if there is no cached
+ 				 * framebuffer yet. Normal idle presents pace through the
+ 				 * backend's SwapBuffers path. */
+@@ -1086,6 +1101,11 @@ void PortPushFrame(void)
+ 				while (std::chrono::steady_clock::now() < target) {
+ 					/* busy-wait */
+ 				}
++#else
++				/* WASM: this code can run inside a fiber, where Asyncify
++				 * sleeps are illegal and busy-waiting stalls the tab.
++				 * Frame pacing happens on the main context in port.cpp. */
++#endif
+ 			}
+ 		}
+ 	}
+diff --git a/port/gui/PortMenu.cpp b/port/gui/PortMenu.cpp
+index d45a2aa..fc4640a 100644
+--- a/port/gui/PortMenu.cpp
++++ b/port/gui/PortMenu.cpp
+@@ -382,7 +382,7 @@ void RenderPostProcessDiagnostics(WidgetInfo& /*widget*/) {
+     }
+ }
+ 
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH__) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH__) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+ // Shader-pack downloader UI is gated off on Android (the libretro
+ // catalog fetch + ZIP-extract pipeline doesn't fit Play Store distro;
+ // port/enhancements/ShaderDownloader.cpp is not compiled into libmain.so).
+@@ -951,7 +951,7 @@ void PortMenu::AddMenuSettings() {
+         .RaceDisable(false)
+         .Options(CheckboxOptions().Tooltip("Gives the search input focus when it becomes visible."));
+ 
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+     // DRP — Android drops discord-rpc entirely (no curl + Play Store
+     // distribution friction; the Discord SDK isn't built for mobile).
+     AddWidget(path, "Enable Discord Rich Presence", WIDGET_CVAR_CHECKBOX)
+@@ -1030,7 +1030,7 @@ void PortMenu::AddMenuSettings() {
+                      .DefaultValue(1));
+ #endif
+ 
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+     // Post-process / CRT shader stack — hidden on Android. The libretro
+     // slang→SPIR-V→backend transpile path hasn't been validated against
+     // GLES on mobile, and the libretro shader catalog download (curl +
+@@ -1087,7 +1087,7 @@ void PortMenu::AddMenuSettings() {
+                               "90/120/144/165 Hz phones, TVs, monitors, and Xbox display modes.")
+                      .DefaultValue(false));
+ 
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+     AddWidget(path, "Windowed Fullscreen", WIDGET_CVAR_CHECKBOX)
+         .CVar(CVAR_SDL_WINDOWED_FULLSCREEN)
+         .RaceDisable(false)
+@@ -1878,7 +1878,7 @@ void PortMenu::AddMenuAssets() {
+     // Pack-authoring dump tooling is desktop-only — it writes hundreds of
+     // files into <app>/ and is driven from a separate offline conversion
+     // pipeline, neither of which makes sense on a touch device.
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+     AddWidget(path, "Pack Authoring", WIDGET_SEPARATOR_TEXT);
+     AddWidget(path,
+               "Dump Source Textures writes one .bin per unique texture into "
+@@ -2160,7 +2160,7 @@ void PortMenu::AddMenuAbout() {
+     AddWidget(path, "MickleMoose: C Modding Toolkit Developer", WIDGET_TEXT);
+     AddWidget(path, "Zorkats: C Modding Documentation", WIDGET_TEXT);
+ 
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH2__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH2__) && !defined(__EMSCRIPTEN__)
+     // BUILT-IN UPDATER — hidden on Android. App updates come through the
+     // Play Store on mobile; a curl-driven GitHub-releases updater can't
+     // replace a system-managed installation, and the curl shell-out
+@@ -2427,7 +2427,7 @@ void PortMenu::DrawElement() {
+     }
+ 
+     RenderPostProcessLowResWarnModal();
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH__) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH__) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+     RenderShaderPackModal();
+ #endif
+ }
+diff --git a/port/netplay/netplay_gekko.cpp b/port/netplay/netplay_gekko.cpp
+index 57eef7c..634a8c7 100644
+--- a/port/netplay/netplay_gekko.cpp
++++ b/port/netplay/netplay_gekko.cpp
+@@ -55,6 +55,10 @@ extern "C" {
+ 
+ #ifdef SRD_NETPLAY
+ #include <gekkonet.h>
++#ifdef __EMSCRIPTEN__ /* the replay page: no network */
++static GekkoNetAdapter *gekko_default_adapter(unsigned short) { return nullptr; }
++static void gekko_default_adapter_destroy(void) {}
++#endif
+ #endif
+ 
+ #include "netplay_lobby.h"
+diff --git a/port/port.cpp b/port/port.cpp
+index ddac054..2593e76 100644
+--- a/port/port.cpp
++++ b/port/port.cpp
+@@ -92,10 +92,13 @@ extern "C" void ps5_install_crash_trace(void);
+ #include "hires/HiResHook.h"
+ #include "hires/HiResPack.h"
+ #endif
+-#if !defined(__ANDROID__)
++#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+ #include "port_window_icon.h"
+ #endif
+ #include "widescreen/widescreen.h"
++#ifdef __EMSCRIPTEN__
++void port_viewer_frame(void); /* port/viewer_control.cpp */
++#endif
+ #if defined(__ANDROID__)
+ #include <android/api-level.h>  // android_get_device_api_level (audio-driver gate)
+ #endif
+@@ -1011,13 +1014,14 @@ static int PortInitImpl(int argc, char* argv[]) {
+ 			port_log("SSB64: Port menu attached\n");
+ 		}
+ 
+-#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH__) && !defined(__PS5__)
++#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH__) && !defined(__PS5__) && !defined(__EMSCRIPTEN__)
+ 		// Linux: WMs only show the app icon if SDL_SetWindowIcon is called
+ 		// on the live window. .ico/.icns paths are baked into the .exe /
+ 		// .app on Windows / macOS so this is a no-op there. Android pulls
+ 		// its launcher icon from the APK resources at install time, so
+ 		// the runtime SDL_SetWindowIcon path is skipped entirely there
+ 		// (and port_window_icon.cpp isn't compiled into libmain.so).
++		// Emscripten: the "window icon" is the browser favicon.
+ 		ssb64::SetWindowIcon();
+ #endif
+ 	}
+@@ -1733,11 +1737,16 @@ int main(int argc, char* argv[]) {
+ 	while (WindowIsRunning()) {
+ 		port_input_script_tick();
++#ifndef __EMSCRIPTEN__ /* the viewer has no lobby and no threads */
+ 		port_netplay_lobby_poll(); /* netplay lobby (port/netplay/netplay_lobby.cpp); never blocks */
+ #if defined(_WIN32) && defined(SRD_NETPLAY)
+ 		sloppi::watch::Tick(); /* the watch link (port/netplay/sloppi_watch_ui.cpp) */
+ #endif
+ 		port_netplay_lobby_autotest(); /* test driver; no-op unless SSB64_NETPLAY_LOBBY_AUTO is set */
++#endif
+ 		const auto frameStart = std::chrono::steady_clock::now();
++#ifdef __EMSCRIPTEN__
++		port_viewer_frame(); /* sleeps until the page wants the next frame */
++#endif
+ 		PortPushFrame();
+ 		const double frameMs =
+ 		    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - frameStart).count();
+@@ -1757,6 +1766,10 @@ int main(int argc, char* argv[]) {
+ 			windowMaxMs = 0.0;
+ 		}
+ 
++#ifdef __EMSCRIPTEN__
++		continue; /* the page sets the pace: port_viewer_frame() */
++#endif
++
+ 		if (!firstRunHintShown && frame == 60) {
+ 			auto cv = sContext->GetConsoleVariables();
+ 			if (cv && cv->GetInteger("gFirstRunHintShown", 0) == 0) {
+diff --git a/port/port_log.c b/port/port_log.c
+index c6ba456..0c28f4d 100644
+--- a/port/port_log.c
++++ b/port/port_log.c
+@@ -100,6 +100,17 @@ void port_log(const char *fmt, ...)
+ 		va_end(ap_out);
+ 		fflush(stdout);
+ 	}
++#endif
++#ifdef __EMSCRIPTEN__
++	/* WASM: mirror to stderr (browser console) — the MEMFS log file is
++	 * unreadable while the main thread is blocked, which is exactly when
++	 * these breadcrumbs matter. */
++	{
++		va_list ap2;
++		va_start(ap2, fmt);
++		vfprintf(stderr, fmt, ap2);
++		va_end(ap2);
++	}
+ #endif
+ 	if (sLogFile == NULL) return;
+ 	va_list ap;
+diff --git a/port/port_watchdog.cpp b/port/port_watchdog.cpp
+index 6158074..6c52391 100644
+--- a/port/port_watchdog.cpp
++++ b/port/port_watchdog.cpp
+@@ -27,7 +27,7 @@
+  * the symbols aren't linkable. For the Android spike, stub these out — a
+  * production build can either raise minSdk or use libunwind directly.
+  */
+-#if (defined(__ANDROID__) && __ANDROID_API__ < 33) || defined(__SWITCH__) || defined(__PS5__)
++#if (defined(__ANDROID__) && __ANDROID_API__ < 33) || defined(__SWITCH__) || defined(__PS5__) || defined(__EMSCRIPTEN__)
+ static inline int backtrace(void * /*frames*/[], int /*max*/) { return 0; }
+ static inline void backtrace_symbols_fd(void *const /*frames*/[], int /*n*/, int /*fd*/) {}
+ #else
+@@ -559,17 +559,24 @@ extern "C" void port_watchdog_init(void) {
+     sigaction(SIGFPE,  &csa, nullptr);
+     sigaction(SIGABRT, &csa, nullptr);
+ #endif
++#ifndef __EMSCRIPTEN__
++    /* WASM: no threads in the single-threaded build; a hang watchdog is
++     * the browser tab's job anyway. Yield tracking (note_yield/note_frame)
++     * stays live, only the watcher thread is skipped. */
+     sWatchdogThread = std::thread(WatchdogLoop);
+     port_log("SSB64: watchdog started (hang threshold=%llums)\n",
+              (unsigned long long)kHangThresholdMs);
++#endif
+ }
+ 
+ extern "C" void port_watchdog_shutdown(void) {
+     if (!sStarted.load()) return;
+     sShutdown.store(true, std::memory_order_release);
++#ifndef __EMSCRIPTEN__
+     if (sWatchdogThread.joinable()) {
+         sWatchdogThread.join();
+     }
++#endif
+ }
+ 
+ extern "C" void port_watchdog_note_yield(void) {
+diff --git a/port/renderdoc_trigger.h b/port/renderdoc_trigger.h
+index 42a7edc..07883b8 100644
+--- a/port/renderdoc_trigger.h
++++ b/port/renderdoc_trigger.h
+@@ -25,6 +25,16 @@
+  *                                  for symmetry).
+  */
+ 
++#ifdef __EMSCRIPTEN__
++
++/* WASM: renderdoc_trigger.cpp is not compiled (renderdoc_app.h has no
++ * Emscripten branch and there is no RenderDoc in a browser anyway). */
++static inline void portRenderDocInit(void) {}
++static inline void portRenderDocOnFrame(unsigned int frame_count) { (void)frame_count; }
++static inline void portRenderDocShutdown(void) {}
++
++#else
++
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+@@ -36,3 +46,5 @@ void portRenderDocShutdown(void);
+ #ifdef __cplusplus
+ }
+ #endif
++
++#endif /* __EMSCRIPTEN__ */
+diff --git a/port/srd_rom_layout.h b/port/srd_rom_layout.h
+index f20fd4f..abd7498 100644
+--- a/port/srd_rom_layout.h
++++ b/port/srd_rom_layout.h
+@@ -57,15 +57,15 @@ struct TableCopy {
+                 case 'a': Value(1, 1, write); break;
+                 case 'b': Value(2, 2, write); break;
+                 case 'c': Value(4, 4, write); break;
+-                case 'd': Value(8, 4, write); break;
+-                case 's': Value(8, 4, write, true); break;
++                case 'd': Value(sizeof(void *), 4, write); break;
++                case 's': Value(sizeof(void *), 4, write, true); break;
+                 case 'h': Value(2, 4, write); break;
+                 case 'k': Value(4, 2, write); break;
+                 case 'l': Value(4, 1, write); break;
+-                case 'p': Value(8, 4, false); break; // a pointer stays what the source made it
++                case 'p': Value(sizeof(void *), 4, false); break; // a pointer stays what the source made it
+                 case 'x': Align(2, 2); break;
+                 case 'y': Align(4, 4); break;
+-                case 'z': Align(8, 4); break;
++                case 'z': Align(sizeof(void *), 4); break;
+                 default: wrong = "bad layout";
+                 }
+             }
+diff --git a/port/stubs/n64_stubs.c b/port/stubs/n64_stubs.c
+index 012d56e..4795202 100644
+--- a/port/stubs/n64_stubs.c
++++ b/port/stubs/n64_stubs.c
+@@ -226,6 +226,12 @@ void osStartThread(OSThread *t)
+ 			port_log( "SSB64: failed to create coroutine for thread %d\n", (int)t->id);
+ 			return;
+ 		}
++#ifdef __EMSCRIPTEN__
++		if (t->id >= 100) {
++			extern void port_coroutine_of_game(PortCoroutine *co);
++			port_coroutine_of_game(t->port_coroutine);
++		}
++#endif
+ 	}
+ 
+ 	/* Resume the coroutine.  It will run until it yields (at an
+diff --git a/port/viewer_control.cpp b/port/viewer_control.cpp
+new file mode 100644
+index 0000000..6f64e11
+--- /dev/null
++++ b/port/viewer_control.cpp
+@@ -0,0 +1,39 @@
++/* The replay page drives the game from here. Browser builds only.
++ *
++ * The page's engine (viewer/engine/game.mjs) decides about every frame: the main loop sleeps in viewer_sleep() until the page wakes it, runs
++ * frames for as long as viewer_turn() asks for more, and sleeps again. The wake call returns only then, so for the page a step is an ordinary call.
++ * A "silent" frame runs the game without drawing and without sound; that is how the page jumps and reads a whole match.
++ * Nothing here changes what the game calculates. Places in the match are kept with the rollback snapshots: decomp/src/sys/viewer.c. */
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#include <stdint.h>
++
++extern "C" int syNetViewerTick(void);
++extern "C" void syNetViewerSilent(int silent);
++extern "C" void port_audio_boot_complete(void);
++
++static int sSilent = 1;
++
++/* What to do at this step: 0 sleep, 1 a drawn frame, 2 a silent one. -1 is the time before the match begins. */
++EM_JS(int, viewer_turn, (int tick), { return Module.viewerTurn(tick); });
++/* Listed in ASYNCIFY_IMPORTS. */
++EM_JS(void, viewer_sleep, (void), { return Asyncify.handleSleep(function(wake) { Module.viewerWake = wake; Module.viewerAsleep(); }); });
++
++extern "C" int port_viewer_silent(void) { return sSilent; }
++
++/* Before every frame, on the main context: the only place where the program may sleep. */
++void port_viewer_frame(void) {
++    static bool isAwake = false;
++    int turn;
++
++    if (!isAwake) {
++        isAwake = true;
++        port_audio_boot_complete();
++    }
++    while ((turn = viewer_turn(syNetViewerTick())) == 0) {
++        viewer_sleep();
++    }
++    sSilent = turn == 2;
++    syNetViewerSilent(sSilent);
++}
++#endif

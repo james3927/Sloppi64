@@ -1,0 +1,59 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1848,6 +1848,15 @@
+     option(SLOPPI_UPDATE_TEST "Let updater_test.py redirect the update check (never in a release)" OFF)
+     set_source_files_properties(port/enhancements/SloppiUpdater.cpp PROPERTIES COMPILE_DEFINITIONS
+         "SLOPPI_RELEASE=${SLOPPI_RELEASE};SLOPPI_VERSION=\"${SLOPPI_VERSION}\";SLOPPI_UPDATE_KEYS=\"${SLOPPI_UPDATE_KEYS}\"$<$<BOOL:${SLOPPI_UPDATE_TEST}>:;SLOPPI_UPDATE_TEST=1>")
++    # Linux: the play id of the Windows release that this program was shown to play like (port/netplay/build_id.h). Empty: its own.
++    set(SLOPPI_PLAY_ID "" CACHE STRING "Linux only: play id to take over, as 0x and eight hex digits")
++    if(SLOPPI_PLAY_ID AND NOT WIN32)
++        set_property(SOURCE port/netplay/netplay_gekko.cpp APPEND PROPERTY COMPILE_DEFINITIONS "SLOPPI_PLAY_ID=${SLOPPI_PLAY_ID}")
++    endif()
++
++    # Linux: the same check, but it only tells the player and opens the download page.
++    set_source_files_properties(port/netplay/release_notice_ui.cpp PROPERTIES COMPILE_DEFINITIONS
++        "SLOPPI_RELEASE=${SLOPPI_RELEASE};SLOPPI_VERSION=\"${SLOPPI_VERSION}\";SLOPPI_UPDATE_KEYS=\"${SLOPPI_UPDATE_KEYS}\"$<$<BOOL:${SLOPPI_UPDATE_TEST}>:;SLOPPI_UPDATE_TEST=1>")
+     set_source_files_properties(port/enhancements/SloppiInstall.cpp PROPERTIES COMPILE_DEFINITIONS
+         "$<$<BOOL:${SLOPPI_UPDATE_TEST}>:SLOPPI_UPDATE_TEST=1>")
+     find_package(libzip REQUIRED)
+diff --git a/port/enhancements/enhancements.h b/port/enhancements/enhancements.h
+--- a/port/enhancements/enhancements.h
++++ b/port/enhancements/enhancements.h
+@@ -129,7 +129,8 @@
+  * @return false on Windows, true elsewhere.
+  */
+ inline bool CanInstallUpdateInGame() {
+-#if defined(_WIN32) && !defined(SRD_NETPLAY) /* Sloppi64: SloppiInstall.cpp does it, with no script */
++#if defined(_WIN32) && !defined(SRD_NETPLAY) /* Sloppi64: SloppiInstall.cpp does it, with no script */ || \
++    defined(SLOPPI_CURL) /* the Linux version only tells the player: port/netplay/release_notice_ui.cpp */
+     return false;
+ #else
+     return true;
+diff --git a/port/gui/UpdatePopup.cpp b/port/gui/UpdatePopup.cpp
+--- a/port/gui/UpdatePopup.cpp
++++ b/port/gui/UpdatePopup.cpp
+@@ -170,10 +170,23 @@
+     void DrawReleasePageOffer() {
+         DrawVersionLine();
+         DrawNotes();
++#ifdef SLOPPI_CURL /* the Linux version */
++        ImGui::TextUnformatted("Get it from our download page and unpack it. Close the game and delete the folders");
++        ImGui::TextUnformatted("lib, licenses, viewer and yamls in your old folder. Then copy what is inside the new");
++        ImGui::TextUnformatted("folder into the old one: your settings and saves stay. README.txt has the steps.");
++        ImGui::TextUnformatted("The Linux version can come later than the Windows one; until then there is no online");
++        ImGui::TextUnformatted("play on Linux.");
++        ImGui::TextUnformatted("If no browser opens: github.com/james3927/Sloppi64/releases/latest");
++#else
+         ImGui::TextUnformatted("Update now? This opens the download page. Unzip the new version over your");
+         ImGui::TextUnformatted("Sloppi64 folder to keep your settings and saves.");
++#endif
+         if (mFocusPending) ImGui::SetKeyboardFocusHere();
++#ifdef SLOPPI_CURL
++        if (ImGui::Button("Open the download page (A)") || PadPressed(kConfirmKey)) {
++#else
+         if (ImGui::Button("Update (A)") || PadPressed(kConfirmKey)) {
++#endif
+             enhancements::StartGameUpdate();
+             ReleaseInput();
+             return;

@@ -1,0 +1,76 @@
+name: Linux feedback
+description: Tell us how the experimental Linux version works on your PC
+title: "[Linux]: "
+labels: ["linux"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying it. "Everything works" helps us as much as a problem does.
+        Please keep everyone's privacy: **no logs, replays, crash files or ROMs here**, and no names or friend codes of other players. Logs and replays go only by email to `admin@analogueone.com`. Look into `ssb64.log` first: it holds friend codes, and it can hold your user name.
+
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      placeholder: e.g. beta6
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: Your Linux
+      description: Name and version.
+      placeholder: e.g. Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: input
+    id: graphics
+    attributes:
+      label: Graphics card
+      placeholder: e.g. AMD RX 6600, Intel laptop graphics
+    validations:
+      required: false
+
+  - type: dropdown
+    id: display
+    attributes:
+      label: X11 or Wayland?
+      description: "To find out, type this in a terminal: echo $XDG_SESSION_TYPE"
+      options:
+        - Wayland
+        - X11
+        - I don't know
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: It starts and takes my ROM
+        - label: Picture
+        - label: Sound
+        - label: Full screen (F11)
+        - label: Controller
+        - label: A match online against somebody on Windows
+        - label: REPLAYS opens in the browser
+
+  - type: textarea
+    id: problems
+    attributes:
+      label: What doesn't work, or is odd?
+      description: What did you do, and what happened? If it doesn't start, copy the text that start.sh shows, and take your user name out if it is in there.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy-check
+    attributes:
+      label: Before you submit
+      options:
+        - label: I have not attached logs, crash files, replays or a ROM, and there are no names or addresses of others in my text or screenshot.
+          required: true

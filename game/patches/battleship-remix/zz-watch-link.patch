@@ -1,0 +1,79 @@
+Watch link: the program's start hands a link to a running game, each frame asks what
+to do, and the box "Watch this match?" joins the interface. The code is port/netplay/sloppi_watch*.
+
+diff --git a/port/enhancements/SloppiUpdater.cpp b/port/enhancements/SloppiUpdater.cpp
+index 99b0937..88e8cd4 100644
+--- a/port/enhancements/SloppiUpdater.cpp
++++ b/port/enhancements/SloppiUpdater.cpp
+@@ -316,10 +316,15 @@ void CheckForUpdatesAsync(bool force) {
+ bool MayShowUpdatePrompt() {
+     const unsigned char scene = port_diag_get_scene_curr();
+     if ((scene != kSceneTitle && scene != kSceneModeSelect) || BusyOnline()) return false;
++    if (sPads.load() == kPadsTaken) return false; /* "Watch this match?" is up: after it */
+     port_log("Sloppi update: prompt shown in scene %u\n", (unsigned)scene);
+     return true;
+ }
+ 
++bool UpdatePromptHasPads() { return sPads.load() == kPadsTaken; }
++
++bool MayWriteWindowsLinks() { return SLOPPI_RELEASE != 0 && !Keys().empty() && !Unattended(); }
++
+ void TakePadsForUpdatePrompt(bool take) {
+     if (take && sPads.load() != kPadsTaken) {
+         for (unsigned short &held : sHeld) held = 0xFFFF; /* a button already down is not an answer */
+diff --git a/port/enhancements/enhancements.h b/port/enhancements/enhancements.h
+index 6139d39..f6dd221 100644
+--- a/port/enhancements/enhancements.h
++++ b/port/enhancements/enhancements.h
+@@ -141,6 +141,10 @@ std::string GetLatestVersion();
+ /* Sloppi64 (port/enhancements/SloppiUpdater.cpp): when the prompt may appear, and what it says. */
+ bool IsNewerReleaseOut();
+ bool MayShowUpdatePrompt();
++/* The watch link (port/netplay/sloppi_watch_ui.cpp): a box of either kind has the pads, one at a time. */
++bool UpdatePromptHasPads();
++/* A released game that a player started may add its link to Windows: never a test run or a build without release keys. */
++bool MayWriteWindowsLinks();
+ /* While taken, every pad feeds the prompt instead of the game. The buttons are the N64's, newly pressed since last asked. */
+ void TakePadsForUpdatePrompt(bool take);
+ unsigned TakeUpdatePromptButtons();
+diff --git a/port/port.cpp b/port/port.cpp
+index 501ef3a..dd079ee 100644
+--- a/port/port.cpp
++++ b/port/port.cpp
+@@ -11,6 +11,7 @@ extern "C" void port_raphnet_shutdown(void);
+ extern "C" void port_netplay_lobby_poll(void);
+ extern "C" void port_netplay_lobby_autotest(void);
+ #include "port.h"
++#include "netplay/sloppi_watch_ui.h"
+ #include "gameloop.h"
+ 
+ #include <libultraship/libultraship.h>
+@@ -1002,6 +1003,9 @@ static int PortInitImpl(int argc, char* argv[]) {
+ 			}
+ #if !defined(__ANDROID__) && !defined(__PS5__) && !defined(BATTLESHIP_UWP) && !defined(__SWITCH2__)
+ 			gui->AddGuiWindow(ssb64::MakeUpdatePopupWindow());
++#if defined(_WIN32) && defined(SRD_NETPLAY)
++			gui->AddGuiWindow(sloppi::watch::MakeWindow()); /* "Watch this match?" */
++#endif
+ #endif
+ 			port_log("SSB64: Port menu attached\n");
+ 		}
+@@ -1458,6 +1462,8 @@ static bool port_switch2_enter_app_directory(int argc, char* argv[])
+ 
+ int main(int argc, char* argv[]) {
+ #if defined(_WIN32) && defined(SRD_NETPLAY)
++	/* A watch link for a game that already runs: hand it over and leave, before anything is touched. */
++	if (sloppi::watch::AtStart(argc, argv)) return 0;
+ 	if (ssb64::enhancements::FinishUpdateAtStart()) return 0; /* before anything opens a file */
+ #endif
+ 	PS5_BOOT_TRACE("main entered");
+@@ -1696,6 +1702,9 @@ int main(int argc, char* argv[]) {
+ 	while (WindowIsRunning()) {
+ 		port_input_script_tick();
+ 		port_netplay_lobby_poll(); /* netplay lobby (port/netplay/netplay_lobby.cpp); never blocks */
++#if defined(_WIN32) && defined(SRD_NETPLAY)
++		sloppi::watch::Tick(); /* the watch link (port/netplay/sloppi_watch_ui.cpp) */
++#endif
+ 		port_netplay_lobby_autotest(); /* test driver; no-op unless SSB64_NETPLAY_LOBBY_AUTO is set */
+ 		const auto frameStart = std::chrono::steady_clock::now();
+ 		PortPushFrame();

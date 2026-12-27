@@ -33,9 +33,28 @@
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "ws2_32.lib")
+#undef SLOPPI_CURL
+#endif
+#ifdef SLOPPI_CURL /* the Linux build with the online service: libcurl in the place of WinHTTP */
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+#include "net_ws.h"
+typedef int SOCKET;
+#define INVALID_SOCKET (-1)
+#define closesocket close
+#endif
+#if defined(_WIN32) || defined(SLOPPI_CURL)
+#define RMGK_LOBBY_ONLINE_CODE
 #endif
 
 #include "port_log.h"
+#include "log_peer.h"
+
+extern "C" uint32_t port_netplay_build_id(void); /* netplay_gekko.cpp: the play id */
 
 namespace {
 
@@ -155,6 +174,7 @@ struct Lobby {
     /* MATCH_BEGIN, handed to the menu once */
     bool match_ready = false;
     bool match_live = false;
+    std::string failed; // why the last match never started
     bool match_host = false;
     int match_players = 0;
     std::string match_peer; /* host's "ip:port" for a joiner */
@@ -168,6 +188,9 @@ struct Lobby {
 
 #ifdef _WIN32
     HINTERNET h_session = nullptr, h_connect = nullptr, h_ws = nullptr;
+#endif
+#ifdef SLOPPI_CURL
+    NetWs ws;
 #endif
 
     std::string NextId(const char *prefix) { return std::string(prefix) + std::to_string(next_id++); }
@@ -270,8 +293,9 @@ struct Lobby {
             rmgk::PeerLeft left;
             if (!rmgk::ParsePeerLeft(env.data_json, left, &err)) goto bad;
             /* N5c turns this into neutral input on the slot; for now the match's own disconnect handling runs. */
-            port_log("SSB64 RMGK: peer left match=%llu user=%s slot=%d reason=%s\n", (unsigned long long)left.match_id,
-                     left.username.c_str(), left.slot, left.reason.c_str());
+            /* No name: players send us this log. The slot says who it was. */
+            port_log("SSB64 RMGK: peer left match=%llu slot=%d reason=%s\n", (unsigned long long)left.match_id,
+                     left.slot, left.reason.c_str());
             status = left.username + " left the match.";
         } else if (env.type == "ROOM_STATE" || env.type == "ROOM_JOIN_OK") {
             rmgk::RoomState st;
@@ -285,11 +309,13 @@ struct Lobby {
             std::string reason;
             rmgk::ParseReason(env.data_json, reason, nullptr, &err);
             in_room = false;
+            failed.clear();
             room = rmgk::RoomState{};
             SetStatus(RMGK_LOBBY_ONLINE, reason == "kicked"      ? "The host removed you."
                                          : reason == "host_left" ? "The host closed the room."
                                                                  : "Left the room.");
         } else if (env.type == "MATCH_BEGIN") {
+            failed.clear();
             rmgk::MatchBegin mb;
             if (!rmgk::ParseMatchBegin(env.data_json, mb, &err)) goto bad;
             const rmgk::MatchPeer *host = nullptr, *me = nullptr;
@@ -325,7 +351,7 @@ struct Lobby {
             }
             match_ready = true;
             port_log("SSB64 RMGK: match begin id=%llu peers=%d slot=%d host=%s\n", (unsigned long long)mb.match_id,
-                     (int)mb.peers.size(), me->slot, match_host ? "me" : match_peer.c_str());
+                     (int)mb.peers.size(), me->slot, match_host ? "me" : LogPeer(match_peer).c_str());
             SetStatus(RMGK_LOBBY_MATCH, "Match starting...");
         }
         return;
@@ -406,7 +432,37 @@ struct Lobby {
         return WinHttpWebSocketSend(h_ws, WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE, (PVOID)frame.data(),
                                     (DWORD)frame.size()) == ERROR_SUCCESS;
     }
+#endif
+#ifdef SLOPPI_CURL
+    bool Open(const std::string &address, std::string &why) {
+        const size_t host = address.rfind("ws://", 0) == 0 ? 5 : address.rfind("wss://", 0) == 0 ? 6 : 0;
+        if (!host) {
+            why = "Lobby address must start with ws:// or wss://.";
+            return false;
+        }
+        const size_t slash = address.find('/', host);
+        const bool no_path = slash == std::string::npos || slash + 1 == address.size();
+        std::string error;
+        if (!ws.Connect(no_path ? address.substr(0, slash) + "/ws" : address, "Sloppi64-RMGK/0.1", error)) {
+            port_log("SSB64 RMGK: %s\n", error.c_str());
+            why = "Couldn't reach rooms.";
+            return false;
+        }
+        return true;
+    }
 
+    void CloseHandles() { ws.Close(); }
+
+    bool SendFrame(const std::string &frame) {
+        rmgk::Envelope env;
+        if (rmgk::ParseEnvelope(frame, env, nullptr) && env.type != "HEARTBEAT") {
+            port_log("SSB64 RMGK: send %s\n", env.type.c_str());
+        }
+        return ws.SendText(frame);
+    }
+#endif
+
+#ifdef RMGK_LOBBY_ONLINE_CODE
     /* Register our game UDP port with the lobby's anchor, from that port, so the lobby can hand peers our endpoint.
      * The socket closes again before the netplay lobby binds the same port for the match. */
     void RegisterAnchor(const std::string &where, uint64_t uid, int port) {
@@ -416,8 +472,10 @@ struct Lobby {
             port_log("SSB64 RMGK: bad udp anchor '%s'\n", where.c_str());
             return;
         }
+#ifdef _WIN32
         WSADATA wsa;
         if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return;
+#endif
         addrinfo hints{}, *res = nullptr;
         hints.ai_family = AF_INET;
         hints.ai_socktype = SOCK_DGRAM;
@@ -428,7 +486,11 @@ struct Lobby {
             sockaddr_in local{};
             local.sin_family = AF_INET;
             local.sin_port = htons((u_short)port);
+#ifdef _WIN32
             DWORD timeout_ms = 500;
+#else
+            timeval timeout_ms{ 0, 500 * 1000 };
+#endif
             if (s != INVALID_SOCKET && bind(s, (sockaddr *)&local, sizeof(local)) == 0 &&
                 setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout_ms, sizeof(timeout_ms)) == 0) {
                 std::vector<uint8_t> pkt = rmgk::AnchorPacket(0x01, uid);
@@ -446,14 +508,20 @@ struct Lobby {
             if (s != INVALID_SOCKET) closesocket(s);
             freeaddrinfo(res);
         }
+#ifdef _WIN32
         WSACleanup();
+#endif
         std::lock_guard<std::mutex> lk(mu);
         public_endpoint = seen;
         if (seen.empty()) port_log("SSB64 RMGK: udp anchor %s did not answer from port %d\n", where.c_str(), port);
-        else port_log("SSB64 RMGK: udp anchor sees us at %s\n", seen.c_str());
+        else port_log("SSB64 RMGK: udp anchor sees us at %s\n", LogPeer(seen).c_str());
     }
 
     void ReadLoop() {
+#ifdef SLOPPI_CURL
+        std::string text;
+        while (!stop.load() && ws.Receive(text)) Handle(text);
+#else
         std::string accum;
         std::vector<char> buf(16384);
         while (!stop.load()) {
@@ -469,6 +537,7 @@ struct Lobby {
                 accum.clear();
             }
         }
+#endif
         std::lock_guard<std::mutex> lk(mu);
         if (!stop.load() && state != RMGK_LOBBY_ERROR) SetStatus(RMGK_LOBBY_ERROR, "Lost the connection to rooms.");
         stop.store(true);
@@ -519,7 +588,11 @@ struct Lobby {
         last.swap(outq); /* a ROOM_LEAVE queued by rmgk_lobby_disconnect */
         lk.unlock();
         for (const std::string &f : last) SendFrame(f);
+#ifdef SLOPPI_CURL
+        ws.Close(); // sends what is queued first
+#else
         WinHttpWebSocketClose(h_ws, WINHTTP_WEB_SOCKET_SUCCESS_CLOSE_STATUS, nullptr, 0);
+#endif
         if (reader.joinable()) reader.join();
         CloseHandles();
         port_log("SSB64 RMGK: disconnected\n");
@@ -535,7 +608,7 @@ Lobby &L() {
 
 } // namespace
 
-#ifdef _WIN32
+#ifdef RMGK_LOBBY_ONLINE_CODE
 /* The local IPv4 the OS would use to reach the lobby host: a connected UDP socket sends nothing. Empty on failure. */
 static std::string LanIpToward(const std::string &url) {
     size_t start = url.find("://");
@@ -543,15 +616,23 @@ static std::string LanIpToward(const std::string &url) {
     size_t end = url.find_first_of(":/", start);
     std::string host = url.substr(start, end == std::string::npos ? std::string::npos : end - start);
     std::string out;
+#ifdef _WIN32
     WSADATA wsa;
     if (host.empty() || WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return out;
+#else
+    if (host.empty()) return out;
+#endif
     addrinfo hints{}, *res = nullptr;
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_DGRAM;
     if (getaddrinfo(host.c_str(), "9", &hints, &res) == 0 && res) {
         SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         sockaddr_in me{};
+#ifdef _WIN32
         int len = sizeof(me);
+#else
+        socklen_t len = sizeof(me);
+#endif
         char buf[INET_ADDRSTRLEN] = {};
         if (s != INVALID_SOCKET && connect(s, res->ai_addr, (int)res->ai_addrlen) == 0 &&
             getsockname(s, (sockaddr *)&me, &len) == 0 && me.sin_addr.s_addr != 0 &&
@@ -561,7 +642,9 @@ static std::string LanIpToward(const std::string &url) {
         if (s != INVALID_SOCKET) closesocket(s);
         freeaddrinfo(res);
     }
+#ifdef _WIN32
     WSACleanup();
+#endif
     return out;
 }
 #endif
@@ -583,17 +666,23 @@ extern "C" void rmgk_lobby_connect(void) {
     l.incoming = rmgk::Challenge{};
     l.outgoing = 0;
     l.in_room = false;
+    l.failed.clear();
     l.room = rmgk::RoomState{};
     l.outq.clear();
     if (url.empty()) {
         l.SetStatus(RMGK_LOBBY_NO_ADDRESS, "No lobby address. Set SSB64_RMGK_LOBBY_URL or gRmgk.LobbyUrl.");
         return;
     }
-#ifdef _WIN32
+#ifdef RMGK_LOBBY_ONLINE_CODE
     rmgk::HelloParams hello;
     hello.username = ResolveUsername();
     hello.client_version = Env("SSB64_RMGK_CLIENT_VERSION");
-    if (hello.client_version.empty()) hello.client_version = "sloppi64-dev";
+    if (hello.client_version.empty()) {
+        /* The play id: the lobby keeps two Sloppi64 programs that can't play each other out of one room. */
+        char name[24];
+        std::snprintf(name, sizeof(name), "sloppi64-%08x", (unsigned)port_netplay_build_id());
+        hello.client_version = name;
+    }
     hello.rom_md5 = Rom().md5;
     /* Our LAN address and game port, so a peer behind the same router can reach us without NAT hairpin. */
     hello.local_ip = Env("SSB64_RMGK_LOCAL_IP");
@@ -633,7 +722,7 @@ extern "C" int rmgk_lobby_state(void) {
 extern "C" const char *rmgk_lobby_status_text(void) {
     Lobby &l = L();
     std::lock_guard<std::mutex> lk(l.mu);
-    l.snap_status = l.status;
+    l.snap_status = l.state == RMGK_LOBBY_IN_ROOM && !l.failed.empty() ? l.failed : l.status;
     return l.snap_status.c_str();
 }
 
@@ -759,6 +848,14 @@ extern "C" void rmgk_lobby_match_connected(void) {
     if (!l.match_live) return;
     l.Send(rmgk::EncodeMatchConnected());
     l.status = "Connected. Pick your fighter.";
+}
+
+extern "C" void rmgk_lobby_match_failed(const char *why) {
+    Lobby &l = L();
+    std::lock_guard<std::mutex> lk(l.mu);
+    if (!l.match_live || !why || !*why) return;
+    l.failed = std::string("No match: ") + why;
+    port_log("SSB64 RMGK: %s\n", l.failed.c_str());
 }
 
 extern "C" int rmgk_lobby_online_css(void) { return OnlineCss() ? 1 : 0; }

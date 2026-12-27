@@ -197,6 +197,40 @@ def test_what_it_says(world, capsys):
     assert "(2 had them on), 2 sign-ins ended, 1 start.gg links removed, 0 accounts deleted again." in capsys.readouterr().out
 
 
+def watching(world, allow=None):
+    """ALPHA's switch in the live database; `allow` sets it first, the way the player does."""
+    with world.server() as client:
+        token = client.post("/v1/auth/login", json={"friend_code": world.codes[0], "password": "supersecret1"}).json()["access_token"]
+        if allow is not None:
+            assert client.patch("/v1/me/watching", headers=auth(token), json={"allow_watching": allow}).status_code == 200
+        return client.get("/v1/me", headers=auth(token)).json()["allow_watching"]
+
+
+def test_watching_stays_off_for_who_has_turned_it_off_since(world, capsys):
+    watching(world, False)
+    world.restore()
+    assert "Watching stays off for 1 accounts that had it off." in capsys.readouterr().out
+    assert watching(world) is False
+    world.restore()  # the same backup once more
+    assert watching(world) is False
+
+
+def test_without_the_replaced_database_watching_is_as_in_the_backup(world, capsys):
+    watching(world, False)
+    world.restore("--without-replaced")
+    assert "that switch is as it was then" in capsys.readouterr().out
+    assert watching(world) is True
+
+
+def test_a_replaced_database_from_before_the_switch(world, capsys):
+    with closing(sqlite3.connect(world.live)) as raw:
+        raw.execute("ALTER TABLE users DROP COLUMN allow_watching")
+        raw.commit()
+    world.restore()
+    assert "Watching stays off for 0 accounts" in capsys.readouterr().out
+    assert watching(world) is True
+
+
 def test_what_is_kept_of_a_deleted_account(world):
     """In the list of deleted accounts: the random id, and nothing else."""
     with closing(Database(world.live)) as db:

@@ -1137,7 +1137,9 @@ extern void srdBsrDragonBallScale(FTStruct *, GObj *);
 #define RMX_DKB_PLAY() srd_play_ball: gcPlayAnimAll(effect_gobj); if (fp) srdBsrDragonBallScale(fp, effect_gobj)
 #define RMX_DKB_FREE() if (fp) RMX_FWM_GOBJ(unused, fp, 0x0B20) = NULL
 #define RMX_DKB_UNHOOK() if (fp) fp->proc_damage = NULL
-#define RMX_BOUNCE_DUST() efManagerDustLightMakeEffect(&DObjGetStruct(weapon_gobj)->translate.vec.f, wp->lr, 1.0F)
+/* Fireball.asm bounce_effect_ leaves a1 and a2 unset: both still hold the bounce factor, a float. As a direction it is
+ * never 1, so the original never turns the dust around, and as an index it is never 2.0F. */
+#define RMX_BOUNCE_DUST() efManagerDustLightMakeEffect(&DObjGetStruct(weapon_gobj)->translate.vec.f, 0, 1.0F)
 #define RMX_BOUNCE_MASK() wp->coll_data.mask_curr
 /* BSR checks immunity on the victim for every native hurtbox. Keep jfp on the
  * victim and advance the index even on immune, without the ROM's shifted FTStruct. */
@@ -1401,6 +1403,12 @@ extern SrdGObjProc ftRemixBanjoNSPGroundShootBackwardTransition;
 #define sinf __sinf
 #define cosf __cosf
 
+/* wpPikachuThunderJoltGroundMakeWeapon is the only twin that makes this effect. On the N64 the effect routine reads the
+ * jolt's kind from the caller's s0 (PikaShared.get_thunder_jolt_anim_struct_); here the adapter gets the weapon. */
+#define efManagerPikachuThunderJoltMakeEffect(pos, rotate) do { \
+    extern GObj *srdAdaptPikaJoltGroundEffect(GObj *, WPStruct *); \
+    srdAdaptPikaJoltGroundEffect(new_gobj, prev_wp); \
+} while (0)
 /* Link spin setup. The native helpers install the shared Size display wrappers. */
 #define RMX_LINK_SPIN_EFFECT() do { \
     extern void srdLinkInstallSpinEffect(FTStruct *, GObj *); \

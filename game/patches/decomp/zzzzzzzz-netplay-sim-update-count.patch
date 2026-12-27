@@ -1,0 +1,71 @@
+--- a/src/sys/taskman.c
++++ b/src/sys/taskman.c
+@@ -1337,6 +1337,40 @@
+ 	}
+ 	return TRUE;
+ }
++
++#ifdef PORT
++/* Netplay: the fight reads dSYTaskmanUpdateCount (Special Zoom's slow motion in both copies of gcRunAll, Improved AI's
++ * buttons, the Clan Bomb's flash, Final Destination's music). The count also runs in the host frames in which a match waits
++ * for the other player, so two PCs would fight differently. While a tick of an online match, of its replay or of the forced
++ * rollback test runs, it is the match tick, counted from 0 as offline; around it stays the count of the host frames. */
++static u32 sSYTaskmanHostUpdateCount;
++static sb32 sSYTaskmanIsSimUpdateCount;
++
++/* The count of the host frames, also from inside a tick: the HUD text layer compares it between a tick and its draw. */
++u32 port_host_update_count(void)
++{
++	return (sSYTaskmanIsSimUpdateCount != FALSE) ? sSYTaskmanHostUpdateCount : dSYTaskmanUpdateCount;
++}
++
++static void syTaskmanSceneUpdate(SYTaskFunction *tfunc)
++{
++	extern sb32 g_rb_active;
++	extern sb32 syNetGekkoIsActive(void);
++	extern u32 syNetInputGetTick(void);
++
++	if ((g_rb_active == FALSE) && (syNetGekkoIsActive() == FALSE))
++	{
++		tfunc->scene_update();
++		return;
++	}
++	sSYTaskmanHostUpdateCount = dSYTaskmanUpdateCount;
++	sSYTaskmanIsSimUpdateCount = TRUE;
++	dSYTaskmanUpdateCount = syNetInputGetTick() - 1; /* the input read has already moved on to the next tick */
++	tfunc->scene_update();
++	dSYTaskmanUpdateCount = sSYTaskmanHostUpdateCount;
++	sSYTaskmanIsSimUpdateCount = FALSE;
++}
++#endif
+ #endif
+ 
+ void func_800062B4(SYTaskFunction *tfunc)
+@@ -1349,9 +1383,11 @@
+ #else
+ 	sSYTaskmanFuncController();
+ #endif
++#ifdef PORT
++	syTaskmanSceneUpdate(tfunc);
++	syNetGekkoRunahead();
++#else
+ 	tfunc->scene_update();
+-#ifdef PORT
+-	syNetGekkoRunahead();
+ #endif
+ }
+ 
+@@ -1379,9 +1415,11 @@
+ #else
+ 	sSYTaskmanFuncController();
+ #endif
++#ifdef PORT
++	syTaskmanSceneUpdate(tfunc);
++	syNetGekkoRunahead();
++#else
+ 	tfunc->scene_update();
+-#ifdef PORT
+-	syNetGekkoRunahead();
+ #endif
+ 
+ 	if (syTaskmanCheckBreakLoop() != FALSE)

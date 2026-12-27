@@ -192,3 +192,44 @@ def test_lobby_capable_pair_gets_a_quick_play_lobby_and_legacy_pairs_do_not(clie
         wait(c, ranked=True, lobby=True)
         d.send_json(dict(type="queue_join", ranked=True))
         paired(client, c, d, "ranked", 6)
+
+
+def test_two_who_passed_on_a_slow_connection_meet_again_when_the_time_is_over_and_both_still_search(client):
+    hub = client.app.state.hub
+    with ExitStack() as stack:
+        a, _, _ = connect(stack, client, "WAITA")
+        b, _, _ = connect(stack, client, "WAITB")
+        ids = [client.app.state.db.get_user_by_id(uid)["id"] for uid in list(hub.online)]
+        hub.keep_apart(*ids)
+        wait(a, ranked=True)
+        b.send_json(dict(type="queue_join", ranked=True))
+        assert b.receive_json() == {"type": "queued", "position": 2}
+        hub.apart = {couple: 0.0 for couple in hub.apart}  # ten minutes later, and nobody else has searched
+        paired(client, a, b, "ranked", 6)
+        assert client.get("/health").json()["queued_players"] == 0
+
+
+def test_two_who_passed_on_a_slow_connection_are_not_paired_again_straight_away(client):
+    with ExitStack() as stack:
+        a, _, _ = connect(stack, client, "SLOWA")
+        b, _, _ = connect(stack, client, "SLOWB")
+
+        def lobby():
+            wait(a, ranked=True, lobby=True)
+            b.send_json(dict(type="queue_join", ranked=True, lobby=True))
+            assert a.receive_json()["type"] == b.receive_json()["type"] == "room_state"
+            for ws in (a, b):
+                ws.send_json(dict(type="room_pick", fkind=0, costume=0, ready=True))
+                states = [a.receive_json(), b.receive_json()]
+            states = [a.receive_json(), b.receive_json()]  # the launch follows the lobby's state
+            assert [s["type"] for s in states] == ["room_launch", "room_launch"]
+            return states[0]["match_id"]
+
+        a.send_json(dict(type="room_leave", declined=lobby()))
+        assert (a.receive_json()["reason"], b.receive_json()["reason"]) == ("left", "declined")
+        wait(a, ranked=True, lobby=True)
+        b.send_json(dict(type="queue_join", ranked=True, lobby=True))
+        assert b.receive_json() == {"type": "queued", "position": 2}  # both wait, for somebody else
+        c, _, _ = connect(stack, client, "SLOWC")
+        c.send_json(dict(type="queue_join", ranked=True, lobby=True))
+        assert c.receive_json()["type"] == a.receive_json()["type"] == "room_state"

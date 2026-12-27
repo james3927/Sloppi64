@@ -7,7 +7,7 @@ index 48f72a9..5fa1d40 100644
  }
  
 +/* With SSB64_INPUT_SCRIPT_BATTLE_ONLY=1 as well, the inputs submitted during a battle count: rooms run no online session
-+ * between battles, and counting host frames there made scripts drift by hundreds of ticks (tools/regress). */
++ * between battles, and counting host frames there made scripts drift by hundreds of ticks. */
 +static bool onlineScriptRuns()
 +{
 +    return battleOnly() ? (port_scene_is_vs_battle() != 0) : (syNetGekkoOnlineActive() != 0);

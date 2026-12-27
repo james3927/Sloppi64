@@ -1,5 +1,6 @@
 #include "netplay_lobby.h"
 #include "sloppi_client.h"
+#include "log_peer.h"
 
 #include <algorithm>
 #include <array>
@@ -226,6 +227,7 @@ struct Lobby::Impl {
     void enter(NetplayLobbyState state, const char *status) {
         v.state = state;
         v.status = status;
+        v.failure = state == NP_LOBBY_ERROR ? status : nullptr;
         if (state == NP_LOBBY_IDLE || state == NP_LOBBY_ERROR || state == NP_LOBBY_IN_MATCH)
             close_socket();
     }
@@ -320,8 +322,8 @@ struct Lobby::Impl {
                               reinterpret_cast<const sockaddr *>(&to.addr), sizeof(to.addr)));
         if (lobby_trace())
             port_log("SSB64 LobbyTrace: send type %d to %s:%u session %08x len %d -> %d\n", int(type),
-                     inet_ntoa(to.addr.sin_addr), unsigned(ntohs(to.addr.sin_port)), unsigned(to.session),
-                     int(packet.size()), sent);
+                     LogPeer(inet_ntoa(to.addr.sin_addr)).c_str(), unsigned(ntohs(to.addr.sin_port)),
+                     unsigned(to.session), int(packet.size()), sent);
     }
 
     void keepalive(uint64_t now) {
@@ -552,7 +554,7 @@ struct Lobby::Impl {
         guest.last_seen = now;
         if (!matches) {
             send(guest, Refuse);
-            if (v.state == NP_LOBBY_HOSTING) v.status = wrong_build;
+            if (v.state == NP_LOBBY_HOSTING) v.status = v.failure = wrong_build;
             return;
         }
         for (int i = 1; i < v.player_count; ++i) {
@@ -606,8 +608,8 @@ struct Lobby::Impl {
     void receive(const sockaddr_in &from, const uint8_t *packet, int size, uint64_t now) {
         if (lobby_trace())
             port_log("SSB64 LobbyTrace: recv type %d from %s:%u len %d state %d players %d\n",
-                     size > 4 ? int(packet[4]) : -1, inet_ntoa(from.sin_addr), unsigned(ntohs(from.sin_port)), size,
-                     int(v.state), v.player_count);
+                     size > 4 ? int(packet[4]) : -1, LogPeer(inet_ntoa(from.sin_addr)).c_str(),
+                     unsigned(ntohs(from.sin_port)), size, int(v.state), v.player_count);
         if (size < header_size || std::memcmp(packet, "SRNL", 4) || packet[5] != wire_version) return;
         auto type = Message(packet[4]);
         bool matches = read32(packet + 6) == build;
@@ -711,7 +713,9 @@ struct Lobby::Impl {
                     continue;
                 }
                 if (v.state == NP_LOBBY_STARTING) port_netplay_cancel_config();
-                return enter(NP_LOBBY_IDLE, v.state == NP_LOBBY_JOINING ? no_answer : "connection lost");
+                enter(NP_LOBBY_IDLE, v.state == NP_LOBBY_JOINING ? no_answer : "connection lost");
+                v.failure = v.status;
+                return;
             }
             v.ping_ms = std::max(v.ping_ms, links[i].ping_ms);
         }

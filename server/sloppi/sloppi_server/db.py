@@ -321,6 +321,8 @@ class Database:
         user_columns = {r["name"] for r in self.conn.execute("PRAGMA table_info(users)")}
         if "recovery_hash" not in user_columns:
             self.conn.execute("ALTER TABLE users ADD COLUMN recovery_hash TEXT")
+        if "allow_watching" not in user_columns:
+            self.conn.execute("ALTER TABLE users ADD COLUMN allow_watching INTEGER NOT NULL DEFAULT 1")
         # Accounts that were deleted before still have the number of their friend code, which is one of 100 to 999.
         self.conn.execute("UPDATE users SET discr = CAST(substr(friend_code, 5) AS INTEGER) WHERE deleted_at IS NOT NULL AND friend_code LIKE 'DEL#%' "
                           "AND discr < 1000")
@@ -347,6 +349,12 @@ class Database:
             self.conn.execute("ALTER TABLE matches ADD COLUMN player_count INTEGER NOT NULL DEFAULT 2")
         if "region" not in columns:
             self.conn.execute("ALTER TABLE matches ADD COLUMN region TEXT NOT NULL DEFAULT 'global'")
+        # Which program each player had: two that calculate the same share a build id. NULL: a match from before the server knew.
+        for name in ("p1_exact_id", "p2_exact_id"):
+            if name not in columns:
+                self.conn.execute(f"ALTER TABLE matches ADD COLUMN {name} INTEGER")
+        if "exact_id" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(match_players)")}:
+            self.conn.execute("ALTER TABLE match_players ADD COLUMN exact_id INTEGER")
         report_columns = {r["name"] for r in self.conn.execute("PRAGMA table_info(match_reports)")}
         if "stocks_json" not in report_columns:
             self.conn.execute("ALTER TABLE match_reports ADD COLUMN stocks_json TEXT")
@@ -424,13 +432,18 @@ class Database:
                 continue
         raise ValueError("That tag is full. Try another.")
 
+    @staticmethod
+    def _user(row: sqlite3.Row) -> dict[str, Any]:
+        """A player's own record as the API returns it: the watch setting is true or false, never 1 or 0."""
+        return {**dict(row), "allow_watching": bool(row["allow_watching"])}
+
     def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
         row = self.conn.execute(
-            "SELECT id, tag, discr, friend_code, opt_in_replays, opt_in_debug, opt_in_replays_id, opt_in_debug_id, created_at "
+            "SELECT id, tag, discr, friend_code, opt_in_replays, opt_in_debug, opt_in_replays_id, opt_in_debug_id, allow_watching, created_at "
             "FROM users WHERE id = ? AND deleted_at IS NULL",
             (user_id,),
         ).fetchone()
-        return dict(row) if row else None
+        return self._user(row) if row else None
 
     def get_user_by_code(self, friend_code: str) -> dict[str, Any] | None:
         # Tags alone are sufficient only if unambiguous. Never guess a discriminator.
@@ -460,12 +473,12 @@ class Database:
 
     def resolve_token(self, raw_token: str) -> dict[str, Any] | None:
         row = self.conn.execute(
-            "SELECT u.id, u.tag, u.discr, u.friend_code, u.opt_in_replays, u.opt_in_debug, u.opt_in_replays_id, u.opt_in_debug_id "
+            "SELECT u.id, u.tag, u.discr, u.friend_code, u.opt_in_replays, u.opt_in_debug, u.opt_in_replays_id, u.opt_in_debug_id, u.allow_watching "
             "FROM auth_tokens t JOIN users u ON u.id = t.user_id "
             "WHERE t.token_hash = ? AND t.revoked_at IS NULL AND t.expires_at > ? AND u.deleted_at IS NULL",
             (hash_token(raw_token), time.time()),
         ).fetchone()
-        return dict(row) if row else None
+        return self._user(row) if row else None
 
     def revoke_token(self, raw_token: str) -> None:
         digest = hash_token(raw_token)
@@ -536,10 +549,19 @@ class Database:
                     self.conn.execute(f"UPDATE users SET {name} = 0 WHERE id = ?", (user_id,))
         return stored
 
-    def after_a_backup(self, deleted: list[str]) -> dict[str, int]:
+    def set_allow_watching(self, user_id: str, allow_watching: bool) -> None:
+        """Set whether others may watch this player's matches."""
+        with self.conn:
+            self.conn.execute(
+                "UPDATE users SET allow_watching = ? WHERE id = ? AND deleted_at IS NULL",
+                (1 if allow_watching else 0, user_id),
+            )
+
+    def after_a_backup(self, deleted: list[str], private: list[str] = ()) -> dict[str, int]:
         """What prepare_backup.py does with a backup before the server uses it, in one transaction: nobody is signed in, no start.gg account is
         linked, no upload is allowed and every setting has a new id. `deleted` are all accounts that the replaced database knows as deleted.
-        Those that this one has are deleted again. The others are noted too: this one may be replaced by a backup that has them."""
+        Those that this one has are deleted again. The others are noted too: this one may be replaced by a backup that has them.
+        `private` are the accounts that don't let others watch there: they don't here either."""
         counted = {}
         with self.conn:
             counted["on"] = self.conn.execute("SELECT COUNT(*) FROM users WHERE opt_in_replays OR opt_in_debug").fetchone()[0]
@@ -548,6 +570,8 @@ class Database:
                 if self.get_user_by_id(uid):
                     self.remove_user(uid)
             self.conn.executemany("INSERT OR IGNORE INTO deleted_users VALUES (?)", [(uid,) for uid in deleted])
+            counted["private"] = self.conn.executemany("UPDATE users SET allow_watching = 0 WHERE id = ? AND deleted_at IS NULL",
+                                                       [(uid,) for uid in private]).rowcount
             counted["links"] = self.conn.execute("DELETE FROM startgg_links").rowcount
             self.conn.execute("UPDATE users SET opt_in_replays = 0, opt_in_debug = 0")  # and with that new ids
             counted["sessions"] = self.conn.execute("UPDATE auth_tokens SET revoked_at = ? WHERE revoked_at IS NULL", (time.time(),)).rowcount
@@ -610,7 +634,7 @@ class Database:
         self.conn.execute("DELETE FROM ratings WHERE user_id = ?", (user_id,))
         self.conn.execute(
             "UPDATE users SET tag = 'DELETED', discr = ?, email = NULL, password_hash = '', recovery_hash = NULL, "
-            "friend_code = ?, opt_in_replays = 0, opt_in_debug = 0, deleted_at = ? WHERE id = ?",
+            "friend_code = ?, opt_in_replays = 0, opt_in_debug = 0, allow_watching = 1, deleted_at = ? WHERE id = ?",
             (number, anon_code, now, user_id),
         )
 
@@ -638,15 +662,20 @@ class Database:
         self, mode: str, p1_id: str, p2_id: str, build_id: int, stage_kind: int,
         set_id: str | None = None, game_number: int | None = None,
         *, room_id: str | None = None, players: list[str] | None = None, region: str = "global",
+        exact_ids: list[int] | None = None,
     ) -> str:
+        """`exact_ids`: which program each player has, in the order of the players."""
         match_id = str(uuid.uuid4())
+        exact = exact_ids or [None] * len(players or (p1_id, p2_id))
+        if len(exact) != len(players or (p1_id, p2_id)):
+            raise ValueError("Every player needs an exact id")
         ranked = mode == "ranked" and set_id is None
         with self.conn:
             self.conn.execute(
                 "INSERT INTO matches (id, mode, ranked, p1_user_id, p2_user_id, build_id, stage_kind, "
-                "created_at, set_id, game_number, region) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "created_at, set_id, game_number, region, p1_exact_id, p2_exact_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (match_id, mode, ranked, p1_id, p2_id, build_id, stage_kind, time.time(), set_id, game_number,
-                 normalize_region(region)),
+                 normalize_region(region), exact[0], exact[1]),
             )
             if room_id:
                 if (mode != "friendly" or set_id or not players or not 2 <= len(players) <= 4
@@ -654,8 +683,8 @@ class Database:
                     raise ValueError("Invalid room roster")
                 self.conn.execute("UPDATE matches SET room_id=?, player_count=? WHERE id=?",
                                   (room_id, len(players), match_id))
-                self.conn.executemany("INSERT INTO match_players (match_id, slot, user_id) VALUES (?, ?, ?)",
-                                      [(match_id, i, uid) for i, uid in enumerate(players)])
+                self.conn.executemany("INSERT INTO match_players (match_id, slot, user_id, exact_id) VALUES (?, ?, ?, ?)",
+                                      [(match_id, i, uid, exact[i]) for i, uid in enumerate(players)])
             if set_id:
                 self.conn.execute("UPDATE startgg_sets SET status = 'in_progress' WHERE set_id = ?", (set_id,))
         return match_id
@@ -664,6 +693,13 @@ class Database:
         with self.conn:
             self.conn.execute("UPDATE matches SET status='disconnected', ended_at=? "
                               "WHERE id=? AND room_id IS NOT NULL AND status='active'", (time.time(), match_id))
+
+    def decline_match(self, match_id: str) -> None:
+        """A player said no to a slow connection before the match began: it has no result and counts for nobody."""
+        with self.conn:
+            self.conn.execute("UPDATE matches SET status='declined', ended_at=? WHERE id=? AND status='active' "
+                              "AND NOT EXISTS (SELECT 1 FROM match_reports WHERE match_id=?)",
+                              (time.time(), match_id, match_id))
 
     def _room_result(self, match: sqlite3.Row, uid: str, winner: int, reason: str, tick: int,
                      full_hash: str, stocks: list[int] | None) -> dict[str, Any]:

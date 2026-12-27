@@ -23,17 +23,24 @@ Open [the local home page](http://127.0.0.1:8080/) in a browser. Create an
 account at `/register` or sign in at `/login` with your tag and password. Use the full friend code if multiple
 players share a tag. The game itself signs in with a code from `/pair`.
 At `/account` you can see your friend code, ratings and results, change upload
-preferences, manage start.gg or delete your account. Deletion asks for the
+preferences, turn off that others watch your matches, manage start.gg or delete your account. Deletion asks for the
 password again and signs out all sessions. The public `/leaderboard` shows
 up to 50 ranked players, with tabs for Global, US and AU. The old Unranked and Direct boards have no tab:
 open them with `?mode=unranked` or `?mode=direct`.
-The tournament desk at `/to` uses the same sign-in.
+The tournament desk at `/to` uses the same sign-in, and so does `/live`, the list of matches that are being played now (without the ones
+that a player hides; a tournament match shows only to the player who imported its event).
 
 After a release, set `SLOPPI_DOWNLOAD_URL` to its download page and `SLOPPI_CURRENT_BUILD_ID` to its
 netplay build ids, comma-separated (decimal or `0x` hex). A build has a second id when its RMG-K netcode is on
 (`SSB64_NET_CORE=rmgk`), so list both. On a build mismatch, the player on any other build
 is told a newer Sloppi64 is out, with the URL. With only the URL set, both players are pointed at it.
 With both set, Quick Play also refuses any other build with the same link, instead of letting it search forever.
+
+Two programs can share a build id once tests have shown that they calculate every fight the same, for example a Linux and a
+Windows version. Which program each player had is stored with every match: `matches.p1_exact_id` and `p2_exact_id`, and
+`match_players.exact_id` for friend rooms. NULL means a match from before the server knew. If such a pair turns out not to match after
+all, put the exact id of one of them into `SLOPPI_SEPARATE_EXACT_IDS` (same form, its `rmgk` form too) and restart: from then on it is
+matched only with itself, in Quick Play, by friend code, in friend rooms and in start.gg sets.
 
 Behind Caddy, set `FORWARDED_ALLOW_IPS=*` in `.env` (read by uvicorn) so the server sees each player's IP
 from `X-Forwarded-For`. Without it every request comes from Caddy's container, and the per-IP limits (web
@@ -71,13 +78,14 @@ docker compose stop sloppi-server && docker compose run --rm --no-deps sloppi-se
 ```
 The server starts only if every step worked. If one did not, read what it says; everything up to `mkdir` can be done again. Afterwards uploads
 are off for every account, everybody has to sign in again, and the accounts are deleted again that the replaced database knows as deleted.
+"Let others watch my matches" stays off for every account that has it off in the replaced database.
 
 **No start.gg account is linked any more.** Organisers have to link theirs again under My account before results go to start.gg. Tell them.
 
 The server keeps the random ids of deleted accounts in a list, and `prepare_backup` hands it on from the replaced database to the copy. So put
 backups back only with these steps, also if you try one after the other. If the replaced database can't be read, or if you undo a deletion on
 purpose, say `--without-replaced` instead of `--replaced ...`: then accounts that were deleted since the backup are back, and later backups can
-bring back others that only the replaced database knew as deleted.
+bring back others that only the replaced database knew as deleted. Then nobody knows either who has turned watching off since the backup.
 
 **Everything else is as in the backup, so other older data comes back:** for example passwords that were changed since, and start.gg events that
 were removed since. Move all files that begin with `sloppi.db`, as here: SQLite can keep the newest changes in a second one. `replaced` still
@@ -102,6 +110,20 @@ curl http://127.0.0.1:8080/health
 ```bash
 docker compose --profile vps up -d --build
 ```
+
+## Reports
+
+Two read-only programs for a look at a running server. Neither prints a name, a friend code, an address or a message of the log.
+From this folder:
+
+```bash
+docker compose exec -T sloppi-server python -m sloppi_server.day_report --db /var/lib/sloppi/sloppi.db --since 24
+docker compose logs --since 24h sloppi-server 2>&1 | python3 sloppi_server/log_report.py
+```
+
+`day_report` counts accounts, matches and uploads, and lists up to ten match ids per problem. `log_report` counts tracebacks, errors and
+warnings, and says how many lines of the server's log it read. Each exits with 1 when something needs a look. `log_report` exits with 2
+when it read no line of the server's log at all, which says nothing about the server: look at the folder and at Docker.
 
 ## start.gg tournaments
 

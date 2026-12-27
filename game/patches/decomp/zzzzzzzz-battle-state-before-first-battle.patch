@@ -1,0 +1,33 @@
+--- a/src/sc/scmanager.c
++++ b/src/sc/scmanager.c
+@@ -72,8 +72,29 @@
+ // 0x800A4EF8
+ SCBattleState gSCManagerVSBattleState;
+ 
++/* Port: what gSCManagerBattleState points to until the first battle. The original leaves the pointer empty there; Remix reads
++ * the stage through it on the character select, when a fighter makes a sound in the tick that starts the battle: an unlucky
++ * read on the console and a crash here. No stage (0xFF), nobody plays. Nothing may write into it, so it can't become a
++ * leftover of earlier play. */
++static const SCBattleState sSCManagerNoBattleState = {
++	.gkind = 0xFF,
++	.players = { { .pkind = nFTPlayerKindNot }, { .pkind = nFTPlayerKindNot }, { .pkind = nFTPlayerKindNot }, { .pkind = nFTPlayerKindNot } }
++};
++
+ // 0x800A50E8
+-SCBattleState *gSCManagerBattleState;
++SCBattleState *gSCManagerBattleState = (SCBattleState *)&sSCManagerNoBattleState;
++
++/* Whether there has been a battle, for code that must not take the state above for one. */
++sb32 scManagerHasBattle(void)
++{
++	return ((gSCManagerBattleState != NULL) && (gSCManagerBattleState != &sSCManagerNoBattleState)) ? TRUE : FALSE;
++}
++
++/* Back to "no battle yet": an online session starts. */
++void scManagerForgetBattle(void)
++{
++	gSCManagerBattleState = (SCBattleState *)&sSCManagerNoBattleState;
++}
+ 
+ // 0x800A50EC
+ u32 gSCManagerCIC;

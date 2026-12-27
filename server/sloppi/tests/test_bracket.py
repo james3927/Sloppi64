@@ -111,7 +111,7 @@ def test_live_overlay_pages_and_set_detail(server):
     assert "Echo" in client.get(f"/to/events/{eid}", params={"pool": "12"}).text
     assert "Cosmo" in client.get(f"/to/events/{eid}", params={"pool": "bogus"}).text  # unknown pool: first one
     detail = client.get(f"/to/events/{eid}/sets/s1").text
-    assert "Alpha vs Beta" in detail and "1–0" in detail and "Live view coming soon" in detail
+    assert "Alpha vs Beta" in detail and "1–0" in detail and "Watch live" in detail
     assert f'/to/replays/{up.json()["upload_id"]}' in detail and "Finished" in detail
     assert client.get(f"/to/events/{eid}/sets/nope").status_code == 404
     assert f'/to/events/{eid}"' in client.get("/to").text  # desk links to the bracket

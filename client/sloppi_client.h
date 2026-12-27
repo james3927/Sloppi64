@@ -42,6 +42,12 @@ int         sloppi_client_losses(void);
 int         sloppi_client_opt_in_replays(void);
 int         sloppi_client_opt_in_debug(void);
 int         sloppi_client_is_relayed(void);
+/*
+ * The ping measured before a match, while connecting. 0 nothing to show; 1 the question about a slow connection is open
+ * (seconds_left to answer); 2 this player said yes and the other hasn't yet; 3 slow, and nobody is asked: show it.
+ */
+int         sloppi_client_slow_connection(int *ms, int *seconds_left);
+void        sloppi_client_slow_answer(int yes);
 int         sloppi_client_active_match(void);
 
 /* Auth & privacy actions */
@@ -60,6 +66,10 @@ void sloppi_client_pair_cancel(void);
 const char *sloppi_client_upload_text(int debug);  /* what the switch says; call it each time the switch is drawn */
 int         sloppi_client_press_upload(int debug); /* the player presses the switch as it was drawn last; 0 if that decided nothing */
 void        sloppi_client_hide_uploads(void);      /* the switches are not on the screen any more */
+/* "Let others watch my matches": the server keeps it. Call watch_text each time the row is drawn; press changes what it showed. */
+const char *sloppi_client_watch_text(void); /* ON, OFF, SENDING, CHECKING, SIGN IN, or NOT YET (a server without the setting) */
+const char *sloppi_client_watch_help(void); /* the line that goes with it */
+int         sloppi_client_press_watch(void); /* 0 if the press changed nothing */
 
 /* Matchmaking & direct connect */
 void sloppi_client_queue_join(int ranked, int stage_id, int fkind, int costume);
@@ -159,6 +169,8 @@ void sloppi_client_online_ended(void);
  * match from ONLINE NOW; the battle starts on the first upload (its CONFIG) and plays the inputs from tick 0. */
 enum { SLOPPI_SPECTATE_NONE = 0, SLOPPI_SPECTATE_JOINING, SLOPPI_SPECTATE_BUFFERING, SLOPPI_SPECTATE_WATCHING };
 int  sloppi_client_presence_match_id(int idx, char *out, int cap); /* 1 when that player is in a live match */
+/* 1 while in a match or on the way to one, between two games against the same player, or in a room: nothing is watched then. */
+int  sloppi_client_playing(void);
 void sloppi_client_spectate_request(const char *match_id);
 void sloppi_client_spectate_leave(void);
 int  sloppi_client_spectate_state(void);

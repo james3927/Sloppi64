@@ -51,6 +51,8 @@ int  rmgk_lobby_take_match(int *is_host, char *peer_out, int peer_cap, int *loca
 void rmgk_lobby_match_connected(void);
 int  rmgk_lobby_online_css(void); /* 1: a 2-player match goes into the online CSS (the default) */
 void rmgk_lobby_match_finished(void);
+/* The match never started: the room shows why until the next one begins. */
+void rmgk_lobby_match_failed(const char *why);
 
 /* The online list (everyone but us), invites and host controls. user_get's state is the lobby's: idle,
  * browsing, hosting, in_room, searching, playing, spectating, away; sloppi_out is 1 for Sloppi64 players, the only

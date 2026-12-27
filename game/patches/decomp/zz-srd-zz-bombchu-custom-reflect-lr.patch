@@ -1,0 +1,30 @@
+diff --git a/src/ft/ftremix/younglink/ftremixyounglink.c b/src/ft/ftremix/younglink/ftremixyounglink.c
+--- a/src/ft/ftremix/younglink/ftremixyounglink.c
++++ b/src/ft/ftremix/younglink/ftremixyounglink.c
+@@ -22,6 +22,7 @@
+ #include <ef/efmanager.h>
+ #include "ft/ftremix/ftremixfields.h"
+ #include "ft/ftremix/ftremixhooks.h"
++#include "ft/ftremix/ftremixreflect.h"
+ #include "ft/ftremix/ftremixvarianttunerules.h"
+ 
+ extern void ftCaptainSpecialHiProcInterrupt(GObj *fighter_gobj);
+@@ -435,14 +436,16 @@
+ }
+ 
+ /* Remix reflect_: a reflected Bombchu takes the owner's facing. Verified (notes U2): the vanilla reflector at
+- * 0x80173434 converts the owner's lr (0x44(v1)) to float in f6 right before its multiply, so f6 is the lr. */
++ * 0x80173434 converts the owner's lr (0x44(v1)) to float in f6 right before its multiply, so f6 is the lr.
++ * Sloppi64: for a CUSTOM reflector Reflect.asm item_direction_fix_custom_ leaves the Bombchu's own lr, reversed,
++ * in f6 instead ("make this work with bombchu logic"), as it reverses the speed. */
+ static sb32 ftRemixYoungLinkBombchuProcReflector(GObj *item_gobj)
+ {
+     ITStruct *ip = itGetStruct(item_gobj);
+     FTStruct *owner_fp = ftGetStruct(ip->owner_gobj);
+ 
+     itMainCommonProcReflector(item_gobj);
+-    ip->lr = owner_fp->lr;
++    ip->lr = (ftRemixReflectInvertsDirection(owner_fp) != FALSE) ? -ip->lr : owner_fp->lr;
+     ftRemixYoungLinkBombchuUpdateDirection(item_gobj);
+     return FALSE;
+ }

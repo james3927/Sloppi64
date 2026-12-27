@@ -46,8 +46,8 @@ SOFTWARE.
 
 **The rooms server** is [mupen-rollback-lobby](https://github.com/Jay-Day/mupen-rollback-lobby) by Jay-Day. It has no
 published licence. The project owner states that its author gave Sloppi64 permission to use it on 22 December 2026; no written
-copy of that permission is included here. This repository does not contain its source: `server/rooms/fetch.py` downloads it from the author, and `server/rooms/sloppi64.patch` is our
-one change. That permission was given to Sloppi64; ask the author before using the server for anything else.
+copy of that permission is included here. This repository does not contain its source: `server/rooms/fetch.py` downloads it from the author, and `server/rooms/sloppi64.patch` holds our
+changes, with about 20 lines of the original around them that show where they belong. That permission was given to Sloppi64; ask the author before using the server for anything else.
 
 **Downloaded when you build the client tests:** [nlohmann/json](https://github.com/nlohmann/json) (MIT).
 
@@ -73,12 +73,24 @@ What is in `game/` itself:
   [Smash Remix](https://github.com/JSsixtyfour/smashremix), made by decompiling and rewriting them.
 - `licenses`: licence texts of parts whose own downloads don't include one. Each file says where the part comes from.
 
+`viewer/web/port.patch` holds the changes to the same projects for a web browser, under the same terms as those in `game/patches`. About half of
+it is the WebAssembly port by Thomas Dimson ([turtlesoupy](https://github.com/turtlesoupy)), taken from these commits and changed since:
+
+| From | Commits | Licence | Parts |
+| --- | --- | --- | --- |
+| [turtlesoupy/BattleShip](https://github.com/turtlesoupy/BattleShip) | `0127244da874` ("wasm: browser port") | MIT, as BattleShip's `LICENSE` above | the Emscripten part of `CMakeLists.txt`; `port/coroutine_emscripten.cpp`, the game's threads; the browser's cases in `coroutine_posix.cpp`, `gameloop.cpp`, `port.cpp`, `port_log.c`, `port_watchdog.cpp`, `PortMenu.cpp` and `renderdoc_trigger.h` |
+| [turtlesoupy/libultraship](https://github.com/turtlesoupy/libultraship) | `da288932c067`, `62b750ebf229`, `d4dadec1350b`, `2e7e8f8cca9f`, `8e3b70645df5`, `9fe7085e5bdd`, `d6a125c2fbdb`, `a8953115b0ee` | MIT, `libultraship` in the table below | the libraries for Emscripten and the patch for Prism; OpenGL ES; the window and its size; the start of the sound; loading without threads; the layout of `OSMesg`; the checks of pointers; no frame limiter |
+
+The rest is ours: `port/viewer_control.cpp`, `decomp/src/sys/viewer.c`, keeping places in a match, and copying the threads' stacks.
+
 The original game belongs to Nintendo and HAL Laboratory, and Smash Remix's code to its authors. Smash Remix's routines are
 used with the Smash Remix team's permission, as stated by the project owner. Our GPL covers only what we
 wrote. We claim no rights over the rest and can't license it to you.
 
 Nothing here or in the download is a ROM, or graphics, sound, models, animations or levels taken from one: the game reads those
-from the player's own ROM. The decompilation writes many of the game's tables as C source: menu positions, colours, attack settings,
+from the player's own ROM. If that is the original one, what Smash Remix adds comes from the Smash Remix team's own patch. That patch is not in this
+repository or in the download, and we found no licence for it: the player downloads it from the team's page on GitHub, or chooses the file. The
+code that applies it is ours (`client/port/netplay/remix_patch.h`). The decompilation writes many of the game's tables as C source: menu positions, colours, attack settings,
 staff credits, a debug font and so on. This repository doesn't contain those tables, and the build takes more than 1,100 of them out of
 the source it downloads, so that the program reads them from the player's ROM too (`game/romdata.tsv` lists them). What stays in the
 program is what belongs to the decompiled code: its constants, start values and short lists of a few numbers, messages and names, lists
@@ -116,9 +128,19 @@ there. Versions are fixed by `game/host.lock`, the patches in `game/patches`, an
 | spdlog 1.17.0, fmt 12.2.1 | `spdlog.dll`, `fmt.dll` | MIT | `spdlog`, `fmt` |
 | tinyxml2 11.0.0 | `tinyxml2.dll` | zlib | `tinyxml2` |
 | libzip 1.11.4, zlib 1.4, bzip2 1.0.8 | `zip.dll`, `libz.dll`, `bz2.dll` | BSD-3-Clause, zlib, bzip2 | `libzip`, `zlib`, `bzip2` |
+| All parts of `Sloppi64.exe` above, except RMG-K, glslang, SPIRV-Cross, hidapi, asio and the sanitizer runtime | `viewer/wasm/sloppi64.wasm` | as above | as above |
+| SDL 2.32.10, tinyxml2 11.0.0, libzip 1.11.4 | `viewer/wasm/sloppi64.wasm` | zlib, zlib, BSD-3-Clause | `SDL2`, `tinyxml2`, `libzip` |
+| spdlog 1.16.0 with fmt, zlib 1.3.1 | `viewer/wasm/sloppi64.wasm` | MIT, zlib | `Viewer-spdlog`, `fmt`, `Viewer-zlib` |
+| Emscripten 6.0.13, with musl, dlmalloc, and LLVM's libc++, libc++abi and compiler-rt | `viewer/wasm/sloppi64.wasm`, `viewer/wasm/sloppi64.js` | MIT or NCSA; MIT; public domain; Apache-2.0 with LLVM exceptions | `Viewer-*` |
 | SDL_GameControllerDB, altered by BattleShip | `gamecontrollerdb.txt` | zlib | `SDL_GameControllerDB` |
 | 11 shaders | `f3d.o2r` | MIT and CC0-1.0, listed one by one | `shaders`, `CC0-1.0` |
 | Microsoft Visual C++ runtime | `msvcp140*.dll`, `vcruntime140*.dll` | Microsoft's terms, not open source | `Microsoft-Visual-C++-runtime`: our notice with links to Microsoft's terms, not the terms themselves |
+
+**The Linux package** has the same parts, in files without `.exe`, but not GLEW, zlib and Microsoft's runtime. Its libraries are unchanged files of
+Ubuntu 24.04, in `lib`: SDL 2.30.0, libzip 1.7.3, tinyxml2 10.0.0, spdlog 1.12.0, fmt 9.1.0, bzip2 1.0.8, libXss 1.2.3 (MIT: `libXss`) and OpenSSL
+3.0.13 (Apache-2.0: `OpenSSL-3.0`), which is there for libzip. nlohmann/json is 3.11.3 there. Their texts in `licenses` are the copyright files of those
+Ubuntu packages. `Sloppi64` itself also contains curl 8.24.0 (curl licence, like MIT: `curl`) and OpenSSL 3.5.10 (Apache-2.0: `OpenSSL`), built from
+their unchanged sources.
 
 Torch also contains small decompressors and graphics converters (`libmio0`, `libyay0`, `libvpk0`, `n64graphics`, `BinaryTools`) that carry
 no notice of their own. Torch publishes them as part of its MIT-licensed source; we found no other statement there.

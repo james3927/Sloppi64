@@ -1,0 +1,13 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1296,7 +1296,9 @@
+ if (APPLE)
+     target_link_libraries(${PROJECT_NAME} PRIVATE "-framework CoreFoundation")
+ endif()
+-add_dependencies(ssb64_game GenerateCreditsAssets)
++# GenerateRelocArtifacts too: it rewrites include/reloc_data.us.h (remix has no file of its own), and a compiler that has the file open while it
++# gets shorter stops with "Bus error" or reads half a line.
++add_dependencies(ssb64_game GenerateCreditsAssets GenerateRelocArtifacts)
+ if (NOT DISABLE_SCRIPTING)
+     # funchook hook backend (libultraship is already linked above).
+     target_link_libraries(${PROJECT_NAME} PRIVATE funchook-static)

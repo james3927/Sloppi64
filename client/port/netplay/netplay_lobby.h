@@ -87,6 +87,7 @@ struct LobbyView {
     NetplayLobbyState state = NP_LOBBY_IDLE;
     const char *status = "Host a game or join another player.";
     const char *last_result = nullptr;
+    const char *failure = nullptr; // why this session can't work out, null while nothing is wrong
     uint16_t local_port = 0;
     std::string addresses[NETPLAY_MAX_PLAYERS];
     std::string tags[NETPLAY_MAX_PLAYERS];

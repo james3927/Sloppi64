@@ -1,0 +1,18 @@
+--- a/port/enhancements/DisableStageHazards.cpp
++++ b/port/enhancements/DisableStageHazards.cpp
+@@ -152,4 +152,5 @@
+     extern SCBattleStatePrefix* gSCManagerBattleState;
+     extern GObj* gGCCommonLinks[];
++    int syNetGekkoUsesSharedRules(void); /* decomp/src/sys/netgekko.c */
+     void gcEjectGObj(GObj* gobj);
+     void grYosterStopCloudEvaporation(void);
+@@ -214,5 +215,8 @@
+ 
+     BattleKey key = CurrentBattleKey();
+-    if (IsNewBattle(key)) {
++    /* A shared match (played, watched or a replay) always goes by its own rule. The key alone can miss it: whoever starts to
++     * watch during the countdown of an offline battle on the same stage changes neither scene nor stage nor clock, and kept
++     * their own "hazards off" in the match. */
++    if (IsNewBattle(key) || syNetGekkoUsesSharedRules() != 0) {
+         sDisableHazardsForBattle = port_enhancement_rule(kStageHazardsDisabledCVar) != 0;
+     }

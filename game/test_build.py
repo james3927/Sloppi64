@@ -1,4 +1,5 @@
 """What game/build.py refuses, tried on made-up repositories. Nothing here is downloaded, built or run."""
+import hashlib
 import io
 import json
 import os
@@ -6,6 +7,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -155,7 +158,9 @@ def test_a_release_takes_no_settings_from_this_pc(tmp_path, checkout):
     path = next(n for n in os.environ if n.upper() == "PATH")
     del os.environ["GIT_DIR"], os.environ["GIT_CONFIG_COUNT"]  # git reads these before the build has dropped them
     build.check_release(tmp_path / "work", SimpleNamespace(vcpkg=None))
-    assert not {n.upper() for n in os.environ} & {n.upper() for n in names} - {"VCPKG_BINARY_SOURCES"}
+    # On Linux the development packages may lie elsewhere; the compiler's and linker's own settings are dropped there, too.
+    kept = {"VCPKG_BINARY_SOURCES"} | (build.RELEASE_ENVIRONMENT_LINUX if build.LINUX else set())
+    assert not {n.upper() for n in os.environ} & {n.upper() for n in names} - kept
     assert os.environ["VCPKG_BINARY_SOURCES"] == "clear" and os.environ[path]
 
 
@@ -197,7 +202,8 @@ def test_the_compiler_is_told(tmp_path, monkeypatch):
     ran = []
     monkeypatch.setattr(build, "run", lambda *cmd, **_: ran.append(cmd))
     build.configure(tmp_path / "tree", tmp_path / "out", tmp_path / "vcpkg", {}, build.version_options(False))
-    assert [a for a in ran[0] if str(a).startswith("-DSLOPPI")] == build.version_options(False)
+    online = ["-DSLOPPI_CURL=ON"] if build.LINUX else []  # Windows has its own way into the internet
+    assert [a for a in ran[0] if str(a).startswith("-DSLOPPI")] == online + build.version_options(False)
 
 
 @pytest.fixture
@@ -218,6 +224,43 @@ def vcpkg(tmp_path, monkeypatch):
     monkeypatch.setattr(build.urllib.request, "urlopen", lambda *_, **__: io.BytesIO(state.download))
     monkeypatch.setattr(build, "VCPKG_PROGRAM_SHA256", build.hashlib.sha256(b"a program").hexdigest())
     return state
+
+
+@pytest.mark.parametrize("kept", [False, True])  # a new download, or a file that was there already
+def test_a_wrong_source_of_the_online_libraries_is_not_used(tmp_path, monkeypatch, kept):
+    ran = []
+    monkeypatch.setattr(build.subprocess, "run", lambda cmd, **_: ran.append(cmd))
+    monkeypatch.setattr(build.urllib.request, "urlopen", lambda *_, **__: io.BytesIO(b"something else"))
+    if kept:
+        (tmp_path / "downloads").mkdir()
+        for url, _ in build.LINUX_SOURCES.values():
+            (tmp_path / "downloads" / url.rsplit("/", 1)[1]).write_bytes(b"something else")
+    with pytest.raises(SystemExit, match="is not the expected file"):
+        build.online_libraries(tmp_path / "netlibs", tmp_path / "downloads")
+    assert not ran and not (tmp_path / "netlibs/recipe.json").exists()
+
+
+@pytest.mark.parametrize("change", ["nothing", "option", "folder", "pin", "half"])
+def test_the_online_libraries_are_built_again_when_the_recipe_changes(tmp_path, monkeypatch, change):
+    def download(*_, **__):
+        raise ConnectionError("asked for a download")
+
+    monkeypatch.setattr(build.urllib.request, "urlopen", download)
+    prefix = tmp_path / "netlibs"
+    prefix.mkdir()
+    if change != "half":  # the recipe is written last
+        (prefix / "recipe.json").write_text(json.dumps([build.LINUX_SOURCES, build.OPENSSL_OPTIONS, build.OPENSSL_HOME, build.CURL_OPTIONS]), encoding="utf-8")
+    if change == "option":
+        monkeypatch.setattr(build, "CURL_OPTIONS", build.CURL_OPTIONS[1:])
+    if change == "folder":
+        monkeypatch.setattr(build, "OPENSSL_HOME", "/usr/lib/elsewhere")
+    if change == "pin":
+        monkeypatch.setattr(build, "LINUX_SOURCES", {k: (url, "0" * 64) for k, (url, _) in build.LINUX_SOURCES.items()})
+    if change == "nothing":
+        build.online_libraries(prefix, tmp_path / "downloads")
+    else:
+        with pytest.raises(ConnectionError):
+            build.online_libraries(prefix, tmp_path / "downloads")
 
 
 def test_vcpkg_runs_when_everything_is_right(vcpkg):
@@ -260,10 +303,223 @@ def test_pins():
     assert re.fullmatch(r"[0-9a-f]{64}", build.VCPKG_PROGRAM_SHA256) and re.fullmatch(r"[0-9a-f]{40}", build.VCPKG_COMMIT)
     for name, commit in (build.DEPENDENCIES | build.TORCH_DEPENDENCIES).items():
         assert name == "stb" or re.fullmatch(r"[0-9a-f]{40}", commit), name
+    assert all(re.fullmatch(r"[0-9a-f]{64}", expected) and url.startswith("https://") for url, expected in build.LINUX_SOURCES.values())
     if not (build.GAME / "patches/decomp").is_dir():
         pytest.skip("host.lock is not here: this folder is not a whole copy of the source")
     rows = [line.split() for line in (build.GAME / "host.lock").read_text(encoding="utf-8").splitlines() if line.strip() and line[0] != "#"]
     assert rows and all(re.fullmatch(r"[0-9a-f]{40}", commit) for _, _, commit in rows)
+
+
+# --- the replay page ---
+def test_a_file_that_a_library_takes_away(tmp_path, upstream):
+    repo = tmp_path / "lib"
+    build.fetch(upstream.url, upstream.first, repo)
+    (repo / "a.c").rename(repo / "a.c.old")
+    (repo / "a.c.old").write_bytes(b"abcd\n")
+    right = {"a.c": None, "a.c.old": build.sha256(repo / "a.c.old")}
+    assert build.check_dependency(repo, upstream.first, right) == ""
+    assert "a.c" in build.check_dependency(repo, upstream.first, {"a.c.old": right["a.c.old"]})
+    assert "a.c.old" in build.check_dependency(repo, upstream.first, {"a.c": None})
+    (repo / "a.c").write_bytes(b"x\n")
+    assert "a.c" in build.check_dependency(repo, upstream.first, right)
+
+
+def test_the_engine_gets_the_id_of_this_very_program(tmp_path):
+    exe = tmp_path / "Sloppi64.exe"
+    exe.write_bytes(b"MZ\0SLOPPI64_STAMP=Dec 26 2026 15:08:03;\0")
+    value = 2166136261
+    for byte in b"Dec 26 2026 15:08:03":
+        value = (value ^ byte) * 16777619 % 2**32
+    assert build.play_id(exe) == f"{value:08x}"
+    for text in (b"MZ", b"SLOPPI64_STAMP=Dec 26 2026 15:08:03;SLOPPI64_STAMP=Dec 27 2026 15:08:03;"):
+        exe.write_bytes(text)
+        with pytest.raises(SystemExit, match="does not say when"):
+            build.play_id(exe)
+
+
+def test_the_page_is_packed_whole(tmp_path):
+    if not (build.ROOT / "viewer/page").is_dir():
+        pytest.skip("viewer/ is not here: this folder is not a whole copy of the source")
+    engine = tmp_path / "viewer/engine"
+    engine.mkdir(parents=True)
+    for name in ("sloppi64.js", "sloppi64.wasm", "engine.json"):
+        (engine / name).write_bytes(name.encode())
+    build.add_viewer(tmp_path, tmp_path / "package")
+    packed = {p.relative_to(tmp_path / "package").as_posix(): p.read_bytes() for p in (tmp_path / "package").rglob("*") if p.is_file()}
+    assert set(packed) == {*build.viewer_files(), "wasm/engine.json"} and len(packed) == 18
+    assert packed["page/index.html"] == (build.ROOT / "viewer/page/index.html").read_bytes() and packed["wasm/sloppi64.wasm"] == b"sloppi64.wasm"
+    # Every file that one of them asks for is there, too.
+    for name, data in packed.items():
+        for wanted in re.findall(rb"from '(\.\.?/[\w./-]+)'", data):
+            assert os.path.normpath(os.path.join(os.path.dirname(name), wanted.decode())).replace(os.sep, "/") in packed, (name, wanted)
+
+
+STAMP = b"SLOPPI64_STAMP=Dec 26 2026 15:08:03;SLOPPI64_RELEASE=7;"
+
+
+def windows_zip(tmp_path, change=None):
+    """A finished Windows package, as far as the page needs it. change: a file's name in the package -> its content, or None."""
+    if not (build.ROOT / "client/port/netplay/viewer_server.cpp").is_file():
+        pytest.skip("this folder is not a whole copy of the source")
+    (tmp_path / "stamp.exe").write_bytes(STAMP)
+    files = {f"viewer/{n}": n.encode() for n in build.viewer_files()} | {f"licenses/Viewer-{n}.txt": n.encode() for n in build.VIEWER_LICENCES}
+    files |= {"Sloppi64.exe": STAMP, "viewer/wasm/engine.json": json.dumps({"playId": build.play_id(tmp_path / "stamp.exe"), "sha256": {
+        kind: hashlib.sha256(files[f"viewer/wasm/sloppi64.{kind}"]).hexdigest() for kind in ("js", "wasm")}}).encode()}
+    files |= change or {}
+    with zipfile.ZipFile(tmp_path / "windows.zip", "w") as z:
+        for name, data in files.items():
+            if data is not None:
+                z.writestr("Sloppi64-beta/" + name, data)
+    return tmp_path / "windows.zip"
+
+
+def test_a_linux_package_takes_the_page_of_the_windows_release(tmp_path):
+    page = build.release_page(windows_zip(tmp_path))
+    exe = tmp_path / "Sloppi64"
+    exe.write_bytes(b"\x7fELF SLOPPI64_PLAY_ID=0x" + page[0].upper().encode() + b";")
+    build.add_release_page(page, exe, tmp_path / "package")
+    packed = {p.relative_to(tmp_path / "package").as_posix(): p.read_bytes() for p in (tmp_path / "package").rglob("*") if p.is_file()}
+    assert packed == page[1] and len(packed) == len(build.viewer_files()) + 1 + len(build.VIEWER_LICENCES)
+    assert set(build.VIEWER_LICENCES) == set(re.findall(r'"Viewer-([\w-]+)": \(', Path(build.__file__).read_text(encoding="utf-8")))
+    for other in (b"\x7fELF", b"SLOPPI64_PLAY_ID=0x0817cb06;"):  # a play id of its own, or another release's
+        exe.write_bytes(other)
+        with pytest.raises(SystemExit, match="but this program has"):
+            build.add_release_page(page, exe, tmp_path / "refused")
+    assert not (tmp_path / "refused").exists()
+
+
+@pytest.mark.parametrize("files, why", [
+    ({"Sloppi64.exe": None}, "not a Windows package"),
+    ({"Sloppi64.exe": STAMP.replace(b"26", b"27")}, "does not belong to the program"),
+    ({"viewer/wasm/sloppi64.wasm": b"another"}, "does not belong to the program"),
+    ({"viewer/wasm/engine.json": b"[]"}, "engine.json"),
+    ({"viewer/page/index.html": None}, "not whole"),
+    ({"viewer/page/more.js": b"x"}, "not whole"),
+    ({"licenses/Viewer-musl.txt": None}, "licence is missing"),
+])
+def test_a_wrong_windows_package_gives_no_page(tmp_path, files, why):
+    with pytest.raises(SystemExit, match=why):
+        build.release_page(windows_zip(tmp_path, files))
+
+
+def test_an_archive_says_nothing_about_who_packed_it(tmp_path):
+    packed = []
+    for folder in ("one", "two"):
+        dest = tmp_path / folder / "Sloppi64-x-linux"
+        (dest / "lib").mkdir(parents=True)
+        for name in ("start.sh", "Sloppi64", "torch", "README.txt", "lib/a.so"):
+            (dest / name).write_bytes(name.encode() * 100)
+        os.utime(dest / "torch", (1, 1) if folder == "one" else (2_000_000_000, 2_000_000_000))
+        build.archive_linux(dest, 1_700_000_000)
+        packed.append((tmp_path / folder / "Sloppi64-x-linux.tar.gz").read_bytes())
+    assert packed[0] == packed[1]
+    assert (tmp_path / "two/SHA256SUMS-linux.txt").read_bytes() == f"{hashlib.sha256(packed[1]).hexdigest()}  Sloppi64-x-linux.tar.gz\n".encode()
+    with tarfile.open(tmp_path / "two/Sloppi64-x-linux.tar.gz") as tar:
+        entries = {m.name: m for m in tar.getmembers()}
+        assert tar.extractfile("Sloppi64-x-linux/lib/a.so").read() == b"lib/a.so" * 100
+    assert list(entries) == ["Sloppi64-x-linux", *(f"Sloppi64-x-linux/{n}" for n in ("README.txt", "Sloppi64", "lib", "lib/a.so", "start.sh", "torch"))]
+    assert {(m.uid, m.gid, m.uname, m.gname, m.mtime) for m in entries.values()} == {(0, 0, "", "", 1_700_000_000)}
+    assert {n.split("/", 1)[1]: m.mode for n, m in entries.items() if "/" in n} == {
+        "README.txt": 0o644, "Sloppi64": 0o755, "lib": 0o755, "lib/a.so": 0o644, "start.sh": 0o755, "torch": 0o755}
+
+
+def test_the_texts_name_what_the_package_needs(tmp_path, monkeypatch):
+    needs = {"GLIBC": (2, 38), "GLIBCXX": (3, 4, 30)}
+    monkeypatch.setattr(build, "linux_needs", lambda dest: needs)
+    for page, words in (({}, "own build"), (("id", {}), "Windows version")):
+        build.linux_texts(tmp_path, page)
+        text = (tmp_path / "README.txt").read_text(encoding="utf-8")
+        assert "glibc 2.38)" in text and words in text and not re.search("@[A-Z]", text) and f"cd {tmp_path.name}\n" in text and "glibc 2.38 or newer" in (tmp_path / "start.sh").read_text(encoding="utf-8")
+    needs["GLIBC"] = (2, 39)
+    with pytest.raises(SystemExit, match="needs GLIBC 2.39, newer than"):
+        build.linux_texts(tmp_path, None)
+
+
+@pytest.mark.skipif(not build.LINUX, reason="start.sh runs on Linux only")
+@pytest.mark.parametrize("ldd, tool, says", [
+    ("libzip.so.4 => /x/libzip.so.4", "apt-get", None),
+    ("libOpenGL.so.0 => not found", "apt-get", "Try:  sudo apt install libopengl0"),
+    ("libOpenGL.so.0 => not found\n\tlibdecor-0.so.0 => not found", "dnf", "Try:  sudo dnf install 'libOpenGL.so.0()(64bit)' 'libdecor-0.so.0()(64bit)'"),
+    ("libOpenGL.so.0 => not found\n\tlibdecor-0.so.0 => not found", "pacman", "Try:  sudo pacman -S libdecor libglvnd"),
+    ("libnobody.so.7 => not found", "apt-get", "libnobody.so.7"),
+    ("libnobody.so.7 => not found", "pacman", "libnobody.so.7"),
+    ("/lib/libc.so.6: version `GLIBC_2.38' not found (required by ./Sloppi64)", "apt-get", "too old for Sloppi64"),
+    ("/lib/libc.so.6: version `GLIBC_2.38' not found (required by @GAME@/lib/libSDL2-2.0.so.0)", "apt-get", "(required by lib/libSDL2-2.0.so.0)"),
+    ("/lib/libx.so.1: version `X_2' not found (required by @GAME@/lib/liby.so.0)", "dnf", "(required by lib/liby.so.0)"),
+])
+def test_start_names_what_is_missing_and_nobody(tmp_path, ldd, tool, says):
+    game, tools = tmp_path / "me/games/Sloppi64", tmp_path / "bin"
+    game.mkdir(parents=True)
+    tools.mkdir()
+    shutil.copyfile(build.GAME / "linux/start.sh", game / "start.sh")
+    for path, text in ((game / "Sloppi64", "exit 3"), (game / "torch", ""), (tools / "ldd", f"cat <<'E'\n\t{ldd.replace('@GAME@', str(game))}\nE"), (tools / tool, "")):
+        path.write_text(f"#!/bin/sh\n{text}\n")
+        path.chmod(0o755)
+    for name in ("bash", "sh", "cat", "sed", "sort", "tr", "grep", "uname", "readlink", "dirname", "getconf", "chmod"):
+        (tools / name).symlink_to(shutil.which(name))
+    done = subprocess.run(["bash", "start.sh"], cwd=game, env={"PATH": str(tools), "HOME": str(tmp_path / "me"), "DISPLAY": ":1"}, capture_output=True, text=True)
+    said = done.stdout + done.stderr
+    assert str(tmp_path) not in said
+    if says is None:
+        assert done.returncode == 3 and "code 3" in said
+    else:
+        assert done.returncode == 1 and says in said and "install \n" not in said and "'()" not in said
+
+
+# Each in two parts, or the check of the public copy would find them here.
+SOMEBODY, WEB_USER = b"/home" + b"/somebody/s64/x.c", b'mkdir("/home' + b'/web_user")},f(){/'
+
+
+@pytest.mark.parametrize("name, data, stops", [
+    ("viewer/wasm/sloppi64.js", WEB_USER, False),
+    ("viewer/wasm/sloppi64.js", WEB_USER + SOMEBODY, True),
+    ("viewer/page/page.mjs", WEB_USER, True),
+    ("Sloppi64", SOMEBODY, True),
+])
+def test_a_linux_package_names_nobodys_home_folder(tmp_path, monkeypatch, name, data, stops):
+    monkeypatch.setattr(build, "LINUX", True)
+    texts = [f"licenses/{n}.txt" for n in set(build.LINUX_SHIPPED.values()) if " " not in n]
+    for item in (*build.LINUX_SHIPPED, "README.txt", "start.sh", "LICENSE.txt", *texts, *(f"lib/{n}" for n in build.LINUX_LIBRARIES), name):
+        if item != "lib":
+            (tmp_path / item).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / item).write_bytes(b"")
+    (tmp_path / name).write_bytes(data)
+    if stops:
+        with pytest.raises(SystemExit, match="home folder"):
+            build.check_package(tmp_path, name.startswith("viewer"))
+    else:
+        build.check_package(tmp_path, True)
+
+
+def test_a_release_takes_only_the_windows_package_of_its_own_number(tmp_path):
+    package = windows_zip(tmp_path)
+    assert build.release_page(package, 7)[0] == build.release_page(package)[0]
+    with pytest.raises(SystemExit, match="is release 7, and game/version.json says 8"):
+        build.release_page(package, 8)
+    package = windows_zip(tmp_path, {"Sloppi64.exe": STAMP.split(b"SLOPPI64_RELEASE")[0]})
+    with pytest.raises(SystemExit, match="is release None"):
+        build.release_page(package, 7)
+
+
+def test_every_packed_library_has_a_checksum_and_a_licence(tmp_path):
+    assert build.LINUX_FILES.keys() == build.LINUX_LIBRARIES.keys() and all(re.fullmatch("[0-9a-f]{64}", v) for v in build.LINUX_FILES.values())
+    assert not build.LINUX_LIBRARIES.keys() & build.LINUX_SYSTEM
+    one, two = tmp_path / "one/usr", tmp_path / "two/usr"  # some libraries can come from another place than the others
+    (one / "share/doc/nlohmann-json3-dev").mkdir(parents=True)
+    (one / "share/doc/nlohmann-json3-dev/copyright").write_text("Niels Lohmann")
+    libraries = {n: (two if n == "libbz2.so.1.0" else one) / "lib/x86_64-linux-gnu" / n for n in build.LINUX_LIBRARIES}
+    texts = build.linux_licences(libraries)
+    assert texts["nlohmann-json"][0].is_file() and texts["bzip2"][0] == two / "share/doc/libbz2-1.0/copyright" and len(texts) == len(build.LINUX_LIBRARIES) + 1
+
+
+def test_the_page_libraries_are_fixed():
+    for name, commit in build.VIEWER_DEPENDENCIES.items():
+        assert name == "stb" or re.fullmatch(r"[0-9a-f]{40}", commit), name
+    patch = build.ROOT / "viewer/web/port.patch"
+    if not patch.is_file():
+        pytest.skip("viewer/ is not here: this folder is not a whole copy of the source")
+    tags = re.findall(r"^\+ +GIT_TAG (\S+)", patch.read_text(encoding="utf-8"), re.M)
+    assert sorted(tags) == sorted(build.VIEWER_DEPENDENCIES[n] for n in ("sdl2", "zlib", "nlohmann_json", "tinyxml2", "spdlog", "libzip"))
 
 
 # --- the original game's tables (romdata.py). The numbers here are made up. ---

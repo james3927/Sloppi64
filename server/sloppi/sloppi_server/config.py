@@ -8,6 +8,11 @@ from pathlib import Path
 WEB_COOKIE = "sloppi_session"
 
 
+def _ids(name: str) -> tuple[int, ...]:
+    """Comma-separated program ids, decimal or 0x hex."""
+    return tuple(int(v, 0) for v in os.getenv(name, "").replace(" ", "").split(",") if v and int(v, 0))
+
+
 @dataclass(frozen=True)
 class Settings:
     db_path: Path
@@ -43,6 +48,9 @@ class Settings:
     # SLOPPI_BETA_INVITE, has its name from the time when the beta was invite-only.
     beta_invite: str = ""
     current_build_ids: tuple[int, ...] = ()
+    # Programs that may be matched only with themselves, by exact id, though they share a build id with others: how a shared
+    # build id is taken back at once if their fights turn out to differ. Same form as above. Empty = nobody is kept apart.
+    separate_exact_ids: tuple[int, ...] = ()
     # Discord webhook for "someone is waiting in Quick Play" posts; unset = off. Optional role mention, e.g. <@&123>.
     discord_webhook: str = field(default="", repr=False)
     discord_queue_wait_seconds: float = 30.0
@@ -84,8 +92,8 @@ class Settings:
             max_logtail_bytes=int(os.getenv("SLOPPI_MAX_LOGTAIL_BYTES", str(256 * 1024))),
             download_url=os.getenv("SLOPPI_DOWNLOAD_URL", "").strip(),
             beta_invite=os.getenv("SLOPPI_BETA_INVITE", "").strip(),
-            current_build_ids=tuple(int(v, 0) for v in os.getenv("SLOPPI_CURRENT_BUILD_ID", "").replace(" ", "").split(",")
-                                    if v and int(v, 0)),
+            current_build_ids=_ids("SLOPPI_CURRENT_BUILD_ID"),
+            separate_exact_ids=_ids("SLOPPI_SEPARATE_EXACT_IDS"),
             discord_webhook=os.getenv("SLOPPI_DISCORD_WEBHOOK", "").strip(),
             discord_queue_wait_seconds=float(os.getenv("SLOPPI_DISCORD_QUEUE_WAIT_SECONDS", "30")),
             discord_mention=os.getenv("SLOPPI_DISCORD_MENTION", ""),

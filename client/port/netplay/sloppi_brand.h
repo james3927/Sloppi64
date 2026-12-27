@@ -6,8 +6,9 @@
 extern "C" {
 #endif
 
-/* BRACKET: the hub's TOURNAMENT circle icon, bright (selected) and dark, 48x48 like the stock circle icons. */
+/* BRACKET and REPLAY: the hub's TOURNAMENT and REPLAYS circle icons, bright (selected) and dark, 48x48 like the stock circle icons. */
 enum { SLOPPI_BRAND_WORDMARK = 0, SLOPPI_BRAND_MASCOT = 1, SLOPPI_BRAND_BRACKET = 2, SLOPPI_BRAND_BRACKET_DARK = 3,
+       SLOPPI_BRAND_REPLAY = 4, SLOPPI_BRAND_REPLAY_DARK = 5,
        SLOPPI_BRAND_COUNT };
 
 /* A Sprite* for lbCommonMakeSObjForGObj, or NULL if it could not be built. */

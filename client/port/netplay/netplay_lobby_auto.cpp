@@ -47,6 +47,14 @@ extern "C" void port_netplay_lobby_autotest(void) {
         port_log("SSB64 LobbyAuto: %s\n", host ? "hosting" : "joining");
         return;
     }
+    if (host && v.state == NP_LOBBY_IDLE && sFrame > 240 && sStarted > 0 && sStarted < EnvInt("SSB64_NETPLAY_LOBBY_MATCHES", 1)) {
+        /* the guest was gone after a match and the lobby has closed: press HOST again */
+        sInMatch = false;
+        lobby.host(EnvInt("SSB64_NETPLAY_PORT", 7000), players);
+        lobby.set_rules(4, EnvInt("SSB64_NETPLAY_TEST_MINUTES", 8));
+        port_log("SSB64 LobbyAuto: hosting again\n");
+        return;
+    }
     if (v.state == NP_LOBBY_IN_MATCH && !sInMatch) {
         sInMatch = true;
         ++sStarted;

@@ -189,6 +189,56 @@ def pair_and_play(game, kind):
 NAMES = dict(zip(KINDS, ("replay", "logtail")))
 
 
+def watching(server):
+    return server.db.get_user_by_id(server.users[0]["user"]["id"])["allow_watching"]
+
+
+def row(game):
+    """LET OTHERS WATCH comes onto the screen: the game asks the server, and this is what the row says then."""
+    game.do("leave page"), game.do("watch")
+    game.work()
+    return game.do("watch")["watch"]
+
+
+def test_the_watch_row_and_the_server_agree(server, game):
+    assert row(game) == "ON" and watching(server)
+    for on, says in ((False, "OFF"), (True, "ON")):
+        assert game.do("press watch")["counts"]
+        game.work()
+        assert watching(server) == on and row(game) == says
+    login = server.http.post("/v1/auth/login", json={"friend_code": server.code, "password": PASSWORD}).json()  # another PC
+    headers = {"Authorization": f"Bearer {login['access_token']}"}
+    assert server.http.patch("/v1/me/watching", headers=headers, json={"allow_watching": False}).status_code == 200
+    assert row(game) == "OFF"
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_the_answer_to_a_watch_change_is_lost(server, game, arrived):
+    assert row(game) == "ON"
+    game.do("press watch")
+    change = game.work(until="/v1/me/watching")
+    if arrived:
+        game.carry(change)
+    game.hear(None)
+    asked = game.next()
+    assert asked["path"] == "/v1/me" and game.do("watch")["watch"] == "CHECKING"
+    game.hear(game.carry(asked))
+    game.work()
+    assert watching(server) == (not arrived) and row(game) == ("OFF" if arrived else "ON")
+
+
+def test_a_watch_change_under_a_session_that_has_ended(server, game):
+    assert row(game) == "ON"
+    game.do("press watch")
+    change = game.work(until="/v1/me/watching")
+    assert server.http.post("/v1/auth/logout", headers={"Authorization": f"Bearer {change['token']}"}).status_code == 200
+    answer = game.carry(change)
+    assert answer.status_code == 401
+    game.hear(answer)
+    game.work()
+    assert watching(server) and row(game) == "SIGN IN"
+
+
 @pytest.mark.parametrize("on", [True, False])
 @pytest.mark.parametrize("kind", KINDS)
 def test_this_test_looks_at_the_right_switch(server, kind, on, monkeypatch):

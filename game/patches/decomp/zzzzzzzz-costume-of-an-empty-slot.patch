@@ -1,0 +1,16 @@
+--- a/src/mn/mnplayers/mnplayersvs.c
++++ b/src/mn/mnplayers/mnplayersvs.c
+@@ -5203,6 +5203,13 @@
+ 	s32 shade = sMNPlayersVSSlots[player].shade;
+ 	f32 sonic_frame;
+ 
++#ifdef PORT
++	/* A slot that was closed can still count as "fighter chosen" without a figure: there is no costume to change. */
++	if (sMNPlayersVSSlots[player].player == NULL)
++	{
++		return;
++	}
++#endif
+ 	costume = sMNPlayersVSSlots[player].costume;
+ 	mnRemixCostumeApplyButton(sMNPlayersVSSlots[player].fkind, select_button, &costume, &shade);
+ 	costume = mnRemixCssCostumeAfterButton(sMNPlayersVSIsTeamBattle, sMNPlayersVSSlots[player].costume, costume);

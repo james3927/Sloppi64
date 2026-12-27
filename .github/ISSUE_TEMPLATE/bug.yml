@@ -1,0 +1,88 @@
+name: Bug report
+description: Report a problem in Sloppi64
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please keep everyone's privacy and the project safe:
+        - **Send logs and replays by email to `admin@analogueone.com`, never in a public issue**, because a log can hold another player's internet address and your PC's folder names.
+        - **Never send or attach `crash_….dmp` files or a ROM anywhere:** crash files can hold your sign-in, and ROMs are not allowed.
+        - **Check screenshots** so they do not show other players' names, friend codes, or addresses.
+        - **Security problem?** Use **Report a vulnerability** on the Security tab or email `admin@analogueone.com` instead of opening an issue.
+
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: Which version are you playing?
+      placeholder: e.g. beta6
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Tell us what went wrong and how to repeat it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      description: What should have happened instead?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      description: Was this offline or online?
+      options:
+        - Offline
+        - Online - Quick Play
+        - Online - Friend Code
+        - Online - ROOMS
+        - Online - Direct IP
+        - Online - Tournament
+        - Watching a live match
+        - Menus or updater
+    validations:
+      required: true
+
+  - type: input
+    id: characters-stage
+    attributes:
+      label: Characters and stage
+      description: Which fighters and stage were used? (Leave blank for menu or updater bugs.)
+      placeholder: e.g. Mario vs Fox on Dream Land
+    validations:
+      required: false
+
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: e.g. Windows 11, or Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: input
+    id: controller
+    attributes:
+      label: Controller
+      placeholder: e.g. N64 with raphnet adapter, Xbox, keyboard
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy-check
+    attributes:
+      label: Before you submit
+      options:
+        - label: I have not attached logs, crash files, replays or a ROM, and there are no names or addresses of others in my screenshot.
+          required: true

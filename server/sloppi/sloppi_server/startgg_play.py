@@ -109,6 +109,17 @@ class SetPlay:
             elif ready.stage_kind is not None:
                 return {"type": "error", "message": "Only the previous loser may select a stage."}
 
+        if self.hub.outdated(me.build_id):
+            waiting = self.waiting.get(opponent)
+            if peer and waiting and waiting.set_id == sid:
+                del self.waiting[opponent]  # the message ends their wait
+                await self.hub.send(peer, dict(type="error",
+                                               message=self.hub.mismatch_message(peer.build_id, me.build_id)))
+            return {"type": "error", "message": self.hub.outdated_message()}
+        if peer and self.hub.outdated(peer.build_id):
+            # The opponent is refused above and so never waits: without this the player here would not learn why.
+            return {"type": "error", "message": self.hub.mismatch_message(me.build_id, peer.build_id)}
+
         other = self.waiting.get(opponent)
         self.hub.leave_queues(uid)
         if not peer or not other or other.set_id != sid or other.game_number != ready.game_number:
@@ -120,7 +131,9 @@ class SetPlay:
                 await self.hub.send(client, dict(type="set_mode_mismatch", set_id=sid,
                                                  opponent_friendly=pick.friendly))
             return None
-        if peer.build_id != me.build_id:
+        if not self.hub.can_meet(peer, me):
+            if peer.build_id == me.build_id:  # kept apart: the message ends the opponent's wait too
+                del self.waiting[opponent]
             return await self.hub.build_mismatch(me, peer)
 
         self.waiting.pop(uid, None)

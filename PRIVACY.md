@@ -2,7 +2,7 @@
 
 What the Sloppi64 online service at `sloppi64.analogueone.com` stores, based on the code in this repository. Contact: admin@analogueone.com.
 
-**Your account.** Your player tag, friend code and ratings, when you made the account, your two upload settings, and hashes of your password
+**Your account.** Your player tag, friend code and ratings, when you made the account, your two upload settings, whether others may watch your matches, and hashes of your password
 and recovery code. The server doesn't keep the password or the code as text, and we don't ask for an email address. Signing in stores a hash
 of a session token, with when it ends or when you signed out. These hashes stay until you delete your account.
 
@@ -13,16 +13,39 @@ version overwrites and deletes that file as well as it can, but a drive can keep
 under `HKEY_CURRENT_USER\Software\Sloppi64`, the game notes which friend codes have turned uploads off until the server has heard it, and
 which old sign-ins have ended. If it once couldn't read these notes, it also notes which friend codes have signed in there since.
 
-The game also keeps its log, the replay files of matches that you allowed replays for, addresses you used for Direct IP, and what it made
+**On Linux,** which is an experiment, the sign-in is in `~/.config/Sloppi64/sloppi_auth.json`. Only your user account can read that file,
+but it is **not encrypted**. The notes are in `~/.local/state/Sloppi64`, the replays in `~/.config/Sloppi64/replays`, and the log in the
+game's own folder. The game asks GitHub for updates as described below, with the same switch. It writes no link for the Watch button. When
+you go online it sends the same as on Windows, and also a number that says which program it is, so that our server can tell the Linux
+version from the Windows one.
+
+**Watch links.** The game asks once whether links on the website may open it. Only if you say yes, it writes
+`HKEY_CURRENT_USER\Software\Classes\sloppi64` in the Windows registry, with the place of the game on your PC in it. Nothing of that is
+sent. OPTIONS > ONLINE & PRIVACY > WEBSITE LINKS removes it.
+
+**Your matches as replays.** The game keeps your last 200 online matches, up to 100 MB, on this PC, in `%APPDATA%\BattleShip-Remix\replays`.
+Keeping them sends nothing. Only REPLAY UPLOADS sends such a file (see Uploads), and the file of a match that was played while it was off is
+never sent, not even after you turn it on. What the game sends while you play is under Results and Live viewing. A file holds the rules, the
+fighters, the stage and everybody's button inputs, and its name is the date and time: no friend codes, names or internet addresses. The oldest
+go first, and you can delete them all at any time. Replays from versions before beta6 lie in the folder above it, until you delete them.
+
+The game also keeps its log, addresses you used for Direct IP, and what it made
 from your ROM on your PC. None of that is sent unless this page says so. If the game crashes it writes `crash_….dmp` with parts of its
 memory. That file is not sent either, but it can have your sign-in in it, so don't give it to anyone.
+
+**Your replays in the browser.** REPLAYS in the online menu starts a small web server inside the game, which runs until you close the
+game. It listens on 127.0.0.1, so only programs on your PC can reach it, and it answers only the browser that the game opened, through a link
+that works once. That browser gets the page, the game data made from your ROM, and the replay files on your PC. Nothing of that goes to us or to anyone
+else. The page keeps your bookmarks and its settings in the browser's own storage, until you clear that. If another program
+uses the page's usual port, the page opens at another one, and starts without them that time.
 
 **If the game is open more than once,** only one copy saves your sign-in and uploads anything: normally the first. The upload switches in
 the others show OFF HERE.
 
-**Your matches.** Opponents, stage, fighter, mode, region, result, times and ratings. We keep these with no end date. Ladders show your
-friend code, rating, record and most-played fighter to anyone. While you are online, other signed-in players can see that, see what you are
-doing, and watch your live matches.
+**Your matches.** Opponents, stage, fighter, mode, region, result, times and ratings, and which program (version) each player had. We
+keep these with no end date. Ladders show your friend code, rating, record and most-played fighter to anyone. If you are signed
+in, the game goes online each time it starts. While you are online, other signed-in players can see that, see what you are doing, and watch
+your live matches (see Live viewing).
 
 **Results.** The server sets up the matches from Quick Play, Friend Code and tournaments. After such a match both games send the result and
 a checksum of the final state of the match. If the two agree the match counts; if they don't, nobody wins it. Results and checksums stay
@@ -33,6 +56,10 @@ deleted after 30 days. Rematches from the character select, ROOMS and Direct IP 
 started from, to the server while you play: in every match that the server set up and in the rematches after it, also if nobody watches. The
 server gives them to the signed-in players who watch. It keeps them only in memory, until the match has ended, or until the server restarts
 if no result arrives.
+**You can stop others watching** with *Let others watch my matches* under My account on the website, or LET OTHERS WATCH in the game
+under OPTIONS > ONLINE & PRIVACY. While any player of a match has it off, nobody can watch that match or gets its match id, and those
+who were watching are cut off. Your game still sends the inputs, and the server keeps them in memory as above. Tournament matches can
+always be watched.
 
 Results, connection figures and live viewing are part of playing online. The upload switches below don't change them.
 
@@ -40,13 +67,22 @@ Results, connection figures and live viewing are part of playing online. The upl
 off OPTIONS > ONLINE & PRIVACY > CHECK FOR UPDATES. It also never does in a build without release keys, in the test modes that run without a
 player, or with `SLOPPI_UPDATE=0` in its environment. (The button Check for Updates in the developer menu, which is hidden, asks even if you
 turned the setting off, but not in those other cases.) If you say yes to an update, the game downloads it from GitHub too. GitHub, and the
-servers it sends the game to for the files, see your IP address, which file is asked for, and the program name `Sloppi64`, as with any
-download, under GitHub's own privacy policy. The game adds nothing about you, your PC or the version you have. We don't receive your
-address: GitHub shows us only how often each file was downloaded. If you choose to open the download page, your browser does that, with its
-own settings.
+servers it sends the game to for the files, see your IP address, which file is asked for, and the program name `Sloppi64` (on Linux
+`SloppiClient/0.1`), as with any download, under GitHub's own privacy policy. The game adds nothing about you, your PC or the version you
+have. We don't receive your address: GitHub shows us only how often each file was downloaded. If you choose to open the download page, your
+browser does that, with its own settings.
 
-You say yes once, before the download. After that the game restarts to install the update, and a later start finishes, undoes or drops that
-same update without asking again. The updater downloads and installs nothing else.
+On Windows you say yes once, before the download. After that the game restarts to install the update, and a later start finishes, undoes or
+drops that same update without asking again. The updater downloads and installs nothing else. On Linux the game downloads and installs
+no updates: it only offers to open the download page.
+
+**If you only have the original ROM.** The first start then also needs the Smash Remix team's patch, and offers to download it from their page
+on GitHub (63 MB). It downloads nothing before you say yes, and you can get the file yourself instead. GitHub, and the servers it sends the
+game to for the file, see your IP address, which file is asked for, and the program name `Sloppi64` (on Linux `SloppiClient/0.1`), as with any
+download, under GitHub's own privacy policy. The game adds nothing about you, your PC or your ROM, and we receive nothing. The game doesn't
+keep the download: if set-up runs again, it needs the patch again, and asks you again unless the
+file lies next to your ROM. CHECK FOR UPDATES has nothing to do with this. If you
+choose to open the team's page, your browser does that, with its own settings.
 
 **Uploads, only if you turn them on.** Replays and debug logs are off by default. Each has a switch in the game's OPTIONS and under My
 account on the website. They are only about matches with a result (see above), so not about rematches from the character select, ROOMS or
@@ -78,14 +114,21 @@ If something was uploaded that you didn't want, write to us.
 
 If the game can't read what it saved, it turns uploads off for the accounts that sign in on that PC, and you can turn them on again.
 
+**Backups.** On our server, a separate job that is not part of this repository copies the database once a day and keeps the last 14 copies on
+the same server. The database holds what is described above; the replay and debug log files themselves are not copied. So something that you remove, your account included, or that the
+server deletes after 30 days, can stay in a copy for about 14 days more. Before an update of the server the owner makes one more copy; those
+are deleted by hand. A copy is only used to repair the service.
+
 **If the server's database is restored from a backup,** older data can come back, also data that this page says is removed: for example an
 old password, or an account that was deleted since. The server has a tool for its owner that prepares a backup first. It turns uploads off
 for every account, signs everybody out, removes every start.gg link, and deletes the accounts again that the replaced database knows as
-deleted. If that database is lost or can't be read, it can't do the last part. If something is back that you had removed, write to us.
+deleted, and turns *Let others watch my matches* off for the accounts that have it off there. If that database is lost or can't be read, it
+can't do those last two things, and the switch may be back to an older state: look at it again. If something is back that you had removed,
+write to us.
 
 **How long uploads stay.** The server deletes uploads and connection figures older than 30 days (a setting of the server) when it starts and
 then once a day, so they can stay up to a day longer. Its owner can download both to look into a problem. Those copies, and any backups the
-owner makes, are not deleted automatically.
+owner makes by hand, are not deleted automatically.
 
 **start.gg.** If you link it, the server stores your start.gg user id and tag, and encrypted access tokens. Unlinking, or deleting your
 account, removes them. If an organiser imports an event that you entered, the server also stores your start.gg tag and results in it, and
@@ -93,9 +136,12 @@ for sets that are played here your start.gg id, even if you never linked anythin
 the event.
 
 **Your IP address.** The server sees it while you are connected, uses it to connect players and to limit repeated sign-ins, and may write it
-to its technical logs. It is not saved in the account database. **In every online match the games of all players learn each other's internet
-address and address in the home network** from the server, so that they can connect directly, also if the match then goes through the
-server.
+to its technical logs. It is not saved in the account database. When our server sets up a match (Quick Play, Friend Code, tournaments), **the
+games of all players learn each other's internet address** from it, so that they can connect directly, also if the match then goes through the
+server. Your game also tells the server **your PC's address in the home network**. The server keeps it only in memory, and passes it on only to
+players of the match who have the same internet address as you: two PCs behind one router, but also strangers, if your mobile provider or VPN
+gives many people one address. ROOMS works differently, see below. In Direct IP with three or four players, the host's game tells everyone the
+address that it sees of each player; for a player in the host's own network that is the home network address.
 
 **ROOMS** is another program on the same server, made by Jay-Day (`server/rooms`). When you open ROOMS, your game sends it your tag, the
 address and port of your PC in the home network, the game's version and a checksum of your ROM. Others in ROOMS see your tag and what you

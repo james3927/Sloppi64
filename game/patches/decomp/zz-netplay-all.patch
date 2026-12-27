@@ -3205,10 +3205,10 @@ index 8d265fe..4152b1f 100644
  #ifdef REGION_REMIX
 diff --git a/src/mn/mncommon/mnnetplay.c b/src/mn/mncommon/mnnetplay.c
 new file mode 100644
-index 0000000..7851168
+index 0000000..4ca13fc
 --- /dev/null
 +++ b/src/mn/mncommon/mnnetplay.c
-@@ -0,0 +1,4561 @@
+@@ -0,0 +1,4757 @@
 +/**
 + * mnnetplay.c - In-game Netplay menu scene (Host / Join / Recent Hosts / On-Screen Keypad / Connected Lobby).
 + *
@@ -3242,6 +3242,7 @@ index 0000000..7851168
 +#include "netplay/netplay_scene_bridge.h"
 +#include "netplay/sloppi_client.h"
 +#include "netplay/sloppi_brand.h"
++#include "netplay/viewer_open.h"
 +#include "netplay/rmgk_lobby.h"
 +
 +#include <stdio.h>
@@ -3264,10 +3265,11 @@ index 0000000..7851168
 +    if (p2 != NULL) *p2 = s2;
 +}
 +
++extern sb32 scManagerHasBattle(void); /* scmanager.c */
 +/* The fighter a player used in the battle that just ended, or -1 (sloppi_client reports it for the leaderboard "main"). */
 +int port_netplay_scene_get_battle_fkind(int player)
 +{
-+    if ((gSCManagerBattleState == NULL) || (player < 0) || (player >= GMCOMMON_PLAYERS_MAX)) return -1;
++    if ((scManagerHasBattle() == FALSE) || (player < 0) || (player >= GMCOMMON_PLAYERS_MAX)) return -1;
 +    return (int)gSCManagerBattleState->players[player].fkind;
 +}
 +
@@ -3323,6 +3325,7 @@ index 0000000..7851168
 +    nMNNetplayHubControls,
 +    nMNNetplayHubVideo,
 +    nMNNetplayHubSound,
++    nMNNetplayHubReplays,
 +    nMNNetplayHubBack,
 +    nMNNetplayHubCount
 +};
@@ -3660,7 +3663,7 @@ index 0000000..7851168
 +    port_netplay_scene_recent_add(addr);
 +    port_netplay_scene_join(addr, sMNNetplayJoinPort);
 +    mnNetplaySetPage(nMNNetplayPageJoin);
-+    port_log("SSB64 NetplayMenu: joining %s (local UDP %d)\n", addr, (int)sMNNetplayJoinPort);
++    port_log("SSB64 NetplayMenu: joining a host (local UDP %d)\n", (int)sMNNetplayJoinPort);
 +}
 +
 +/* --------------------------------------------------------------------------
@@ -3772,7 +3775,7 @@ index 0000000..7851168
 +            port_netplay_scene_get_lan_ips(sMNNetplayLanIps, sizeof(sMNNetplayLanIps));
 +            port_netplay_scene_host(sMNNetplayHostPort, sMNNetplayMaxPlayers);
 +            mnNetplaySetPage(nMNNetplayPageHost);
-+            port_log("SSB64 NetplayMenu: hosting on UDP %d (LAN %s)\n", (int)sMNNetplayHostPort, sMNNetplayLanIps);
++            port_log("SSB64 NetplayMenu: hosting on UDP %d\n", (int)sMNNetplayHostPort);
 +            break;
 +
 +        case nMNNetplayRootJoin:
@@ -4475,7 +4478,7 @@ index 0000000..7851168
 +        }
 +        else
 +        {
-+            port_log("SSB64 RMGK: joining the match at %s from UDP %d\n", peer, local_port);
++            port_log("SSB64 RMGK: joining the match from UDP %d\n", local_port);
 +            snprintf(sMNNetplayAddrBuf, sizeof(sMNNetplayAddrBuf), "%s", peer);
 +            sMNNetplayJoinPort = local_port;
 +            port_netplay_scene_join(peer, local_port);
@@ -4506,8 +4509,20 @@ index 0000000..7851168
 +            port_netplay_scene_start();
 +        }
 +    }
++    /* A room's players are fixed: once one is refused as a different build, no match can come of it. */
++    if ((lobby_state == PORT_NP_STATE_HOSTING) && (port_netplay_scene_get_failure()[0] != '\0'))
++    {
++        port_log("SSB64 RMGK: a player of the room was refused, ending the match\n");
++        rmgk_lobby_match_failed(port_netplay_scene_get_failure());
++        port_netplay_scene_leave();
++        return;
++    }
 +    if (sMNRmgkHandoffSeen && ((lobby_state == PORT_NP_STATE_IDLE) || (lobby_state == PORT_NP_STATE_ERROR)))
 +    {
++        if (!sMNRmgkConnectedSent)
++        {
++            rmgk_lobby_match_failed(port_netplay_scene_get_failure());
++        }
 +        port_log("SSB64 RMGK: match session over, back to the room\n");
 +        sMNRmgkHandoff = FALSE;
 +        sMNRmgkOnlineCss = FALSE;
@@ -4709,7 +4724,7 @@ index 0000000..7851168
 +            sMNNetplayJoinPort = port_netplay_menu_auto_port(MNNETPLAY_DEFAULT_JOIN_PORT);
 +            snprintf(sMNNetplayAddrBuf, sizeof(sMNNetplayAddrBuf), "%s", peer);
 +            mnNetplayStartJoin(sMNNetplayAddrBuf);
-+            port_log("SSB64 NetplayMenuAuto: join started to %s\n", peer);
++            port_log("SSB64 NetplayMenuAuto: join started\n");
 +        }
 +        return;
 +    }
@@ -5712,6 +5727,70 @@ index 0000000..7851168
 +static s32 sMNSloppiSearchTics; /* frames this search has run, for the regional "try Global" hint */
 +static s32 sMNSloppiSearchLast = -2;
 +
++/* A slow connection (port/netplay/sloppi_ping.h) takes over the page that was connecting, until the match starts. */
++static s32 sMNSloppiSlowTics;
++
++static sb32 mnSloppiUpdateSlow(void)
++{
++    int ms = -1, left = 0;
++    s32 slow = sloppi_client_slow_connection(&ms, &left);
++
++    if (slow == 0)
++    {
++        sMNSloppiSlowTics = 0;
++        return FALSE;
++    }
++    sMNSloppiSlowTics++;
++    /* Half a second first: a button pressed for the screen before this one is no answer. */
++    if ((slow == 1) && (sMNSloppiSlowTics > 30) && (scSubsysControllerGetPlayerTapButtons(A_BUTTON) != FALSE))
++    {
++        func_800269C0_275C0(nSYAudioFGMMenuSelect);
++        sloppi_client_slow_answer(1);
++    }
++    else if ((slow != 3) && (sMNSloppiSlowTics > 30) && (scSubsysControllerGetPlayerTapButtons(B_BUTTON) != FALSE))
++    {
++        func_800269C0_275C0(nSYAudioFGMMenuScroll1);
++        sloppi_client_slow_answer(0);
++    }
++    return TRUE;
++}
++
++static sb32 mnSloppiDrawSlow(void)
++{
++    static const char *const kDots[4] = { "", ".", "..", "..." };
++    int ms = -1, left = 0;
++    s32 slow = sloppi_client_slow_connection(&ms, &left);
++    char hint[48] = "";
++
++    if (slow == 0) return FALSE;
++    mnNetplayDrawHeader("SLOW CONNECTION");
++    remix_hud_rect_put(2, 20.0F, 60.0F, 280.0F, 110.0F, MNNETPLAY_COL_PANEL_BG);
++    remix_hud_rect_put(3, 20.0F, 60.0F, 280.0F, 3.0F, MNNETPLAY_COL_ACCENT_GOLD);
++    remix_hud_text_putf(2, 160.0F, 80.0F, MNNETPLAY_COL_GOLD, 0.92F, REMIX_HUD_ALIGN_CENTER, "PING %d MS", ms);
++    /* Above 220 ms the game's input delay can't grow any further. */
++    remix_hud_text_put_fit(3, (ms > 220) ? "THE MATCH WILL PROBABLY STUTTER." : "THE MATCH MAY STUTTER.", 160.0F, 106.0F,
++                           MNNETPLAY_COL_WHITE, 0.80F, REMIX_HUD_ALIGN_CENTER, 260.0F);
++    if (slow == 1)
++    {
++        remix_hud_text_put_fit(4, "PLAY ANYWAY?", 160.0F, 136.0F, MNNETPLAY_COL_CYAN, 0.86F,
++                               REMIX_HUD_ALIGN_CENTER, 260.0F);
++        snprintf(hint, sizeof(hint), "A: PLAY   B: DON'T PLAY   (%d)", left);
++    }
++    else if (slow == 2)
++    {
++        remix_hud_text_putf(4, 160.0F, 136.0F, MNNETPLAY_COL_CYAN, 0.70F, REMIX_HUD_ALIGN_CENTER,
++                            "WAITING FOR THE OTHER PLAYER%s", kDots[(sMNNetplayTotalTics / 16) & 3]);
++        snprintf(hint, sizeof(hint), "B: DON'T PLAY");
++    }
++    else
++    {
++        remix_hud_text_putf(4, 160.0F, 136.0F, MNNETPLAY_COL_CYAN, 0.70F, REMIX_HUD_ALIGN_CENTER, "STARTING%s",
++                            kDots[(sMNNetplayTotalTics / 16) & 3]);
++    }
++    mnSloppiDrawFooter(hint);
++    return TRUE;
++}
++
 +static void mnSloppiDrawQueue(void)
 +{
 +    static const char *const kDots[4] = { "", ".", "..", "..." };
@@ -5742,9 +5821,13 @@ index 0000000..7851168
 +                            "MATCH FOUND!");
 +        remix_hud_text_putf(3, 160.0F, 102.0F, MNNETPLAY_COL_WHITE, 0.80F, REMIX_HUD_ALIGN_CENTER,
 +                            "VS %s", (opp && opp[0]) ? opp : "OPPONENT");
++        int ping = -1, left = 0;
++        char number[24] = "";
++        sloppi_client_slow_connection(&ping, &left);
++        if (ping >= 0) snprintf(number, sizeof(number), "  PING %d MS", ping);
 +        remix_hud_text_putf(4, 160.0F, 126.0F, MNNETPLAY_COL_CYAN, 0.70F, REMIX_HUD_ALIGN_CENTER,
-+                            "CONNECTING%s (%s)", kDots[(sMNNetplayTotalTics / 16) & 3],
-+                            sloppi_client_is_relayed() ? "VIA SERVER" : "DIRECT");
++                            "CONNECTING%s (%s)%s", kDots[(sMNNetplayTotalTics / 16) & 3],
++                            sloppi_client_is_relayed() ? "VIA SERVER" : "DIRECT", number);
 +    }
 +    else if (st == SLOPPI_CLI_DIRECT_WAIT)
 +    {
@@ -6275,6 +6358,9 @@ index 0000000..7851168
 +    return ((addr != NULL) && (addr[0] != '\0')) ? TRUE : FALSE;
 +}
 +
++static const char *sMNSloppiReplaysSaid; /* what became of the press on REPLAYS, for a few seconds */
++static s32 sMNSloppiReplaysTics;
++
 +static void mnSloppiHubActivate(void)
 +{
 +    if ((sMNSloppiHubCursor == nMNNetplayHubRmgkLobby) && !mnRmgkLobbyAvailable())
@@ -6346,6 +6432,10 @@ index 0000000..7851168
 +        case nMNNetplayHubSound:
 +            mnSloppiOpenOptPage(nMNNetplayPageOptSound);
 +            break;
++        case nMNNetplayHubReplays: /* also signed out: the replays are on this PC */
++            sMNSloppiReplaysSaid = (viewer_open() != 0) ? "OPENED IN YOUR WEB BROWSER" : "YOUR WEB BROWSER DID NOT OPEN";
++            sMNSloppiReplaysTics = 60 * 6;
++            break;
 +        case nMNNetplayHubBack:
 +            mnNetplayReturnToModeSelect();
 +            break;
@@ -6354,33 +6444,45 @@ index 0000000..7851168
 +}
 +
 +/* --------------------------------------------------------------------------
-+ * Hub in the Smash 64 style (menu work, 20 Dec): Mode Select circles for four groups,
++ * Hub in the Smash 64 style (menu work, 20 Dec): Mode Select circles for the groups,
 + * VS Mode pill buttons for each group's entries. Sprites come from the Common and
 + * Main files this scene already loads; text uses the Remix HUD font.
 + * -------------------------------------------------------------------------- */
-+#define MNSLOPPI_GROUPS 4
-+static const char *const dMNSloppiGroupNames[MNSLOPPI_GROUPS] = { "ONLINE", "TOURNAMENT", "LEADERBOARD", "OPTIONS" };
++#define MNSLOPPI_GROUPS 5
++#define MNSLOPPI_GROUP_REPLAYS 3 /* only in a game that came with the replay page (port/netplay/viewer_open.h) */
++static const char *const dMNSloppiGroupNames[MNSLOPPI_GROUPS] = { "ONLINE", "TOURNAMENT", "LEADERBOARD", "REPLAYS", "OPTIONS" };
 +#define MNSLOPPI_GROUP_MAX 4
 +static const s32 dMNSloppiGroupItems[MNSLOPPI_GROUPS][MNSLOPPI_GROUP_MAX] =
 +{
 +    { nMNNetplayHubQuickPlay, nMNNetplayHubFriendCode, nMNNetplayHubDirectIP, nMNNetplayHubRmgkLobby },
 +    { nMNNetplayHubJoinTournament, nMNNetplayHubTournaments, -1, -1 },
 +    { nMNNetplayHubLeaderboard, -1, -1, -1 },
++    { nMNNetplayHubReplays, -1, -1, -1 },
 +    { nMNNetplayHubControls, nMNNetplayHubVideo, nMNNetplayHubSound, nMNNetplayHubSettings }
 +};
 +static const char *const dMNSloppiItemNames[nMNNetplayHubCount] =
 +{
 +    "QUICK PLAY", "FRIEND CODE", "JOIN TOURNAMENT", "TOURNAMENTS", "LEADERBOARD", "DIRECT IP (LAN)",
-+    "ROOMS", "ONLINE & PRIVACY", "CONTROLS", "VIDEO", "SOUND", "BACK"
++    "ROOMS", "ONLINE & PRIVACY", "CONTROLS", "VIDEO", "SOUND", "REPLAYS", "BACK"
 +};
 +/* Mode Select icon per group (bright when selected, dark otherwise) and its slot on the diagonal. */
-+static const f32 dMNSloppiCirclePos[MNSLOPPI_GROUPS][2] = { { 169.0F, 27.0F }, { 128.0F, 64.0F }, { 87.0F, 101.0F }, { 46.0F, 138.0F } };
-+static const f32 dMNSloppiLabelPos[MNSLOPPI_GROUPS][2] = { { 224.0F, 52.0F }, { 183.0F, 89.0F }, { 142.0F, 126.0F }, { 102.0F, 163.0F } };
-+static s32 sMNSloppiCircle;          /* selected circle */
++static const f32 dMNSloppiCirclePos[4][2] = { { 169.0F, 27.0F }, { 128.0F, 64.0F }, { 87.0F, 101.0F }, { 46.0F, 138.0F } };
++static const f32 dMNSloppiLabelPos[4][2] = { { 224.0F, 52.0F }, { 183.0F, 89.0F }, { 142.0F, 126.0F }, { 102.0F, 163.0F } };
++/* Five circles on the same diagonal: smaller, and closer together. */
++#define MNSLOPPI_FIVE_SCALE 0.78F
++static const f32 dMNSloppiCirclePos5[MNSLOPPI_GROUPS][2] = { { 176.0F, 28.0F }, { 144.0F, 58.0F }, { 112.0F, 88.0F }, { 80.0F, 118.0F }, { 48.0F, 148.0F } };
++static const f32 dMNSloppiLabelPos5[MNSLOPPI_GROUPS][2] = { { 219.0F, 46.0F }, { 187.0F, 76.0F }, { 155.0F, 106.0F }, { 123.0F, 136.0F }, { 91.0F, 166.0F } };
++static s32 sMNSloppiCircle;          /* selected circle, counted on the screen: mnSloppiCircleGroup */
 +static s32 sMNSloppiGroup = -1;      /* open sub-menu, -1 on the circles */
 +static s32 sMNSloppiSubCursor;
 +static s32 sMNSloppiHubBuiltKey = -1;
 +static GObj *sMNSloppiHubGObjs[MNSLOPPI_GROUPS + 1];
++
++static s32 mnSloppiCircles(void) { return viewer_available() ? MNSLOPPI_GROUPS : MNSLOPPI_GROUPS - 1; }
++static s32 mnSloppiCircleGroup(s32 circle)
++{
++    return (!viewer_available() && (circle >= MNSLOPPI_GROUP_REPLAYS)) ? circle + 1 : circle;
++}
 +
 +static s32 mnSloppiGroupCount(s32 group)
 +{
@@ -6477,25 +6579,31 @@ index 0000000..7851168
 +    mnSloppiMakeBar(sMNSloppiHubGObjs[0]);
 +    if (sMNSloppiGroup < 0)
 +    {
-+        for (i = 0; i < MNSLOPPI_GROUPS; i++)
++        sb32 five = (mnSloppiCircles() == MNSLOPPI_GROUPS) ? TRUE : FALSE;
++
++        for (i = 0; i < mnSloppiCircles(); i++)
 +        {
++            s32 group = mnSloppiCircleGroup(i);
 +            sb32 sel = (i == sMNSloppiCircle) ? TRUE : FALSE;
++            f32 scale = (five != FALSE) ? MNSLOPPI_FIVE_SCALE : 1.0F;
++            const f32 *pos = (five != FALSE) ? dMNSloppiCirclePos5[i] : dMNSloppiCirclePos[i];
 +            SObj *sobj;
 +            sMNSloppiHubGObjs[1 + i] = mnSloppiMakeSpriteGObj();
-+            Sprite *icon = mnSloppiGroupIcon(i, sel);
++            Sprite *icon = mnSloppiGroupIcon(group, sel);
 +            f32 dx = 0.0F, dy = 0.0F;
-+            if (i == 1) /* TOURNAMENT: the bracket icon (sloppi_brand), centred on the stock icon it replaces */
++            if ((group == 1) || (group == MNSLOPPI_GROUP_REPLAYS)) /* icons of our own (sloppi_brand), centred on the stock icon they replace */
 +            {
-+                Sprite *bracket = (Sprite *)sloppi_brand_sprite(sel ? SLOPPI_BRAND_BRACKET : SLOPPI_BRAND_BRACKET_DARK);
-+                if (bracket != NULL)
++                Sprite *own = (Sprite *)sloppi_brand_sprite((group == 1) ? (sel ? SLOPPI_BRAND_BRACKET : SLOPPI_BRAND_BRACKET_DARK)
++                                                                         : (sel ? SLOPPI_BRAND_REPLAY : SLOPPI_BRAND_REPLAY_DARK));
++                if (own != NULL)
 +                {
-+                    dx = (f32)(icon->width - bracket->width) * 0.5F;
-+                    dy = (f32)(icon->height - bracket->height) * 0.5F;
-+                    icon = bracket;
++                    dx = (f32)(icon->width - own->width) * 0.5F * scale;
++                    dy = (f32)(icon->height - own->height) * 0.5F * scale;
++                    icon = own;
 +                }
 +            }
-+            sobj = mnSloppiAddSprite(sMNSloppiHubGObjs[1 + i], icon,
-+                                     dMNSloppiCirclePos[i][0] + dx, dMNSloppiCirclePos[i][1] + dy);
++            sobj = mnSloppiAddSprite(sMNSloppiHubGObjs[1 + i], icon, pos[0] + dx, pos[1] + dy);
++            sobj->sprite.scalex = sobj->sprite.scaley = scale;
 +            sobj->sprite.red = sobj->sprite.green = sobj->sprite.blue = sel ? 0xFF : 0x96;
 +            sobj->envcolor.r = sobj->envcolor.g = sobj->envcolor.b = 0x00;
 +        }
@@ -6520,6 +6628,55 @@ index 0000000..7851168
 +#define MNSLOPPI_OPT_PAGE_PRIVACY 3
 +#define MNSLOPPI_PRIVACY_REGION 5 /* QUICK PLAY REGION row */
 +#define MNSLOPPI_PRIVACY_UPDATES 6 /* CHECK FOR UPDATES row */
++#define MNSLOPPI_PRIVACY_WATCH 7 /* LET OTHERS WATCH row */
++#define MNSLOPPI_PRIVACY_LINKS 8 /* WEBSITE LINKS row, last: only where there are links */
++/* port/netplay/sloppi_watch_ui.cpp */
++extern int sloppi_watch_links_shown(void);
++extern const char *sloppi_watch_links_text(void);
++extern const char *sloppi_watch_links_help(void);
++extern int sloppi_watch_links_press(void);
++
++/* For the watch link: 0 the title, the intro, the main menu, the online menu or the VS menu (a watched match ends
++ * there), where the game may ask; 1 another menu; 2 a battle, or a run of 1P or training. */
++s32 sloppi_watch_scene(void)
++{
++    s32 scene = gSCManagerSceneData.scene_curr;
++
++    if ((scene == nSCKindNoController) || (scene == nSCKindTitle) || (scene == nSCKindModeSelect) ||
++        (scene == nSCKindNetplay) || (scene == nSCKindVSMode) || (scene == nSCKindAutoDemo) ||
++        ((scene >= nSCKindStartup) && (scene <= nSCKindOpeningNewcomers)))
++    {
++        return 0;
++    }
++    /* The rest of the intro that plays while nobody presses anything. Remix's splash is the 1P ending's scene, and the
++     * character profiles are also in the data menu: what came before tells them apart. */
++    if ((scene == nSCKindExplain) ||
++        ((scene == nSCKindCharacters) && (gSCManagerSceneData.scene_prev != nSCKindData)) ||
++        ((scene == nSCKindCongra) && (gSCManagerSceneData.scene_prev == nSCKindStartup)))
++    {
++        return 0;
++    }
++    switch (scene)
++    {
++    case nSCKindVSBattle:
++    case nSCKindVSResults:
++    case nSCKindMessage:
++    case nSCKind1PChallenger:
++    case nSCKind1PIntro:
++    case nSCKindEnding:
++    case nSCKind1PContinue:
++    case nSCKind1PScoreUnk:
++    case nSCKind1PStageClear:
++    case nSCKind1PGame:
++    case nSCKind1PBonusStage:
++    case nSCKind1PTrainingMode:
++    case nSCKindCongra:
++    case nSCKindStaffroll:
++        return 2;
++    default:
++        return 1;
++    }
++}
 +#define MNSLOPPI_CVAR_CHECK_UPDATES "gNetplay.CheckUpdates" /* read by port/enhancements/SloppiUpdater.cpp */
 +extern int ux_opt_count(int page);
 +extern const char *ux_opt_label(int page, int row);
@@ -6551,7 +6708,8 @@ index 0000000..7851168
 +static const char *mnSloppiPrivacyLabel(s32 row)
 +{
 +    static const char *const kLabels[] = { "REPLAY UPLOADS", "DEBUG LOG UPLOADS", "ACCOUNT", "START.GG",
-+                                           "ALLOW DELAY 0 (LAN)", "QUICK PLAY REGION", "CHECK FOR UPDATES" };
++                                           "ALLOW DELAY 0 (LAN)", "QUICK PLAY REGION", "CHECK FOR UPDATES", "LET OTHERS WATCH",
++                                           "WEBSITE LINKS" };
 +    return kLabels[row];
 +}
 +
@@ -6565,13 +6723,15 @@ index 0000000..7851168
 +    case 3: return (sloppi_client_startgg_link_state() == 2) ? "LINKED" : "NOT LINKED";
 +    case MNSLOPPI_PRIVACY_REGION: return dMNSloppiRegionNames[sloppi_client_region()];
 +    case MNSLOPPI_PRIVACY_UPDATES: return (CVarGetInteger(MNSLOPPI_CVAR_CHECK_UPDATES, 1) != 0) ? "ON" : "OFF";
++    case MNSLOPPI_PRIVACY_WATCH: return sloppi_client_watch_text();
++    case MNSLOPPI_PRIVACY_LINKS: return sloppi_watch_links_text();
 +    default: return (CVarGetInteger(MNSLOPPI_CVAR_ALLOW_DELAY0, 0) != 0) ? "ON" : "OFF";
 +    }
 +}
 +
 +static s32 mnSloppiOptCount(s32 page)
 +{
-+    return (page == MNSLOPPI_OPT_PAGE_PRIVACY) ? 7 : ux_opt_count(page);
++    return (page == MNSLOPPI_OPT_PAGE_PRIVACY) ? (sloppi_watch_links_shown() ? 9 : 8) : ux_opt_count(page);
 +}
 +
 +static void mnSloppiOptActivate(s32 page, s32 row, s32 dir)
@@ -6592,6 +6752,20 @@ index 0000000..7851168
 +    {
 +        CVarSetInteger(MNSLOPPI_CVAR_CHECK_UPDATES, (CVarGetInteger(MNSLOPPI_CVAR_CHECK_UPDATES, 1) != 0) ? 0 : 1);
 +        CVarSave();
++        return;
++    }
++    if (row == MNSLOPPI_PRIVACY_WATCH) /* signed out: A signs in, as on the account row */
++    {
++        if (!sloppi_client_is_signed_in())
++        {
++            if (dir == 0) mnSloppiOpenAuth();
++        }
++        else if (sloppi_client_press_watch() == 0) func_800269C0_275C0(nSYAudioFGMMenuDenied);
++        return;
++    }
++    if (row == MNSLOPPI_PRIVACY_LINKS)
++    {
++        if (sloppi_watch_links_press() == 0) func_800269C0_275C0(nSYAudioFGMMenuDenied);
 +        return;
 +    }
 +    sMNSloppiSettingsCursor = (row == 4) ? MNSLOPPI_SETTINGS_DELAY0 : row;
@@ -6692,6 +6866,14 @@ index 0000000..7851168
 +    {
 +        help = "ASKS GITHUB AT EACH START; GITHUB SEES YOUR IP";
 +    }
++    else if ((page == MNSLOPPI_OPT_PAGE_PRIVACY) && (sMNSloppiOptCursor == MNSLOPPI_PRIVACY_WATCH))
++    {
++        help = sloppi_client_watch_help();
++    }
++    else if ((page == MNSLOPPI_OPT_PAGE_PRIVACY) && (sMNSloppiOptCursor == MNSLOPPI_PRIVACY_LINKS))
++    {
++        help = sloppi_watch_links_help();
++    }
 +    else if ((page == MNSLOPPI_OPT_PAGE_PRIVACY) && (sMNSloppiOptCursor == 3) && (sloppi_client_startgg_link_state() != 2))
 +    {
 +        help = "LINK START.GG ON THE SLOPPI WEBSITE (ACCOUNT PAGE)";
@@ -6767,12 +6949,21 @@ index 0000000..7851168
 +
 +    if (sMNSloppiGroup < 0)
 +    {
-+        for (i = 0; i < MNSLOPPI_GROUPS; i++)
++        sb32 five = (mnSloppiCircles() == MNSLOPPI_GROUPS) ? TRUE : FALSE;
++
++        for (i = 0; i < mnSloppiCircles(); i++)
 +        {
-+            remix_hud_text_put(2 + i, dMNSloppiGroupNames[i], dMNSloppiLabelPos[i][0], dMNSloppiLabelPos[i][1],
-+                               0xFF0000FFU, 1.15F, REMIX_HUD_ALIGN_LEFT);
++            const f32 *pos = (five != FALSE) ? dMNSloppiLabelPos5[i] : dMNSloppiLabelPos[i];
++            remix_hud_text_put(2 + i, dMNSloppiGroupNames[mnSloppiCircleGroup(i)], pos[0], pos[1],
++                               0xFF0000FFU, (five != FALSE) ? 1.0F : 1.15F, REMIX_HUD_ALIGN_LEFT);
 +        }
 +        mnSloppiDrawFooter("UP/DOWN: MOVE   A: SELECT   B: BACK");
++        if (mnSloppiCircleGroup(sMNSloppiCircle) == MNSLOPPI_GROUP_REPLAYS)
++        {
++            if (sMNSloppiReplaysTics > 0) sMNSloppiReplaysTics--;
++            remix_hud_text_put_fit(44, (sMNSloppiReplaysTics > 0) ? sMNSloppiReplaysSaid : "YOUR OWN MATCHES, IN YOUR WEB BROWSER",
++                                   160.0F, 200.0F, MNNETPLAY_COL_GOLD, 0.64F, REMIX_HUD_ALIGN_CENTER, 280.0F);
++        }
 +        return;
 +    }
 +    for (i = 0; i < mnSloppiGroupCount(sMNSloppiGroup); i++)
@@ -6816,19 +7007,20 @@ index 0000000..7851168
 +        if (mnNetplayReadNavUD(&dir) != FALSE)
 +        {
 +            func_800269C0_275C0(nSYAudioFGMMenuScroll2);
-+            sMNSloppiCircle = (sMNSloppiCircle + dir + MNSLOPPI_GROUPS) % MNSLOPPI_GROUPS;
++            sMNSloppiCircle = (sMNSloppiCircle + dir + mnSloppiCircles()) % mnSloppiCircles();
++            sMNSloppiReplaysTics = 0;
 +        }
 +        if (scSubsysControllerGetPlayerTapButtons(A_BUTTON | START_BUTTON) != FALSE)
 +        {
-+            if (mnSloppiGroupCount(sMNSloppiCircle) == 1)
++            if (mnSloppiGroupCount(mnSloppiCircleGroup(sMNSloppiCircle)) == 1)
 +            {
-+                sMNSloppiHubCursor = dMNSloppiGroupItems[sMNSloppiCircle][0];
++                sMNSloppiHubCursor = dMNSloppiGroupItems[mnSloppiCircleGroup(sMNSloppiCircle)][0];
 +                mnSloppiHubActivate();
 +            }
 +            else
 +            {
 +                func_800269C0_275C0(nSYAudioFGMMenuSelect);
-+                sMNSloppiGroup = sMNSloppiCircle;
++                sMNSloppiGroup = mnSloppiCircleGroup(sMNSloppiCircle);
 +                sMNSloppiSubCursor = 0;
 +            }
 +        }
@@ -7441,7 +7633,10 @@ index 0000000..7851168
 +
 +    if (sMNNetplayTotalTics >= 8)
 +    {
-+        if (sloppi_client_state() == SLOPPI_CLI_ROOM_WAIT)
++        if (mnSloppiUpdateSlow() != FALSE)
++        {
++        }
++        else if (sloppi_client_state() == SLOPPI_CLI_ROOM_WAIT)
 +        {
 +            if (scSubsysControllerGetPlayerTapButtons(B_BUTTON)) sloppi_client_room_leave();
 +        }
@@ -7525,7 +7720,8 @@ index 0000000..7851168
 +    mnSloppiLbSyncFighter();
 +    mnSloppiLbSyncPortraits();
 +    if (sMNSloppiWordmark != NULL) sMNSloppiWordmark->flags |= GOBJ_FLAG_HIDDEN; /* a page below shows it */
-+    switch (sMNNetplayPage)
++    if (mnSloppiDrawSlow() != FALSE) {}
++    else switch (sMNNetplayPage)
 +    {
 +    case nMNNetplayPageHub:
 +        mnSloppiDrawHubStyled();
@@ -8088,10 +8284,10 @@ index b2d9d27..37d4288 100644
      }
 diff --git a/src/sys/netgekko.c b/src/sys/netgekko.c
 new file mode 100644
-index 0000000..ed85384
+index 0000000..ef2633c
 --- /dev/null
 +++ b/src/sys/netgekko.c
-@@ -0,0 +1,2627 @@
+@@ -0,0 +1,2728 @@
 +#include <sys/netgekko.h>
 +
 +#include <ft/fighter.h>
@@ -8111,6 +8307,7 @@ index 0000000..ed85384
 +#include <gm/gmcamera.h>
 +#include <gr/grremix/grremixstage.h>
 +#include <gm/gmremixstamina.h>
++#include <sc/sc1pmode/sc1premixmode.h>
 +#include <it/item.h>
 +#include <gm/gmremixstockmode.h>
 +#include <it/itremix/itremixspawn.h>
@@ -8160,7 +8357,7 @@ index 0000000..ed85384
 +extern void port_rmgk_core_end_frame(void);
 +extern int port_rmgk_core_fetch_inputs(void *values, int size, int players);
 +extern int port_rmgk_core_visible_frame(void);
-+extern int port_rmgk_core_remote_ready(void);
++extern int port_rmgk_core_remote_ready(int loading, int leave_held);
 +extern void port_rmgk_core_set_gameplay(int gameplay);
 +extern int port_rmgk_core_hold_submit(u32 local_input);
 +extern int port_rmgk_core_current_delay(void);
@@ -8177,6 +8374,9 @@ index 0000000..ed85384
 +extern s32 port_netplay_spectate_peek(u32 tick, u32 *inputs); /* viewer: 1 = that tick's inputs are here */
 +extern void port_netplay_online_ended(int reason);
 +extern void port_netplay_test_state_dump(int scene);
++extern sb32 scManagerHasBattle(void); /* scmanager.c */
++extern void scManagerForgetBattle(void);
++extern int port_input_script_override(int port, unsigned short *button, signed char *stick_x, signed char *stick_y);
 +extern void port_input_script_online_step(void); /* tests: SSB64_INPUT_SCRIPT_ONLINE counts submitted inputs */
 +#ifdef REGION_REMIX
 +extern void remix_toggles_freeze(int enable);
@@ -8659,6 +8859,7 @@ index 0000000..ed85384
 +	{
 +		dITStarRodWeaponStarWeaponDesc = star;
 +		gSCManagerVSBattleState = dSCManagerDefaultBattleState; /* Remix's Lightning reads the last results' team rule */
++		gSC1PRemixMode = SC1PREMIX_MODE_STANDARD; /* All-Star starts every human fighter with its own damage, in any battle */
 +	}
 +
 +	for (global = gSYNetRBTableVars; (is_first == FALSE) && (global->addr != NULL); global++)
@@ -8758,6 +8959,12 @@ index 0000000..ed85384
 +	gSCManagerSceneData.gkind = gSCManagerSceneData.maps_vsmode_gkind = nGRKindYamabuki;
 +#ifdef REGION_REMIX
 +	mnRemixVariantHandleInput(0, U_JPAD);
++	{
++		extern void *srdBsrSPAllstarPercent(void);
++
++		gSC1PRemixMode = SC1PREMIX_MODE_ALLSTAR;
++		*(s32 *)srdBsrSPAllstarPercent() = 51;
++	}
 +#endif
 +	port_log("SSB64 NetGekko: TEST: this player has leftovers of an offline match\n");
 +}
@@ -8853,6 +9060,20 @@ index 0000000..ed85384
 +
 +	return (u32)buttons | ((u32)(u8)controller->stick_range.x << 16) | ((u32)(u8)controller->stick_range.y << 24);
 +}
++
++#ifdef PORT
++/* rmgk_core_shim.cpp, where a match waits for its first tick inside this game's input read: whether this player holds B now.
++ * Read from the pad itself, and nothing kept, so the game's own next read finds every press as if this one had not been. */
++s32 syNetGekkoLeaveIsHeld(void)
++{
++	OSContPad pads[MAXCONTROLLERS];
++
++	osContGetReadData(pads);
++	port_input_script_override(0, &pads[0].button, &pads[0].stick_x, &pads[0].stick_y);
++
++	return ((pads[0].button & B_BUTTON) != 0) ? TRUE : FALSE;
++}
++#endif
 +
 +u32 sSYNetGekkoInputHash = 2166136261U; /* rollback state (rb_state.inc): rewinds with the sim */
 +
@@ -8966,7 +9187,7 @@ index 0000000..ed85384
 +{
 +	u32 player;
 +
-+	if (gSCManagerBattleState == NULL)
++	if (scManagerHasBattle() == FALSE)
 +	{
 +		return;
 +	}
@@ -9001,7 +9222,7 @@ index 0000000..ed85384
 +	}
 +	metadata = sSYNetGekkoMetadata;
 +
-+	if ((sSYNetGekkoOnline != FALSE) && (gSCManagerBattleState != NULL))
++	if ((sSYNetGekkoOnline != FALSE) && (scManagerHasBattle() != FALSE))
 +	{
 +		/* the online CSS sets the battle's own rules (time, stocks, items...): send those, not the session's */
 +		syNetReplayCaptureBattleMetadata(gSCManagerBattleState, &metadata);
@@ -9256,9 +9477,82 @@ index 0000000..ed85384
 +	return (sSYNetGekkoOnline != FALSE) ? sSYNetGekkoOnlineGames : 0;
 +}
 +
++/* What this game's battle began with, kept from its first tick. The peers compare checksums every 30 ticks anyway; when one
++ * differs, these numbers in both players' logs say whether the two started alike and what was not the same. */
++typedef struct SYNetGekkoStartState
++{
++	sb32 is_kept;
++	u32 seed, item_toggles, remix_items;
++	s32 modes[4]; /* Remix VS mode, stamina rule, stamina HP, Remix 1P mode */
++	SCBattleState battle;
++
++} SYNetGekkoStartState;
++
++static SYNetGekkoStartState sSYNetGekkoStart;
++static sb32 sSYNetGekkoIsDesyncNoted;
++
++static void syNetGekkoKeepStartState(void)
++{
++	if ((sSYNetGekkoStart.is_kept != FALSE) || (scManagerHasBattle() == FALSE))
++	{
++		return;
++	}
++	sSYNetGekkoStart.is_kept = TRUE;
++	sSYNetGekkoStart.seed = syUtilsRandSeed();
++	sSYNetGekkoStart.battle = *gSCManagerBattleState;
++#ifdef REGION_REMIX
++	{
++		extern s32 gSC1PRemixMode;
++
++		sSYNetGekkoStart.modes[0] = gMNVSModeRemixMode;
++		sSYNetGekkoStart.modes[1] = gGMRemixStaminaRule;
++		sSYNetGekkoStart.modes[2] = gGMRemixStaminaHP;
++		sSYNetGekkoStart.modes[3] = gSC1PRemixMode;
++		sSYNetGekkoStart.remix_items = gITRemixExtendedToggles;
++	}
++#endif
++}
++
++/* The core found the first checksum that differs, at its frame `frame`: log where that is and what this game began with. */
++void syNetGekkoNoteDesync(s32 frame)
++{
++	const SCBattleState *bs = &sSYNetGekkoStart.battle;
++	s32 tick = sSYNetGekkoRBBase + frame + 1;
++	s32 i;
++
++	if (sSYNetGekkoIsDesyncNoted != FALSE)
++	{
++		return;
++	}
++	sSYNetGekkoIsDesyncNoted = TRUE;
++
++	if ((sSYNetGekkoMenuPhase != FALSE) || (sSYNetGekkoRBBaseValid == FALSE) || (sSYNetGekkoStart.is_kept == FALSE))
++	{
++		port_log("SSB64 NetGekko: the games differ in the menus\n");
++		return;
++	}
++	port_log("SSB64 NetGekko: the games differ since tick %d %s\n", tick, (tick <= 30) ? "(from the start)" : "(not from the start)");
++	port_log("SSB64 NetGekko: start stage=%d rules=%d time=%d stocks=%d teams=%d ratio=%d items=%08x/%08x rate=%d modes=%d/%d/%d/%d seed=%08x\n",
++	         bs->gkind, bs->game_rules, bs->time_limit, bs->stocks, bs->is_team_battle, bs->damage_ratio, bs->item_toggles,
++	         sSYNetGekkoStart.remix_items, bs->item_appearance_rate, sSYNetGekkoStart.modes[0], sSYNetGekkoStart.modes[1],
++	         sSYNetGekkoStart.modes[2], sSYNetGekkoStart.modes[3], sSYNetGekkoStart.seed);
++
++	for (i = 0; i < ARRAY_COUNT(bs->players); i++)
++	{
++		if (bs->players[i].pkind != nFTPlayerKindNot)
++		{
++			port_log("SSB64 NetGekko: start P%d fighter=%d costume=%d shade=%d team=%d level=%d handicap=%d stocks=%d damage=%d\n",
++			         (int)i + 1, bs->players[i].fkind, bs->players[i].costume, bs->players[i].shade, bs->players[i].team,
++			         bs->players[i].level, bs->players[i].handicap, bs->players[i].stock_count, bs->players[i].stock_damage_all);
++		}
++	}
++}
++
 +static void syNetGekkoRollbackStart(void)
 +{
 +	s32 i;
++
++	sSYNetGekkoStart.is_kept = sSYNetGekkoIsDesyncNoted = FALSE;
 +
 +	sSYNetGekkoRB = port_netplay_rollback_frames();
 +	sSYNetGekkoRBTrace = (getenv("SSB64_NETPLAY_RB_TRACE") != NULL) ? TRUE : FALSE;
@@ -9489,12 +9783,12 @@ index 0000000..ed85384
 +	{
 +		return 0; /* menus never roll back: every tick is held for confirmed input */
 +	}
-+	if ((gSCManagerBattleState != NULL) && (gSCManagerBattleState->game_status == nSCBattleGameStatusGo) &&
++	if ((scManagerHasBattle() != FALSE) && (gSCManagerBattleState->game_status == nSCBattleGameStatusGo) &&
 +	    (syNetRollbackNoThreads() != FALSE))
 +	{
 +		return sSYNetGekkoRB;
 +	}
-+	if ((gSCManagerBattleState != NULL) && (gSCManagerBattleState->game_status == nSCBattleGameStatusGo))
++	if ((scManagerHasBattle() != FALSE) && (gSCManagerBattleState->game_status == nSCBattleGameStatusGo))
 +	{
 +		static u32 sHeld;
 +
@@ -9558,7 +9852,7 @@ index 0000000..ed85384
 +			sSYNetGekkoRBWindowChanges++;
 +		}
 +		port_log("SSB64 NetGekko: prediction window %d at tick %u (gs=%d)\n", window, tick,
-+		         (gSCManagerBattleState != NULL) ? (s32)gSCManagerBattleState->game_status : -1);
++		         (scManagerHasBattle() != FALSE) ? (s32)gSCManagerBattleState->game_status : -1);
 +	}
 +	sSYNetGekkoRBWindow = window;
 +
@@ -9755,7 +10049,9 @@ index 0000000..ed85384
 +			sSYNetGekkoRmgkPreSubmitted = TRUE;
 +			sSYNetGekkoRmgkHeldButtons = 0;
 +		}
-+		ready = port_rmgk_core_remote_ready();
++		/* a peer that loads the stage has sent its inputs for the first few ticks (its delay, at most 8) and no more */
++		ready = port_rmgk_core_remote_ready((syNetGekkoMenuSyncActive() == FALSE) && (tick < 16),
++		                                    (syNetGekkoPackLocalInput() & B_BUTTON) != 0);
 +
 +		if (ready < 0)
 +		{
@@ -10324,7 +10620,7 @@ index 0000000..ed85384
 +	}
 +	sSYNetGekkoSelectPending = FALSE;
 +	syNetGekkoForgetLocalState();
-+	gSCManagerBattleState = NULL; /* no battle yet; the next one sets it */
++	scManagerForgetBattle(); /* no battle yet, for both players; the next one sets it */
 +#ifdef REGION_REMIX
 +	syNetGekkoRemixMemoriesFromStart(); /* the random knockback draws numbers for each screen it hasn't seen last */
 +#endif
@@ -10410,14 +10706,15 @@ index 0000000..ed85384
 +		rec->valid = TRUE;
 +		rec->input_hash = sSYNetGekkoInputHash;
 +		syNetSyncHashTick(&rec->hash);
-+		rec->time_remain = (gSCManagerBattleState != NULL) ? (u32)gSCManagerBattleState->time_remain : 0U;
-+		rec->time_passed = (gSCManagerBattleState != NULL) ? (u32)gSCManagerBattleState->time_passed : 0U;
-+		rec->game_status = (gSCManagerBattleState != NULL) ? (s32)gSCManagerBattleState->game_status : -1;
++		rec->time_remain = (scManagerHasBattle() != FALSE) ? (u32)gSCManagerBattleState->time_remain : 0U;
++		rec->time_passed = (scManagerHasBattle() != FALSE) ? (u32)gSCManagerBattleState->time_passed : 0U;
++		rec->game_status = (scManagerHasBattle() != FALSE) ? (s32)gSCManagerBattleState->game_status : -1;
 +	}
 +	if (syNetRollbackIsNested() != FALSE)
 +	{
 +		return;
 +	}
++	syNetGekkoKeepStartState();
 +	sSYNetGekkoRBT[4] += port_log_uptime_ms() - sSYNetGekkoRBMark2; /* this tick's sim */
 +	final = (s32)tick - (sSYNetGekkoRB + 1);
 +
@@ -10530,7 +10827,7 @@ index 0000000..ed85384
 +	if (sSYNetGekkoOnline != FALSE)
 +	{
 +		/* N2b: the battle ends, the session goes on (results, then the CSS for a rematch) unless a player left. */
-+		if (gSCManagerBattleState != NULL)
++		if (scManagerHasBattle() != FALSE)
 +		{
 +			for (player = 0; player < sSYNetGekkoMetadata.player_count; player++)
 +			{
@@ -10558,7 +10855,7 @@ index 0000000..ed85384
 +#endif
 +	sSYNetGekkoIsActive = FALSE;
 +	sSYNetGekkoIsStalled = FALSE;
-+	if (gSCManagerBattleState != NULL)
++	if (scManagerHasBattle() != FALSE)
 +	{
 +		for (player = 0; player < sSYNetGekkoMetadata.player_count; player++)
 +		{
@@ -10698,9 +10995,9 @@ index 0000000..ed85384
 +	{
 +		syNetSyncHashTick(&hash);
 +		syNetGekkoLogHash(tick, sSYNetGekkoInputHash, &hash,
-+		                  (gSCManagerBattleState != NULL) ? (u32)gSCManagerBattleState->time_remain : 0U,
-+		                  (gSCManagerBattleState != NULL) ? (u32)gSCManagerBattleState->time_passed : 0U,
-+		                  (gSCManagerBattleState != NULL) ? (s32)gSCManagerBattleState->game_status : -1);
++		                  (scManagerHasBattle() != FALSE) ? (u32)gSCManagerBattleState->time_remain : 0U,
++		                  (scManagerHasBattle() != FALSE) ? (u32)gSCManagerBattleState->time_passed : 0U,
++		                  (scManagerHasBattle() != FALSE) ? (s32)gSCManagerBattleState->game_status : -1);
 +	}
 +	if ((tick % SYNETGEKKO_HASH_INTERVAL) == 0)
 +	{
@@ -11280,10 +11577,10 @@ index e4d9f01..2f22332 100644
  extern sb32 syNetReplayLoadDebugFile(const char *path);
 diff --git a/src/sys/netrollback.c b/src/sys/netrollback.c
 new file mode 100644
-index 0000000..5cdce7e
+index 0000000..0dfa02b
 --- /dev/null
 +++ b/src/sys/netrollback.c
-@@ -0,0 +1,1813 @@
+@@ -0,0 +1,1814 @@
 +/* Netplay rollback core (Phase 1a, task 05; Phase 1b mutable subset, task 06). See netrollback.h. */
 +#include <sys/netrollback.h>
 +
@@ -12012,13 +12309,14 @@ index 0000000..5cdce7e
 +	         sSYNetRBLoads, sSYNetRBGuardRefusals, syNetRollbackSaveMsAvg(), sSYNetRBLastSize);
 +}
 +
++extern sb32 scManagerHasBattle(void); /* scmanager.c */
 +static sb32 sSYNetRBRequireGo = TRUE;
 +
 +void syNetRollbackSetRequireGo(sb32 require_go) { sSYNetRBRequireGo = require_go; }
 +
 +sb32 syNetRollbackGuard(void)
 +{
-+	if ((gSCManagerBattleState == NULL) || (gSCManagerBattleState->game_status != nSCBattleGameStatusGo))
++	if ((scManagerHasBattle() == FALSE) || (gSCManagerBattleState->game_status != nSCBattleGameStatusGo))
 +	{
 +		return FALSE;
 +	}
@@ -12029,7 +12327,7 @@ index 0000000..5cdce7e
 +{
 +	s32 i;
 +
-+	if (gSCManagerBattleState == NULL)
++	if (scManagerHasBattle() == FALSE)
 +	{
 +		return FALSE;
 +	}
@@ -15087,10 +15385,10 @@ index 0000000..beed9ae
 + */
 diff --git a/src/sys/rb_state.inc b/src/sys/rb_state.inc
 new file mode 100644
-index 0000000..d2497e3
+index 0000000..9887850
 --- /dev/null
 +++ b/src/sys/rb_state.inc
-@@ -0,0 +1,1837 @@
+@@ -0,0 +1,1840 @@
 +/* GENERATED by gen_rb_state.py --write; do not edit. Rollback snapshot globals (netplay task 03).
 + * Objects: ../build-composed
 + * RB_VAR(sym, bytes): external symbol. RB_STATIC(sym, bytes, "src"): file-scope static.
@@ -16523,6 +16821,9 @@ index 0000000..d2497e3
 +RB_VAR(sMPProcessPad0x80130DE4, 4) /* decomp/src/mp/mpprocess.c */
 +
 +/* ---- sc ---- */
++RB_VAR(sSC1PGameBossMain, 40) /* decomp/src/sc/sc1pmode/sc1pgameboss.c */
++RB_VAR(sSC1PGameBossWallpaperGObj, 8) /* decomp/src/sc/sc1pmode/sc1pgameboss.c */
++RB_VAR(sSC1PGameBossWallpaperStepRGBA, 4) /* decomp/src/sc/sc1pmode/sc1pgameboss.c */
 +RB_VAR(dSCVSBattleCommonFadeColor, 4) /* decomp/src/sc/sccommon/scvsbattle.c */
 +RB_VAR(dSCVSBattleSuddenDeathFadeColor, 4) /* decomp/src/sc/sccommon/scvsbattle.c */
 +RB_VAR(dSCVSBattleTaskmanSetup, 240) /* decomp/src/sc/sccommon/scvsbattle.c */
@@ -16930,16 +17231,19 @@ index 0000000..d2497e3
 +#undef RB_FN
 diff --git a/src/sys/rb_state_exclude.txt b/src/sys/rb_state_exclude.txt
 new file mode 100644
-index 0000000..d11539e
+index 0000000..b526f5e
 --- /dev/null
 +++ b/src/sys/rb_state_exclude.txt
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,131 @@
 +# Rollback snapshot: reviewed exclusions (netplay task 03). Read by gen_rb_state.py.
 +# Every mutable (.data/.bss) symbol of the game objects must be in rb_state.inc or matched here.
 +# Format: <source glob> <symbol glob> -- <reason>. Globs are fnmatch, case-sensitive; first match wins.
 +# A line starting with ! keeps (snapshots) what it matches even if a later rule would exclude it.
 +# Symbols are matched by name; function-local statics as func.var. Rollback runs only between GO and GAME SET of a
 +# VS battle (Dream Land 1v1 for Phase 1), so state that only other scenes touch is excluded as such.
++
++# ---- 1P code that a VS battle runs (before the rule for its folder) ----
++!decomp/src/sc/sc1pmode/sc1pgameboss.c sSC1PGameBoss* -- Final Destination's background in a VS battle: when it changes it draws random numbers
 +
 +# ---- toolchain artefacts ----
 +* *._OptionsStorage -- UCRT inline printf options (__local_stdio_printf_options), not game state
@@ -16988,6 +17292,8 @@ index 0000000..d11539e
 +!decomp/src/sys/controller.c gSYControllerDevices -- keep: per-player controller state the sim reads (review Issue 4)
 +decomp/src/sys/controller.c * -- controller polling thread, device status and rumble; resimulated inputs come from netinput
 +decomp/src/sys/taskman.c syTaskman*.s*Count -- debug log counters
++decomp/src/sys/taskman.c sSYTaskmanHostUpdateCount -- the host frames' count while a tick runs; set before each tick, read only until it ends
++decomp/src/sys/taskman.c sSYTaskmanIsSimUpdateCount -- TRUE only while a tick runs, and snapshots are taken between ticks
 +decomp/src/sys/taskman.c *Graphics* -- graphics heap (display, reset every draw)
 +decomp/src/sys/taskman.c *DL* -- display-list buffers and heads (display)
 +decomp/src/sys/taskman.c *Rdp* -- RDP output buffer (display)
@@ -17055,6 +17361,11 @@ index 0000000..d11539e
 +*pc/bind/homes.c srd_home_*.v -- accessor buffer rebuilt from the RAM image and the (match-frozen) toggles before it is returned (absolute object path)
 +*pc/bind/homes.c srd_home_*.done -- accessor fill-once latch for a buffer copied from the RAM image (constant data) (absolute object path)
 +*pc/bind/homes.c srd_home_*.rows -- accessor row pointers into constant tables, filled once (absolute object path)
++
++# ---- Remix effects ----
++decomp/src/lb/lbremixgfx.c sLBRemixGfxNew* -- the kept copies of Remix's effect scripts and textures; written only when a scene loads its effect bank
++decomp/src/lb/lbremixgfx.c sLBRemixGfxScripts -- a bank's script list, written only when a scene loads its effect bank
++decomp/src/lb/lbremixgfx.c sLBRemixGfxTextures -- a bank's texture list, written only when a scene loads its effect bank
 diff --git a/src/sys/srdside.c b/src/sys/srdside.c
 index d8125ee..a04d057 100644
 --- a/src/sys/srdside.c

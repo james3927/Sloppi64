@@ -27,8 +27,8 @@ Optional: start.gg, Discord posts, download link and build ids. See [server/slop
 See [server/rooms/README.md](../server/rooms/README.md). Start the main server first; the rooms server joins its network.
 
 ## 3. Your own name on the site
-The website's text names `sloppi64.analogueone.com` and its contact address. Change `CONTACT` and the `/pair` links in
-`server/sloppi/sloppi_server/web.py`.
+The website's text names `sloppi64.analogueone.com`, its contact address and our download page on GitHub. Change `CONTACT`,
+`RELEASES` and the `/pair` links in `server/sloppi/sloppi_server/web.py`.
 
 ## 4. Pointing the game at it
 The game uses `https://sloppi64.analogueone.com` unless told otherwise. The setting `gSloppi.ServerUrl` in the game's

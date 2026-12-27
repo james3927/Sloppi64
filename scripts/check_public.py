@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import io
+import ipaddress
 import json
 import re
 import subprocess
@@ -49,6 +51,8 @@ PERSONAL = [
 TEXT_ONLY = [
     ("email", r"(?<![\w.+-])[A-Za-z0-9][\w.+-]*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b"),
     ("ip-address", r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)"),
+    # Any run of hex groups with two colons in it, also after "peer:". allowed_ipv6 decides.
+    ("ipv6-address", r"(?:(?<![\w:.])|(?<=[G-Zg-z_]:)(?!:))(?=[0-9A-Fa-f:]*:[0-9A-Fa-f]*:)[0-9A-Fa-f:.]+(?!\w)"),
     ("drive-path", r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}(?!Program Files)[\w.-]{2,}"),
     ("network-share", r"(?<![\\\w])\\\\[A-Za-z0-9][\w.-]{2,}\\[A-Za-z][\w$-]{2,}"),
     ("long-number-id", r"(?<![\w.])\d{17,20}(?![\w.])"),
@@ -64,12 +68,117 @@ BINARY_ONLY = [
 COMPILED = {k: [(n, re.compile(p)) for n, p in v] for k, v in
             dict(both=SECRETS + PERSONAL, text=TEXT_ONLY, binary=BINARY_ONLY).items()}
 OK_IP = re.compile(r"^(?:127\.|0\.0\.0\.0$|255\.255\.255\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)")
+OK_IPV6 = ipaddress.IPv6Network("2001:db8::/32")
 NUMBER_BLOCK = re.compile(r"\{((?:\s*-?(?:0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*,){255,}[^{};]*)\}")
 HEX_DUMP = re.compile(r"(?:\b[0-9a-fA-F]{2}\b[ \t]?){16}|\b[0-9a-fA-F]{256,}\b")
 ROM_MAGIC = {bytes.fromhex(h) for h in ("80371240", "37804012", "40123780")}
 PACKED = re.compile(rb"MIO0|Yay0|Yaz0|KRC[01]")
 WIDE = re.compile(rb"(?:[\x20-\x7e]\x00){5,}")
 ASCII = re.compile(rb"[\x20-\x7e]{5,}")
+
+# --- Disguised emails, phone numbers, short secrets, server folders, SVG ---
+_EMAIL_TLD = (
+    r"(?:com|net|org|edu|gov|mil|int|info|biz|name|pro|dev|app|xyz|tech|online|site|club|live|"
+    r"me|io|co|ai|gg|tv|cc|us|uk|de|fr|au|ca|jp|nl|eu|ch|se|no|fi|dk|be|pl|cz|nz|br|ru|cn|kr|"
+    r"tw|hk|sg|mx|es|pt|za|local|localhost)"
+)
+_EMAIL_AT = r"(?:\s+at\s+|\s*[\[\(\{<]\s*at\s*[\]\)\}>]\s*)"
+_EMAIL_DOT = r"(?:\s+dot\s+|\s*[\[\(\{<]\s*dot\s*[\]\)\}>]\s*)"
+PEOPLE_TEXT = [
+    (
+        "disguised-email",
+        r"(?i)(?<![\w.+-])[A-Za-z0-9][\w.+-]*(?:"
+        r"%40[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b"
+        r"|" + _EMAIL_AT + r"[A-Za-z0-9-]+(?:(?:\s*\.\s*|" + _EMAIL_DOT + r")[A-Za-z0-9-]+)*" + _EMAIL_DOT + _EMAIL_TLD + r"\b)",
+    ),
+    (
+        "phone-number",
+        r"(?<![A-Za-z0-9_./+-])\+[1-9]\d{0,2}(?:[ \t.-]?\(?\d{1,5}\)?){1,6}(?![A-Za-z0-9_-])(?!\.\d)"
+        r"|(?<![A-Za-z0-9_.-])\(\d{2,5}\)[ \t.-]?\d{3,4}[ \t.-]\d{3,4}(?![A-Za-z0-9_-])(?!\.\d)"
+        r"|(?<![A-Za-z0-9_.-])(?<!\d\.)\d{2,4}([-.])\d{3,4}\1\d{3,4}(?![A-Za-z0-9_-])(?!\.\d)"
+        r"|(?<![A-Za-z0-9_.-])0\d{1,4}(?: \d{2,4}){1,4}(?![A-Za-z0-9_-])(?!\.\d)",
+    ),
+    (
+        "short-secret",
+        r"(?i)(?<![A-Za-z])(?:secret|token|password|passwd|pwd)(?!_?(?:url|uri|endpoint)\b)\w*[\"']?\s*[:=]\s*([\"'])([^\s\"']{4,})\1",
+    ),
+    (
+        "server-folder",
+        r"(?<![\w./+\]-])/data/(?:[A-Za-z0-9_.-]{2,}|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)",
+    ),
+]
+COMPILED["text"].extend((n, re.compile(p)) for n, p in PEOPLE_TEXT)
+
+_SHORT_SECRET_PLACEHOLDER = re.compile(
+    r"(?i)^(?:([*x._-])\1+$"
+    r"|\$(?:[A-Z_][A-Z0-9_]*|\{[^}]+\}|\([^)]+\))|<[^>]+>|\{[^}]+\}|\[[^\]]+\]|%[a-z0-9_()-]*[sdfrx]"
+    r"|(?:your|enter|insert|replace|change|dummy|fake|sample|placeholder|example)[_-]\S*"
+    r"|\S*[_-]here"
+    r"|your_?password|your_?secret|your_?token|change_?me|replace_?me|placeholder|redacted|hidden|"
+    r"unknown|unspecified|undefined|none|null|empty|todo|tbd|fixme|example|dummy|fake|secret|password|passwd|pwd|token)$"
+)
+
+
+# Already public when these rules came, each looked at: made-up test sign-ins, and a line in a licence that we must ship. Whole values only.
+# New tests use one of these, or make a password when they run. Add nothing that was ever used for real.
+_ALREADY_PUBLIC = frozenset((
+    "another1234", "brandnew123", "hunter2", "made-up-word-1", "mock", "mock-player", "mock-refresh", "mock-renewed", "password123", "short",
+    "sign_in", "stub", "supersecret1", "test-only", "wrong", "wrongpass", "wrongpass1", "1234567890123456789", "chris at kohlhoff dot com"))
+
+
+def _valid_phone(value):
+    digits = re.sub(r"\D", "", value)
+    if value.count("(") != value.count(")") or value.count("(") > 1:
+        return False
+    if value.startswith("+"):
+        has_sep = any(c in value for c in " \t.-()")
+        return (8 if has_sep else 10) <= len(digits) <= 15
+    if value.startswith("("):
+        return 8 <= len(digits) <= 13
+    if "." in value:
+        return 10 <= len(digits) <= 12
+    return 9 <= len(digits) <= 12
+
+
+def _skip_people(kind, value):
+    if kind == "phone-number":
+        return not _valid_phone(value)
+    if kind == "disguised-email":  # .invalid is reserved, so nobody can have such an address
+        return value.lower().endswith(".invalid") or value.lower() in _ALREADY_PUBLIC
+    if kind == "short-secret":
+        m = re.search(r"[:=]\s*([\"'])(.+)\1$", value)
+        if not m:
+            return True
+        val = m.group(2)
+        return val.lower() in _ALREADY_PUBLIC or bool(_SHORT_SECRET_PLACEHOLDER.match(val))
+    return False
+
+
+_SVG_ELEM = re.compile(r"(?is)<(?:[a-z_][\w-]*:)?(author|creator|description|desc)\b[^>]*>(.*?)</(?:[a-z_][\w-]*:)?\1>")
+_SVG_ATTR = re.compile(
+    r"(?is)(?:(?:[a-z_][\w-]*:)?(?:author|creator|description)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')"
+    r"|<meta\b[^>]*\bname\s*=\s*[\"'](?:author|creator|description)[\"'][^>]*\bcontent\s*=\s*(?:\"([^\"]*)\"|'([^']*)')"
+    r"|<meta\b[^>]*\bcontent\s*=\s*(?:\"([^\"]*)\"|'([^']*)')[^>]*\bname\s*=\s*[\"'](?:author|creator|description)[\"'])"
+)
+
+
+def _clean_svg_text(raw):
+    raw = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", raw, flags=re.DOTALL)
+    raw = re.sub(r"<[^>]+>", "", raw)
+    return re.sub(r"\s+", " ", html.unescape(raw)).strip()
+
+
+def scan_svg(rep, where, text):
+    for m in _SVG_ELEM.finditer(text):
+        cleaned = _clean_svg_text(m.group(2))
+        if cleaned:
+            scan_line(rep, f"{where}:{text.count(chr(10), 0, m.start()) + 1}", cleaned, ("both", "text"))
+    for m in _SVG_ATTR.finditer(text):
+        val = next((g for g in m.groups() if g is not None), "")
+        cleaned = re.sub(r"\s+", " ", html.unescape(val)).strip()
+        if cleaned:
+            scan_line(rep, f"{where}:{text.count(chr(10), 0, m.start()) + 1}", cleaned, ("both", "text"))
+# ---
 
 
 class Report:
@@ -90,9 +199,31 @@ def load_private(path):
     return out
 
 
+def allowed_ipv6(value):
+    """True if this run of hex groups is no address, or one that says nothing about anybody."""
+    value = value.rstrip(".")
+    for text in (value, value[:-1] if value.endswith(":") else value, value.rpartition(":")[0]):  # as in "ADDRESS: refused" and "ADDRESS:7777"
+        try:
+            addr = ipaddress.IPv6Address(text)
+            break
+        except ValueError:
+            continue
+    else:
+        return True
+    if addr.is_loopback or addr.is_unspecified or addr in OK_IPV6:
+        return True
+    if addr.ipv4_mapped is not None:
+        return allowed("ip-address", str(addr.ipv4_mapped))
+    groups = [g for g in text.split(":") if g]
+    if "::" in text and len(groups) < 3 and (len(groups[0]) < 4 or groups[0].lower() == "fe80"):
+        return True  # a::b in code, or a made-up example: a computer's own fe80:: address has four more groups
+    return "::" not in text and all(len(g) == 2 for g in groups)  # eight bytes with colons between them
+
+
 def allowed(kind, value):
     return value.lower().rstrip(".,") in ALLOWED_VALUES or (kind == "ip-address" and
-           (bool(OK_IP.match(value)) or any(int(p) > 255 for p in value.split("."))))
+           (bool(OK_IP.match(value)) or any(int(p) > 255 for p in value.split(".")))) or (
+           kind == "ipv6-address" and allowed_ipv6(value)) or _skip_people(kind, value)
 
 
 def scan_line(rep, where, text, kinds):
@@ -147,10 +278,11 @@ def scan_binary(rep, where, data):
 def scan(rep, where, data, depth=0, tree=False):
     """tree: a file in the repository, where any binary or number table must be on the allowlist by hash."""
     rep.scanned += 1
-    inner = where.split("!")[-1].split("@")[0].replace("\\", "/")
+    inner = re.sub(r"@[0-9a-f]{10}$", "", where.split("!")[-1].replace("\\", "/"))  # an old version is called NAME@OBJECT
+    endings = (inner, inner.split("@")[0])  # game.z64@x is refused too
     pinned = ALLOW["files"].get(hashlib.sha256(data).hexdigest())
-    scan_line(rep, where, inner, ("both",))
-    if BAD_EXT.search(inner):
+    scan_line(rep, where, inner, ("both", "text"))
+    if any(BAD_EXT.search(n) for n in endings):
         rep.add(where, "forbidden-file-type")
     if data[:4] in ROM_MAGIC:
         rep.add(where, "n64-rom")
@@ -168,7 +300,7 @@ def scan(rep, where, data, depth=0, tree=False):
                     name = info.filename.replace("\\", "/")
                     if info.is_dir() or name.endswith("/"):
                         continue
-                    if inner.lower().endswith(".o2r") and not name.startswith("shaders/"):
+                    if any(n.lower().endswith(".o2r") for n in endings) and not name.startswith("shaders/"):
                         rep.add(f"{where}!{name}", "game-asset-archive")
                     scan(rep, f"{where}!{name}", z.read(info), depth + 1)
         except (zipfile.BadZipFile, RuntimeError, NotImplementedError, zlib.error):
@@ -181,6 +313,12 @@ def scan(rep, where, data, depth=0, tree=False):
         text = None if b"\0" in data else data.decode("utf-8")
     except UnicodeDecodeError:
         text = None
+    if any(n.lower().endswith(".svg") for n in endings):
+        svg_text = text if text is not None else (
+            data.decode("utf-16", "replace") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else None
+        )
+        if svg_text is not None:
+            scan_svg(rep, where, svg_text)
     if text is None:
         if tree and not pinned:
             rep.add(where, "unlisted-binary")
@@ -236,7 +374,7 @@ def scan_repo(rep, root):
             for line in message.splitlines():
                 scan_line(rep, where, line, ("both", "text"))
     for ref in git(root, "for-each-ref", "--format=%(refname)").decode("utf-8").splitlines():
-        scan_line(rep, f"ref {ref}", ref, ("both",))
+        scan_line(rep, f"ref {ref}", ref, ("both", "text"))
     return len(names), len(commits)
 
 

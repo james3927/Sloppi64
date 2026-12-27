@@ -360,9 +360,13 @@ void connection_errors() {
     p.pump();
     CHECK(g->view().state == NP_LOBBY_ERROR && h->view().state == NP_LOBBY_HOSTING);
     CHECK(std::strstr(g->view().status, "different build") && std::strstr(h->view().status, "different build"));
+    CHECK(g->view().failure && std::strstr(g->view().failure, "different build"));
+    CHECK(h->view().failure && std::strstr(h->view().failure, "different build"));
     h->leave();
+    CHECK(!h->view().failure); // the player's own leave is no failure
     g.port.build--;
     p.connect();
+    CHECK(!h->view().failure && !g->view().failure);
     now += 4999;
     h->poll();
     CHECK(h->view().state == NP_LOBBY_CONNECTED);
@@ -372,7 +376,9 @@ void connection_errors() {
     g->leave();
     g->join("127.0.0.1", 7301);
     CHECK(g->view().addresses[0] == "127.0.0.1:7000");
-    p.advance(30000);
+    p.advance(29999);
+    CHECK(g->view().state == NP_LOBBY_JOINING);  // a busy host may take this long (netplay_lobby.cpp)
+    p.advance(1);
     CHECK(g->view().state == NP_LOBBY_IDLE && std::strstr(g->view().status, "firewall"));
     std::puts("PASS address validation, build mismatch, timeouts and firewall hint");
 }

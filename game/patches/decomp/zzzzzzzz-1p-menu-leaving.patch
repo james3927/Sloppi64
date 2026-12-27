@@ -1,0 +1,21 @@
+--- a/src/mn/mn1pmode/mn1pmode.c
++++ b/src/mn/mn1pmode/mn1pmode.c
+@@ -809,6 +809,9 @@
+         if (sMN1PModeIsProceedScene != FALSE)
+         {
+             syTaskmanSetLoadScene();
++#if defined(PORT) && defined(REGION_REMIX)
++            return; /* the page may have changed already, and the buttons on screen belong to the old one */
++#endif
+         }
+         if (sMN1PModeOptionChangeWait != 0)
+         {
+@@ -911,6 +914,8 @@
+         {
+ #if defined(PORT) && defined(REGION_REMIX)
+             mnRemix1PModeBack();
++            syTaskmanSetLoadScene();
++            return; /* page 1 is set now: moving the cursor would look for its sixth button, which page 2 doesn't make */
+ #else
+             gSCManagerSceneData.scene_prev = gSCManagerSceneData.scene_curr;
+             gSCManagerSceneData.scene_curr = nSCKindModeSelect;

@@ -26,12 +26,13 @@ class RoomTests(unittest.TestCase):
         self.clients = {}
         for uid in "abcde":
             user = dict(id=uid, tag=uid.upper(), friend_code=uid.upper() + "#123")
-            self.clients[uid] = SimpleNamespace(user=user, build_id=1, inbox=[])
+            self.clients[uid] = SimpleNamespace(user=user, build_id=1, exact_id=1, inbox=[])
 
         async def send(peer, msg):
             peer.inbox.append(msg)
 
-        hub = SimpleNamespace(db=self.db, udp=self.udp, online=self.clients, send=send, leave_queues=Mock(),
+        hub = SimpleNamespace(can_meet=lambda a, b: a.build_id == b.build_id, db=self.db, udp=self.udp, online=self.clients, by_code={}, send=send, leave_queues=Mock(),
+                              outdated=lambda build_id: False, keep_apart=Mock(),
                               sets=SimpleNamespace(busy=lambda uid: False, joined={}),
                               settings=SimpleNamespace(public_udp_host="127.0.0.1", udp_port=7400),
                               mismatch_message=lambda build, other, base: base,

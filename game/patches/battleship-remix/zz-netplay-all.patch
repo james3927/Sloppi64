@@ -32,7 +32,7 @@ index f65fde3..e286f97 100644
      endif()
      configure_file(
          ${CMAKE_SOURCE_DIR}/port/ssb64.rc.in
-@@ -1787,6 +1796,73 @@ endif()
+@@ -1787,6 +1796,87 @@ endif()
  ################################################################################
  add_subdirectory(tests/remix)
  
@@ -101,6 +101,20 @@ index f65fde3..e286f97 100644
 +# raphnet raw N64 adapters (port/input/raphnet_raw.cpp) read through SDL2's hidapi.
 +if(WIN32)
 +    target_compile_definitions(${PROJECT_NAME} PRIVATE RAPHNET_WITH_SDL_HID=1)
++endif()
++
++# Linux: accounts, matchmaking and rooms through libcurl (port/netplay/net_http.h, net_ws.h). Windows has WinHTTP. The WebSocket
++# needs a libcurl that has one switched on, so this takes the static one that PKG_CONFIG_PATH points to.
++option(SLOPPI_CURL "Linux: build the online service, with libcurl" OFF)
++if(SLOPPI_CURL AND NOT WIN32)
++    find_package(PkgConfig REQUIRED)
++    pkg_check_modules(SLOPPI_LIBCURL REQUIRED libcurl>=8.11.0)
++    target_compile_definitions(${PROJECT_NAME} PRIVATE SLOPPI_CURL=1)
++    target_include_directories(${PROJECT_NAME} PRIVATE ${SLOPPI_LIBCURL_STATIC_INCLUDE_DIRS})
++    target_link_libraries(${PROJECT_NAME} PRIVATE ${SLOPPI_LIBCURL_STATIC_LDFLAGS})
++    # The program exports its symbols for crash reports. Not these: a library of the system that uses the system's OpenSSL
++    # would call our copy instead.
++    target_link_options(${PROJECT_NAME} PRIVATE "LINKER:--exclude-libs,libcurl.a:libssl.a:libcrypto.a")
 +endif()
 +
  # Headless unit tests of the self-updater logic (tests/updater): cmake --build <build> --target run_updater_tests

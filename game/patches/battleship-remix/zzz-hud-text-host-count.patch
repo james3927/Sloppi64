@@ -1,0 +1,67 @@
+--- a/port/remix/remix_hud_text.cpp
++++ b/port/remix/remix_hud_text.cpp
+@@ -22,7 +22,7 @@
+ 
+ extern "C" {
+ /* Game tic count and updates per drawn frame of the running scene (decomp/src/sys/taskman.c). */
+-extern uint32_t dSYTaskmanUpdateCount;
++extern uint32_t port_host_update_count(void); /* online dSYTaskmanUpdateCount is the match tick while a tick runs */
+ extern uint16_t sSYTaskmanFrameInterval;
+ }
+ 
+@@ -71,7 +71,7 @@
+ /** Whether the layer draws the slot in the frame being drawn: it is bound to that layer, not hidden, and its put is fresh. */
+ bool IsDrawnByLayer(int layer, int kind, int slot, bool active, uint32_t putTic) {
+     return active && (remix_hud_routes_layer_of(&sRoutes, kind, slot) == layer) &&
+-           (remix_hud_layer_put_is_live(putTic, dSYTaskmanUpdateCount, sSYTaskmanFrameInterval) != 0);
++           (remix_hud_layer_put_is_live(putTic, port_host_update_count(), sSYTaskmanFrameInterval) != 0);
+ }
+ 
+ } // namespace
+@@ -91,7 +91,7 @@
+     label.maxWidth = 0.0f;
+     label.glyphScale = 1.0f;
+     label.active = true;
+-    label.putTic = dSYTaskmanUpdateCount;
++    label.putTic = port_host_update_count();
+ }
+ 
+ extern "C" void remix_hud_text_put_fit(int slot, const char *text, float x, float y, uint32_t rgba, float scale, int align,
+@@ -135,7 +135,7 @@
+     bar.rgba = rgba;
+     bar.flash = flash;
+     bar.active = true;
+-    bar.putTic = dSYTaskmanUpdateCount;
++    bar.putTic = port_host_update_count();
+ }
+ 
+ extern "C" float remix_hud_text_measure(const char *text, float scale) {
+@@ -156,7 +156,7 @@
+     rect.height = height;
+     rect.rgba = rgba;
+     rect.active = true;
+-    rect.putTic = dSYTaskmanUpdateCount;
++    rect.putTic = port_host_update_count();
+ }
+ 
+ extern "C" void remix_hud_text_hide(int slot) {
+@@ -170,15 +170,15 @@
+     /* A netplay stall skips the battle update (no process puts) while the taskman still counts the update, so a put
+      * would expire after two stalled frames and the label blink. Re-stamp every put that is live now so it stays live
+      * through the update being skipped; expired puts stay expired. */
+-    const uint32_t next = dSYTaskmanUpdateCount + 1;
++    const uint32_t next = port_host_update_count() + 1;
+     for (HudLabel &label : sLabels) {
+-        if (label.active && remix_hud_layer_put_is_live(label.putTic, dSYTaskmanUpdateCount, sSYTaskmanFrameInterval)) label.putTic = next;
++        if (label.active && remix_hud_layer_put_is_live(label.putTic, port_host_update_count(), sSYTaskmanFrameInterval)) label.putTic = next;
+     }
+     for (HudBar &bar : sBars) {
+-        if (bar.active && remix_hud_layer_put_is_live(bar.putTic, dSYTaskmanUpdateCount, sSYTaskmanFrameInterval)) bar.putTic = next;
++        if (bar.active && remix_hud_layer_put_is_live(bar.putTic, port_host_update_count(), sSYTaskmanFrameInterval)) bar.putTic = next;
+     }
+     for (HudRect &rect : sRects) {
+-        if (rect.active && remix_hud_layer_put_is_live(rect.putTic, dSYTaskmanUpdateCount, sSYTaskmanFrameInterval)) rect.putTic = next;
++        if (rect.active && remix_hud_layer_put_is_live(rect.putTic, port_host_update_count(), sSYTaskmanFrameInterval)) rect.putTic = next;
+     }
+ }
+ 

@@ -40,6 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 game/build.py --prepare-only
+      - run: python3 viewer/web/build.py build/game/tree game build/viewer --prepare-only  # the browser's changes on top
   client:
     strategy:
       fail-fast: false  # one system's failure doesn't stop the other one's tests

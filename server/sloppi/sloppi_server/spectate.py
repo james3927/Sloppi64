@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import time
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
@@ -34,9 +35,12 @@ class LiveMatch:
     players: tuple[str, ...]
     build_id: int
     setup: dict[str, Any]
+    always: bool = False
     settings_hash: str | None = None
     chunks: list[dict[str, Any]] = field(default_factory=list)
     log_bytes: int = 0
+    first_data: float = 0.0  # time.monotonic() of the first inputs
+    last_data: float = 0.0  # and of the newest
     viewers: set[str] = field(default_factory=set)
 
     @property
@@ -45,21 +49,33 @@ class LiveMatch:
 
 
 class SpectateHub:
-    def __init__(self, send: Callable[[str, dict[str, Any]], Awaitable[None]]):
+    def __init__(
+        self,
+        send: Callable[[str, dict[str, Any]], Awaitable[None]],
+        allows_watching: Callable[[str], bool] = lambda _uid: True,
+    ):
         self.send = send  # (user id, message): delivers to that player's socket if online
+        self.allows_watching = allows_watching
         self.live: dict[str, LiveMatch] = {}
         self.watching: dict[str, str] = {}  # viewer user id -> match id
-        self.sessions: dict[str, tuple[tuple[str, ...], int, dict[str, Any]]] = {}  # match id -> its pairing
+        self.sessions: dict[str, tuple[tuple[str, ...], int, dict[str, Any], bool]] = {}  # match id -> its pairing
 
-    def open(self, match_id: str, players: list[str], build_id: int, setup: dict[str, Any]) -> None:
-        """A match started: its players may upload, anyone may watch."""
-        self.live[match_id] = LiveMatch(tuple(players), build_id, dict(setup))
-        self.sessions[match_id] = (tuple(players), build_id, dict(setup))
+    def open(
+        self,
+        match_id: str,
+        players: list[str],
+        build_id: int,
+        setup: dict[str, Any],
+        always: bool = False,
+    ) -> None:
+        """A match started: its players may upload, anyone may watch unless hidden."""
+        self.live[match_id] = LiveMatch(tuple(players), build_id, dict(setup), always=always)
+        self.sessions[match_id] = (tuple(players), build_id, dict(setup), always)
         while len(self.sessions) > MAX_SESSIONS:
             self.sessions.pop(next(iter(self.sessions)))
 
     async def open_next(self, uid: str, msg: dict[str, Any]) -> dict[str, Any] | None:
-        """spectate_next: game N of an online-CSS session. Ends the session's earlier live game; returns an error."""
+        """spectate_next: game N of an online-CSS session. Ends the session's other live game; returns an error."""
         base, game = msg.get("match_id"), msg.get("game")
         session = self.sessions.get(base) if isinstance(base, str) else None
         if session is None or uid not in session[0]:
@@ -69,10 +85,11 @@ class SpectateHub:
         match_id = f"{base}.g{game}"
         if match_id in self.live:
             return None  # the other player opened it
-        for earlier in [base] + [f"{base}.g{n}" for n in range(2, game)]:
-            await self.end(earlier, "finished")
-        players, build_id, setup = session
-        self.live[match_id] = LiveMatch(players, build_id, dict(setup, game=game))
+        # One live game a session, whatever number a player's program asks for.
+        for other in [m for m in self.live if m == base or m.startswith(f"{base}.g")]:
+            await self.end(other, "finished")
+        players, build_id, setup, always = session
+        self.live[match_id] = LiveMatch(players, build_id, dict(setup, game=game), always=always)
         return None
 
     async def game_end(self, uid: str, match_id: Any) -> None:
@@ -99,6 +116,11 @@ class SpectateHub:
         return {"type": "spectate_start", "match_id": match_id, "build_id": m.build_id,
                 "settings_hash": m.settings_hash, "delay_ms": DELAY_MS, "start_tick": 0, **m.setup}
 
+    def has_data(self, match_id: str) -> bool:
+        """Whether the game of this match has started: one of its players has sent some of it."""
+        m = self.live.get(match_id)
+        return m is not None and bool(m.first_data)
+
     async def data(self, uid: str, msg: dict[str, Any]) -> dict[str, Any] | None:
         """A player's upload; returns an error message for the uploader, or None."""
         match_id = msg.get("match_id")
@@ -123,9 +145,19 @@ class SpectateHub:
         chunk = {"type": "spectate_data", "match_id": match_id, "from_tick": from_tick, "inputs": inputs}
         m.chunks.append(chunk)
         m.log_bytes += len(inputs)
+        m.last_data = time.monotonic()
+        m.first_data = m.first_data or m.last_data
         for viewer in list(m.viewers):
-            await self.send(viewer, chunk)
+            if viewer in m.viewers:  # not cut off while an earlier one was sent to
+                await self.send(viewer, chunk)
         return None
+
+    def is_hidden(self, match_id: str) -> bool:
+        """Whether a live match is hidden by any player's allow_watching setting (tournaments are never hidden)."""
+        m = self.live.get(match_id)
+        if m is None or m.always:
+            return False
+        return not all(self.allows_watching(uid) for uid in m.players)
 
     async def watch(self, uid: str, match_id: Any) -> None:
         m = self.live.get(match_id) if isinstance(match_id, str) else None
@@ -135,6 +167,14 @@ class SpectateHub:
         if uid in m.players:
             await self.send(uid, {"type": "error", "message": "You are playing in that match."})
             return
+        if self.is_hidden(match_id):
+            await self.send(uid, {
+                "type": "spectate_end",
+                "match_id": match_id,
+                "reason": "private",
+                "message": "These players don't share this match.",
+            })
+            return
         if uid not in m.viewers and len(m.viewers) >= MAX_VIEWERS:
             await self.send(uid, {"type": "spectate_end", "match_id": match_id, "reason": "full"})
             return
@@ -143,6 +183,8 @@ class SpectateHub:
         self.watching[uid] = match_id
         await self.send(uid, self.start_message(match_id))
         for chunk in list(m.chunks):  # the backlog from tick 0; the viewer fast-forwards through it
+            if uid not in m.viewers or self.live.get(match_id) is not m:
+                return  # cut off, gone, or the match ended meanwhile
             await self.send(uid, chunk)
 
     def leave(self, uid: str) -> None:
@@ -157,6 +199,17 @@ class SpectateHub:
         for viewer in m.viewers:
             self.watching.pop(viewer, None)
             await self.send(viewer, {"type": "spectate_end", "match_id": match_id, "reason": reason})
+
+    async def drop_viewers(self, uid: str) -> None:
+        """Disconnect viewers from non-tournament live matches of uid without disturbing the match."""
+        for match_id, m in list(self.live.items()):
+            if m.always or uid not in m.players:
+                continue
+            dropped, m.viewers = m.viewers, set()  # all are out before the first is told: nobody gets another input
+            for viewer in dropped:
+                self.watching.pop(viewer, None)
+            for viewer in dropped:
+                await self.send(viewer, {"type": "spectate_end", "match_id": match_id, "reason": "private"})
 
     def viewers(self, match_id: str) -> int:
         m = self.live.get(match_id)

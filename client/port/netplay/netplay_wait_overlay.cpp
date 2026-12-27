@@ -38,6 +38,7 @@ class WaitOverlay : public Ship::GuiWindow {
                          ImGuiWindowFlags_AlwaysAutoResize);
         ImGui::SetWindowFontScale(scale);
         ImGui::TextUnformatted("Waiting for the other player...");
+        if (port_rmgk_core_waiting() == 2) ImGui::TextUnformatted("Hold B to leave");
         ImGui::End();
     }
 };

@@ -6,7 +6,7 @@ Packet wire format (big-endian, all packets start with 4-byte magic b'SLPR'):
       Total: 20 bytes, plus 8B private slot key for rooms only.
   - PEER_INFO (server -> client, sent as soon as both peers checked in):
       4B magic 'SLPR' | 1B type=0x02 | 1B peer_slot | 2B pub_port | 8B session_token | 4B pub_ipv4 | 4B lan_ipv4 | 2B lan_port
-      Total: 26 bytes
+      Total: 26 bytes. lan_ipv4 and lan_port are zero unless both players have the same public address.
   - RELAY_DATA (client -> server -> peer, when symmetric NAT blocks direct punch):
       4B magic 'SLPR' | 1B type=0x05 | 1B sender_slot | 2B destination (legacy: 0) | 8B session_token | <payload>
       Header: 16 bytes
@@ -147,6 +147,9 @@ class SloppiUDPProtocol(asyncio.DatagramProtocol):
     ) -> None:
         if self.transport is None:
             return
+        # The home network address is private, and only the player's own claim. It can help only a player behind the same
+        # public address, so nobody else is told it. Every game since beta5 reads port 0 as "no address".
+        home = peer.pub_addr[0] == dst.pub_addr[0]
         pkt = PEER_INFO_STRUCT.pack(
             MAGIC,
             PKT_PEER_INFO,
@@ -154,7 +157,7 @@ class SloppiUDPProtocol(asyncio.DatagramProtocol):
             peer.pub_addr[1],
             token,
             socket.inet_aton(peer.pub_addr[0]),
-            socket.inet_aton(peer.lan_ip),
-            peer.lan_port,
+            socket.inet_aton(peer.lan_ip) if home else bytes(4),
+            peer.lan_port if home else 0,
         )
         self.transport.sendto(pkt, dst.pub_addr)

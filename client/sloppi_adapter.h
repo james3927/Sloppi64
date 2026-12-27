@@ -47,6 +47,16 @@ int  sloppi_adapter_is_ready(void);
 /** 1 if any peer uses relay fallback, 0 if all direct. */
 int  sloppi_adapter_is_relayed(void);
 
+/**
+ * Between ready and the match: measures the ping and, with ask, puts the question about a slow connection
+ * (port/netplay/sloppi_ping.h), on a thread of its own. Stop it before GekkoNet gets the socket; closing stops it too.
+ */
+void sloppi_adapter_check_start(int ask);
+void sloppi_adapter_check_stop(void);
+/** 0 when no check runs. *state is a sloppi::ping::State, *ms -1 while unknown. */
+int  sloppi_adapter_check(int *state, int *ms, int *seconds_left);
+void sloppi_adapter_check_answer(int yes);
+
 /** Closes the UDP socket and resets transport state. */
 void sloppi_adapter_close(void);
 

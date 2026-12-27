@@ -11,9 +11,9 @@ index 9f79961..11b1eb4 100644
 +#include "netplay/sloppi_brand.h"
 +
 +/* Sloppi64 badge (menu work, 22 Dec; the maintainer chose "add a Sloppi64 badge"): the small wordmark and the build id in the top
-+ * right corner, so testers and the trailer see whose build this is while the Remix title stays as it was. The build id
-+ * is the one matchmaking and the server compare (port_netplay_build_id), so a bug report can quote it. */
-+extern unsigned int port_netplay_build_id(void);
++ * right corner, so testers and the trailer see whose build this is while the Remix title stays as it was. The number
++ * is the exact id: it names this executable, so a bug report can quote it. */
++extern unsigned int port_netplay_exact_id(void);
 +#define MN_SLOPPI_TITLE_BADGE_SLOT (MN_REMIX_TITLE_VERSION_SLOT + 1)
  
  /**
@@ -49,7 +49,7 @@ index 9f79961..11b1eb4 100644
      );
 +    {
 +        char line[40];
-+        snprintf(line, sizeof(line), "BETA  BUILD %u", port_netplay_build_id());
++        snprintf(line, sizeof(line), "BETA  BUILD %u", port_netplay_exact_id());
 +        remix_hud_text_put(MN_SLOPPI_TITLE_BADGE_SLOT, line, 310.0F, 35.0F, 0x4A2410FFU, 0.50F, REMIX_HUD_ALIGN_RIGHT);
 +    }
  }

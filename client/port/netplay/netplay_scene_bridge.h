@@ -32,6 +32,7 @@ enum PortNetplaySceneState {
 int         port_netplay_scene_get_state(void);
 const char *port_netplay_scene_room_code(void); /* empty outside Friend Code */
 const char *port_netplay_scene_get_status(void);
+const char *port_netplay_scene_get_failure(void); /* why the session can't work out, "" while nothing is wrong */
 const char *port_netplay_scene_get_last_result(void);
 int         port_netplay_scene_get_local_player(void);
 int         port_netplay_scene_get_local_port(void);

@@ -24,6 +24,9 @@ that name when a twin replaces it. The twins are written for the N64's memory la
 Tables that belong to the ROM are read at run time from the archive the game makes from the player's ROM: by the twins one value at a
 time, and for the decompiled code by filling the tables that the build has emptied.
 
+**The replay page.** `build.py --viewer` compiles the same source once more for a web browser and packs it with the page:
+[viewer/README.md](../viewer/README.md). Without it the game has no REPLAYS button, and nothing else changes.
+
 **Changing things**
 - Online code: edit `client/`, not the patches.
 - A twin: edit its `.c` file. Twins are compiled with extra run-time checks (`-fsanitize=undefined`).

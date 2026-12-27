@@ -1,0 +1,26 @@
+--- a/src/fast/Fast3dWindow.cpp
++++ b/src/fast/Fast3dWindow.cpp
+@@ -245,8 +245,7 @@
+     auto gui = wnd->GetGui();
+     wnd->GetMouseStateManager()->StartFrame();
+     gui->StartDraw();
+-    mInterpreter->StartFrame();
+-    mInterpreter->PresentCurrentFramebuffer();
++    mInterpreter->PresentCurrentFramebuffer(); // no StartFrame: see there
+     gui->EndDraw();
+     mInterpreter->EndFrame();
+ 
+--- a/src/fast/interpreter.cpp
++++ b/src/fast/interpreter.cpp
+@@ -7608,6 +7608,11 @@
+ }
+ 
+ void Interpreter::PresentCurrentFramebuffer() {
++    // Sloppi64: only the window takes a new size here. StartFrame() would also rebuild the game's framebuffer (and the
++    // post-process output) for it, and with that delete the picture this frame shows: a resize while a match waited for
++    // another player closed the game on Direct3D. The next frame that draws anew rebuilds them.
++    mWapi->GetDimensions(&mGfxCurrentWindowDimensions.width, &mGfxCurrentWindowDimensions.height, &mCurWindowPosX,
++                         &mCurWindowPosY);
+     mRapi->UpdateFramebufferParameters(0, mGfxCurrentWindowDimensions.width, mGfxCurrentWindowDimensions.height, 1,
+                                        false, true, true, !mRendersToFb);
+     mRapi->StartFrame();

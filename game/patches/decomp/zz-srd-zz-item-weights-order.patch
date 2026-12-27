@@ -1,0 +1,89 @@
+--- a/src/it/itmanager.c
++++ b/src/it/itmanager.c
+@@ -670,6 +670,21 @@
+     }
+ }
+ 
++/* Sloppi64: a stage file's item weights are bytes, and the port keeps those files as host-order 32-bit words, so
++ * each group of four is reversed in memory. The port's own table for the stages without one is a plain array. */
++static s32 itManagerGetStageItemWeight(MPItemWeights *weights, s32 kind)
++{
++#ifdef PORT
++    extern u8 dMPCollisionPortVSItemWeights[];
++
++    if ((u8*) weights != dMPCollisionPortVSItemWeights)
++    {
++        return *(u8*) ((uintptr_t) &weights->values[kind] ^ 3);
++    }
++#endif
++    return weights->values[kind];
++}
++
+ // 0x8016EC40 - create item spawner GObj
+ GObj* itManagerMakeAppearActor(void)
+ {
+@@ -705,7 +720,7 @@
+                 {
+                     if (item_any_toggles & 1)
+                     {
+-                        item_any_weights += p_any_weights->values[i];
++                        item_any_weights += itManagerGetStageItemWeight(p_any_weights, i);
+                     }
+                 }
+ #ifdef REGION_REMIX
+@@ -752,7 +767,7 @@
+ 
+                 for (i = nITKindCommonStart, item_valid_weights = 0; i <= nITKindCommonEnd; i++, item_valid_toggles >>= 1)
+                 {
+-                    if ((item_valid_toggles & 1) && (p_valid_weights->values[i] != 0))
++                    if ((item_valid_toggles & 1) && (itManagerGetStageItemWeight(p_valid_weights, i) != 0))
+                     {
+                         item_valid_weights++;
+                     }
+@@ -775,11 +790,11 @@
+ 
+                 for (i = nITKindCommonStart, item_valid_weights = 0; i <= nITKindCommonEnd; i++, item_valid_toggles >>= 1)
+                 {
+-                    if ((item_valid_toggles & 1) && (p_valid_weights->values[i] != 0))
++                    if ((item_valid_toggles & 1) && (itManagerGetStageItemWeight(p_valid_weights, i) != 0))
+                     {
+                         gITManagerAppearActor.weights.kinds[item_valid_weights] = i;
+                         gITManagerAppearActor.weights.blocks[item_valid_weights] = weights_sum;
+-                        weights_sum += p_valid_weights->values[i];
++                        weights_sum += itManagerGetStageItemWeight(p_valid_weights, i);
+ 
+                         item_valid_weights++;
+                     }
+@@ -839,7 +854,7 @@
+         {
+             if (item_any_toggles & 1)
+             {
+-                item_any_weights += p_any_weights->values[i];
++                item_any_weights += itManagerGetStageItemWeight(p_any_weights, i);
+             }
+         }
+ #ifdef REGION_REMIX
+@@ -857,7 +872,7 @@
+ 
+             for (item_valid_weights = 0, i = nITKindUtilityStart; i <= nITKindUtilityEnd; i++, item_valid_toggles >>= 1)
+             {
+-                if ((item_valid_toggles & 1) && (p_valid_weights->values[i] != 0))
++                if ((item_valid_toggles & 1) && (itManagerGetStageItemWeight(p_valid_weights, i) != 0))
+                 {
+                     item_valid_weights++;
+                 }
+@@ -880,12 +895,12 @@
+ 
+             for (item_valid_weights = 0, i = nITKindUtilityStart; i <= nITKindUtilityEnd; i++, item_valid_toggles >>= 1)
+             {
+-                if ((item_valid_toggles & 1) && (p_valid_weights->values[i] != 0))
++                if ((item_valid_toggles & 1) && (itManagerGetStageItemWeight(p_valid_weights, i) != 0))
+                 {
+                     gITManagerRandomWeights.kinds[item_valid_weights] = i;
+                     gITManagerRandomWeights.blocks[item_valid_weights] = weights_sum;
+ 
+-                    weights_sum += p_valid_weights->values[i];
++                    weights_sum += itManagerGetStageItemWeight(p_valid_weights, i);
+                     item_valid_weights++;
+                 }
+             }

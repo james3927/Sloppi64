@@ -111,6 +111,11 @@ const char *port_netplay_scene_get_status(void) {
     return s ? s : "";
 }
 
+const char *port_netplay_scene_get_failure(void) {
+    const char *s = netplay::menu_lobby().view().failure;
+    return s ? s : "";
+}
+
 const char *port_netplay_scene_get_last_result(void) {
     const char *s = netplay::menu_lobby().view().last_result;
     return s ? s : "";

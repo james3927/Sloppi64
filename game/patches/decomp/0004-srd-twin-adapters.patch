@@ -640,7 +640,7 @@
  // 0x80169654
  void wpPikachuThunderJoltGroundAddAnim(GObj *weapon_gobj)
  {
-@@ -811,3 +843,30 @@
+@@ -811,3 +843,38 @@
  #else
  GObj* wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type);
  #endif /* SRD_OVERRIDE_wpPikachuThunderJoltGroundMakeWeapon */
@@ -653,6 +653,14 @@
 +static WPDesc sSRDAdaptPikaJoltGroundDesc;
 +void *srdAdaptPikaJoltGroundDesc(void) { return &sSRDAdaptPikaJoltGroundDesc; }
 +#ifdef SRD_OVERRIDE_wpPikachuThunderJoltGroundMakeWeapon
++/* The first spark: Remix picks its effect by the kind of the jolt that makes it (get_thunder_jolt_anim_struct_). The twin
++ * calls this (rmx_pc.h) where it makes the effect, before the adapter below passes the kind on, so pass it on here. */
++GObj* srdAdaptPikaJoltGroundEffect(GObj *new_gobj, WPStruct *prev_wp)
++{
++    ftRemixPikaSharedThunderJoltInheritKind(wpGetStruct(new_gobj), prev_wp);
++
++    return efManagerPikachuThunderJoltMakeEffectForWeapon(new_gobj);
++}
 +GObj* srd_twin_wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type);
 +GObj* wpPikachuThunderJoltGroundMakeWeapon(GObj *prev_gobj, Vec3f *pos, s32 coll_type)
 +{

@@ -3,7 +3,8 @@
 // Architecture our notes §6.1: rig builds have no discord-rpc, updater or shader
 // downloader. Every query reports "nothing happening", so the menus and the start-up update popup stay inert and no
 // process is spawned and no network call is made.
-// The Windows online build is the exception: port/enhancements/SloppiUpdater.cpp provides the updater functions there.
+// The online builds are the exception: port/enhancements/SloppiUpdater.cpp provides the updater functions on Windows, and
+// port/netplay/release_notice_ui.cpp on Linux.
 #include "enhancements/enhancements.h"
 
 namespace ssb64 {
@@ -12,7 +13,7 @@ namespace enhancements {
 void UpdateDiscordPresence(const char*, const char*) {}
 void TickDiscordPresence() {}
 
-#if !(defined(_WIN32) && defined(SRD_NETPLAY))
+#if !(defined(SRD_NETPLAY) && (defined(_WIN32) || defined(SLOPPI_CURL)))
 void CheckForUpdatesAsync(bool) {}
 void StartGameUpdate() {}
 bool IsUpdateAvailable() { return false; }
@@ -51,6 +52,6 @@ bool IsShaderPackDownloadComplete() { return false; }
 } // namespace enhancements
 } // namespace ssb64
 
-#if !(defined(_WIN32) && defined(SRD_NETPLAY))
+#if !(defined(SRD_NETPLAY) && (defined(_WIN32) || defined(SLOPPI_CURL)))
 extern "C" void port_update_prompt_filter(int, unsigned short*, signed char*, signed char*) {}
 #endif

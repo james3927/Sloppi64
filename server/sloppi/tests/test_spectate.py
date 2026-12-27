@@ -59,6 +59,20 @@ def test_only_players_upload_and_bad_requests(client):  # noqa: F811
         assert v.receive_json() == {"type": "spectate_end", "match_id": "nope", "reason": "not_live"}
 
 
+def test_a_session_has_one_live_game_whatever_numbers_are_asked_for(client):  # noqa: F811
+    with ExitStack() as stack:
+        a, _, _ = connect(stack, client, "MANYA")
+        b, _, _ = connect(stack, client, "MANYB")
+        wait(a, ranked=True)
+        b.send_json(dict(type="queue_join", ranked=True))
+        mid = paired(client, a, b, "ranked", 6)
+        for game in (99, 98, 2, 7):
+            a.send_json(dict(type="spectate_next", match_id=mid, game=game))
+        a.send_json(dict(type="presence_get"))
+        assert a.receive_json()["type"] == "presence"
+        assert list(client.app.state.hub.spectate.live) == [f"{mid}.g7"]
+
+
 def test_online_css_rematch_streams(client):  # noqa: F811
     """Game 2 of an online-CSS session has no match row; its players stream it as <match_id>.g2."""
     with ExitStack() as stack:

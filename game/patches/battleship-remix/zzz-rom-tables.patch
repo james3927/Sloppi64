@@ -1,6 +1,20 @@
 --- a/port/first_run.cpp
 +++ b/port/first_run.cpp
-@@ -524,22 +524,11 @@
+@@ -586,7 +586,10 @@
+ 
+-/* New files can't be made, and there are some of an older version: go on with those rather than not at all. */
++/* New files can't be made, and there are some of an older version. This version can't run on them (see below): put them aside, so
++ * that the caller asks for the ROM as on a first start. */
+ static ExtractionResult KeepOldArchive(const fs::path& targetPath, const std::string& error, const std::string& logPath) {
+-    port_log("first_run: continuing with the existing (possibly stale) %s: %s\n", SSB64_O2R_NAME, error.c_str());
+-    return { true, targetPath.string(), {}, logPath };
++    port_log("first_run: putting the old %s aside: %s\n", SSB64_O2R_NAME, error.c_str());
++    std::error_code ec;
++    fs::rename(targetPath, fs::path(targetPath.string() + ".old"), ec);
++    return { false, {}, error, logPath };
+ }
+ 
+@@ -623,22 +626,11 @@
      std::string rom = romOverridePath.empty() ? FindBaseRom() : romOverridePath;
      if (rom.empty()) {
          if (staleRecipe) {

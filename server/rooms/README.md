@@ -13,4 +13,7 @@ Rooms live in memory, so a restart empties the list.
 
 Without Docker, with Go 1.26: `cd src && go build ./cmd/lobby-server`, and `go test ./...` for its tests.
 
-The patch lets Sloppi64 clients through the server's version check. Never point Sloppi64 at Jay-Day's own live server.
+The patch lets Sloppi64 clients through the server's version check, and keeps two versions of Sloppi64 that can't play each other out
+of one room. After an update of this repository, delete `src` and run `fetch.py` again if `sloppi64.patch` changed.
+
+Never point Sloppi64 at Jay-Day's own live server.

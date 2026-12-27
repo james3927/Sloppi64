@@ -53,6 +53,7 @@
 #include "Settings.hpp"
 
 #include <gekkonet.h> // the fork's, renamed by srd_rmgk_rename.h
+#include "log_peer.h"
 
 #include <algorithm>
 #include <atomic>
@@ -75,6 +76,8 @@ int syNetGekkoRmgkSave(int frame, unsigned int *checksum, int *key_out);
 unsigned int syNetGekkoRmgkChecksum(int frame);
 int syNetGekkoRmgkLoad(int key);
 int syNetGekkoRmgkResimTick(void);
+void syNetGekkoNoteDesync(int frame);
+int syNetGekkoLeaveIsHeld(void);
 void port_service_thread_park(void);   /* port/stubs/n64_stubs.c */
 int port_coroutine_in_coroutine(void); /* port/coroutine.h */
 }
@@ -109,6 +112,8 @@ constexpr int kSnapshotRing = 20;
 // server reports drops and the timeout is only a fallback there; here nothing else notices, and the game stands still for
 // all of it. The same limit covers a player whose own game stands still (a dragged window, a very slow load).
 constexpr unsigned int kDropTimeoutMs = 10000;
+constexpr unsigned int kLoadDropTimeoutMs = 30000; // while a battle's first stage may load: port_rmgk_core_remote_ready decides
+unsigned int sDropTimeoutMs = kDropTimeoutMs;      // what the core asked for, at most kDropTimeoutMs
 
 CoreRollbackInputCallback sInputCallback = nullptr;
 m64p_rollback_execute_callbacks sFrameCallbacks{};
@@ -121,6 +126,8 @@ std::uint32_t sSessionStarts = 0; // Per-session state elsewhere resets when thi
 int sLocalHandle = -1;             // This peer's GekkoNet actor and its current local delay
 int sCurrentDelay = -1;
 bool sInGameplay = false;          // netgekko.c: the tick runs in GO with rollback (window R)
+bool sMayLeave = false; // the wait at the start of a battle has gone on so long that this player may end it
+bool sAllConnected = false; // GekkoNet has started this session: every player's copy has answered
 bool sPeerLeft = false; // a remote seat disconnected: Sloppi ends the match (a lobby session would play on without it)
 std::atomic<double> sTimesyncScale{1.0};
 int sInputPlayers = 0;
@@ -175,10 +182,13 @@ void ReadSessionEvents(GekkoSession *session, bool after_poll = false) {
             sDesyncs.fetch_add(1);
             port_log("SSB64 Netplay: DESYNC at frame %d (local %08x remote %08x) core=rmgk\n", ev->data.desynced.frame,
                      ev->data.desynced.local_checksum, ev->data.desynced.remote_checksum);
+            syNetGekkoNoteDesync(ev->data.desynced.frame); // logs once per battle
         } else if (ev->type == GekkoPlayerDisconnected) {
             sPeerLeft = true;
             port_log("SSB64 Netplay: player %d disconnected (rmgk core)\n", ev->data.disconnected.handle + 1);
         } else if (ev->type == GekkoSessionStarted) {
+            sAllConnected = true;
+            sMayLeave = false;
             port_log("SSB64 Netplay: session started (rmgk core)\n");
         }
     }
@@ -214,9 +224,57 @@ void NoteWait(bool waiting) {
     sWaitShown = false;
 }
 
+// How long a player's copy may be silent before the match ends without it, how long before this player may end it by holding
+// B for a second, and the most that one look at the clock may add (a game that was busy itself heard nobody).
+constexpr auto kLoadPeerTimeout = std::chrono::seconds(25), kHoldPeerTimeout = std::chrono::seconds(8);
+constexpr auto kLeaveHeldFor = std::chrono::seconds(1);
+constexpr auto kLongestStep = std::chrono::milliseconds(100);
+std::chrono::steady_clock::time_point sHeardAt[4]; // by seat; the longest silence tells how close a match came to
+int sLongestSilenceMs = 0;                         // kDropTimeoutMs
+std::string sPeerCore[4];                          // by 0-based seat: the core's name for the peer
+
+// The wait for a session to start. ROOMS, Direct IP and tournament games start one with every battle, after loading the stage,
+// so a slow PC answers late, and one whose game died there never does. GekkoNet's own limit counts only players it has
+// heard before; here nothing would ever end the wait. A player who left the wait takes the match along for everybody.
+struct FirstWait {
+    std::chrono::steady_clock::time_point asked, heard[4];
+    std::chrono::steady_clock::duration silent[4]{}, leaveHeld{};
+} sFirst;
+
+bool FirstWaitIsOver() {
+    if (sPeerLeft) return true;
+    const auto now = std::chrono::steady_clock::now();
+    const auto step = std::min<std::chrono::steady_clock::duration>(now - sFirst.asked, kLongestStep);
+    sFirst.asked = now;
+    std::chrono::steady_clock::duration longest{};
+    for (int seat = 0; seat < 4; ++seat) {
+        if (sPeerCore[seat].empty()) continue;
+        sFirst.silent[seat] = sHeardAt[seat] == sFirst.heard[seat] ? sFirst.silent[seat] + step : step;
+        sFirst.heard[seat] = sHeardAt[seat];
+        longest = std::max(longest, sFirst.silent[seat]);
+    }
+    sMayLeave = longest > kHoldPeerTimeout;
+    sFirst.leaveHeld = sMayLeave && syNetGekkoLeaveIsHeld() != 0 ? sFirst.leaveHeld + step : std::chrono::steady_clock::duration{};
+    const bool leaves = sFirst.leaveHeld > kLeaveHeldFor;
+    if (!leaves && longest <= kLoadPeerTimeout) return false;
+    sPeerLeft = true;
+    if (leaves) port_log("SSB64 Netplay: this player ended the wait for the other player\n");
+    else
+        port_log("SSB64 Netplay: a player's game has not answered for %d s at the start; treating it as a disconnect\n",
+                 (int)std::chrono::seconds(kLoadPeerTimeout).count());
+    return true;
+}
+
 // After an update inside begin_frame's loop: count 0 = nothing to run, the loop turns again.
 void WaitTurn(GekkoSession *session, const int *count) {
     if (session != sCoreSession) return;
+    if (*count == 0 && !sAllConnected && FirstWaitIsOver()) {
+        sMayLeave = false;
+        // The loop drops these next, and then has nobody to wait for: the session starts, and begin_frame returns its first
+        // frame, which port_rmgk_core_begin_frame doesn't run (sPeerLeft). (request_stop works only inside execute.)
+        for (int seat = 0; seat < 4; ++seat)
+            if (!sPeerCore[seat].empty()) rmgk_gekko::request_disconnect_player(seat + 1);
+    }
     NoteWait(*count == 0 && !sPeerLeft);
     if (sWaitShown && port_coroutine_in_coroutine() != 0) port_service_thread_park();
 }
@@ -499,10 +557,7 @@ static_assert(sizeof(UpstreamAddress) == sizeof(GekkoNetAddress) && sizeof(Upstr
 
 UpstreamAdapter *sMatchAdapter = nullptr;
 std::string sPeerSloppi[4]; // by 0-based seat: the match adapter's name for the peer
-std::string sPeerCore[4];   // the core's name for it
 std::vector<GekkoNetResult *> sTranslated;
-std::chrono::steady_clock::time_point sHeardAt[4]; // by seat; the longest silence tells how close a match came to
-int sLongestSilenceMs = 0;                         // kDropTimeoutMs
 
 std::string CoreIp(int seat) { return "10.83.0." + std::to_string(seat + 1); }
 unsigned short CorePort(int seat) { return (unsigned short)(7000 + seat); }
@@ -529,6 +584,9 @@ GekkoNetResult **WrapReceive(int *length) {
         int seat = -1;
         for (int s = 0; s < 4 && seat < 0; ++s)
             if (!sPeerSloppi[s].empty() && sPeerSloppi[s] == from) seat = s;
+        // Direct IP plays on the lobby's port. A player whose game died and who is back in the lobby (netplay_lobby.cpp) sends
+        // from the same address, but that is no sign of life in this match.
+        if (r->data_len >= 4 && std::memcmp(r->data, "SRNL", 4) == 0) seat = -1;
         if (seat < 0) { // not a seat of this match
             sMatchAdapter->free_data(r->addr.data);
             sMatchAdapter->free_data(r->data);
@@ -609,7 +667,8 @@ bool SrdRmgkShim_gekko_destroy(GekkoSession **session) {
 }
 
 void SrdRmgkShim_gekko_set_disconnect_timeout(GekkoSession *session, unsigned int timeout_ms) {
-    SrdRmgk_gekko_set_disconnect_timeout(session, timeout_ms == 0 ? 0 : std::min(timeout_ms, kDropTimeoutMs));
+    sDropTimeoutMs = timeout_ms == 0 ? 0 : std::min(timeout_ms, kDropTimeoutMs);
+    SrdRmgk_gekko_set_disconnect_timeout(session, sDropTimeoutMs);
 }
 
 void SrdRmgkShim_gekko_network_poll(GekkoSession *session) {
@@ -666,7 +725,7 @@ void port_netplay_rmgk_core_note_match(const char *mode, int slot, const char *p
                                        int prediction) {
     if (port_netplay_core_is_rmgk() == 0) return;
     port_log("SSB64 RMGK core: selected for match mode=%s slot=%d peer=%s:%d delay=%d prediction=%d\n",
-             mode != nullptr ? mode : "", slot, peer_host != nullptr ? peer_host : "", peer_port, delay, prediction);
+             mode != nullptr ? mode : "", slot, LogPeer(peer_host).c_str(), peer_port, delay, prediction);
 }
 
 // players 2-4; local_player and addresses are 0-based by seat (addresses[local_player] is unused); adapter is the
@@ -701,7 +760,8 @@ int port_rmgk_core_session_start(int players, int local_player, const char *cons
     // ours for the same frame: keep at least 1.
     const int clampedDelay = std::clamp(delay, 1, 10);
     sLocalInput = 0;
-    sPeerLeft = false;
+    sPeerLeft = sMayLeave = sAllConnected = false;
+    sFirst = {};
     NoteWait(false);
     for (auto &at : sHeardAt) at = {};
     sLongestSilenceMs = 0;
@@ -753,7 +813,8 @@ void port_rmgk_core_session_stop(void) {
 int port_rmgk_core_session_active(void) { return sSessionActive ? 1 : 0; }
 
 // 1 while a wait for another player is long enough to tell the player about.
-int port_rmgk_core_waiting(void) { return sSessionActive && sWaitShown ? 1 : 0; }
+// 2: and may leave now (port_rmgk_core_remote_ready).
+int port_rmgk_core_waiting(void) { return sSessionActive && sWaitShown ? (sMayLeave ? 2 : 1) : 0; }
 
 // One host frame: network, local input, any rollback (through netgekko.c's hooks) and the wait for input. 1: this
 // frame's inputs are latched (port_rmgk_core_fetch_inputs); 0: the session ended or failed.
@@ -856,27 +917,45 @@ int port_rmgk_core_visible_frame(void) {
 
 // netgekko.c's hold outside GO: 1 when every remote input for the frame about to run has arrived. Polls the
 // network, which also resends our unacknowledged inputs, so a held frame never starves the peer.
-// -1: nothing has arrived for kHoldPeerTimeout while held. GekkoNet notices a disconnect only inside its session
-// update, which a held tick never runs, so a peer that left (an online menu's leave, a crash) would hold us forever.
+// -1: nothing has arrived for kHoldPeerTimeout (above) while held: a peer that left (an online menu's leave, a crash).
 // Inputs flow every frame even when a player is idle, so a live peer always moves the confirmed frame.
-int port_rmgk_core_remote_ready(void) {
+// Only time spent asking counts, at most kLongestStep per call: a game that loads a stage for seconds hears nobody, and
+// the other player, who may load after it, is not gone.
+// `loading`: the first ticks of a battle, where the other player's PC may still read the stage from a slow disk. The match
+// ends after 25 s instead of 8; from 8 s on this player may end it, as the 8 s would have, by holding B for a second.
+int port_rmgk_core_remote_ready(int loading, int leave_held) {
     using Clock = std::chrono::steady_clock;
-    constexpr auto kHoldPeerTimeout = std::chrono::seconds(8);
     static int sLastConfirmed = -2;
-    static Clock::time_point sLastProgress;
+    static std::uint32_t sHoldSession = 0;
+    static Clock::time_point sLastAsked;
+    static Clock::duration sWaited{}, sLeaveHeld{};
+    sMayLeave = false;
     if (sCoreSession == nullptr) return 1;
+    // The poll has the core's own limit; it reads what has arrived first, so a PC that has just loaded is not caught by it.
+    SrdRmgk_gekko_set_disconnect_timeout(sCoreSession, loading != 0 ? kLoadDropTimeoutMs : sDropTimeoutMs);
     gekko_network_poll(sCoreSession);
     if (sPeerLeft) return -1;
     const int confirmed = gekko_confirmed_frame(sCoreSession);
     const auto now = Clock::now();
-    if (confirmed != sLastConfirmed) {
+    const auto step = std::min<Clock::duration>(now - sLastAsked, kLongestStep);
+    sLastAsked = now;
+    if (confirmed != sLastConfirmed || sHoldSession != sSessionStarts) {
         sLastConfirmed = confirmed;
-        sLastProgress = now;
-    } else if (now - sLastProgress > kHoldPeerTimeout) {
-        sPeerLeft = true;
-        port_log("SSB64 Netplay: nothing from the other player for %d s while held; treating it as a disconnect\n",
-                 (int)kHoldPeerTimeout.count());
-        return -1;
+        sHoldSession = sSessionStarts;
+        sWaited = sLeaveHeld = {};
+    } else if ((sWaited += step) > kHoldPeerTimeout) {
+        sMayLeave = loading != 0;
+        sLeaveHeld = leave_held != 0 ? sLeaveHeld + step : Clock::duration{};
+        const bool leaves = sMayLeave && sLeaveHeld > kLeaveHeldFor;
+        if (!sMayLeave || leaves || sWaited > kLoadPeerTimeout) {
+            sMayLeave = false;
+            sPeerLeft = true;
+            if (leaves) port_log("SSB64 Netplay: this player ended the wait for the other player\n");
+            else
+                port_log("SSB64 Netplay: nothing from the other player for %d s while held; treating it as a disconnect\n",
+                         (int)(loading != 0 ? kLoadPeerTimeout : kHoldPeerTimeout).count());
+            return -1;
+        }
     }
     const bool ready = confirmed >= gekko_current_frame(sCoreSession);
     if (!ready) NoteWait(true); // a held tick: the host frames go on by themselves

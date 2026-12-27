@@ -35,7 +35,7 @@ diff --git a/port/bridge/reloc_size_cache.cpp b/port/bridge/reloc_size_cache.cpp
  namespace fs = std::filesystem;
 +
 +#ifdef SRD_NETPLAY
-+extern "C" uint32_t port_netplay_build_id(void); /* port/netplay/netplay_gekko.cpp: differs in every build */
++extern "C" uint32_t port_netplay_exact_id(void); /* port/netplay/netplay_gekko.cpp: differs in every build */
 +#endif
  
  namespace {
@@ -46,7 +46,7 @@ diff --git a/port/bridge/reloc_size_cache.cpp b/port/bridge/reloc_size_cache.cpp
  	key << "v2|" << SSB64_ASSET_RECIPE_HASH;
 +#ifdef SRD_NETPLAY
 +	/* A new build may size files differently, and players unzip it over the old folder: start again. */
-+	key << "|build:" << port_netplay_build_id();
++	key << "|build:" << port_netplay_exact_id();
 +#endif
  	for (const auto &archive : *archives)
  	{
@@ -55,7 +55,7 @@ diff --git a/port/enhancements/SloppiInstall.cpp b/port/enhancements/SloppiInsta
 new file mode 100644
 --- /dev/null
 +++ b/port/enhancements/SloppiInstall.cpp
-@@ -0,0 +1,1457 @@
+@@ -0,0 +1,1460 @@
 +/**
 + * SloppiInstall.cpp - see SloppiInstall.h.
 + *
@@ -645,6 +645,9 @@ new file mode 100644
 +    if ((refused != nullptr && ++count == std::atoi(refused)) || Fails("start")) return nullptr;
 +#endif
 +    std::wstring command = GetCommandLineW();
++    // A copy started by the website's Watch link must not pass the link on: the new one would hand it to this one, which is still
++    // open, and leave, and then this one closes too.
++    if (command.find(L" --link ") != std::wstring::npos) command = L"\"" + (root / kExe).wstring() + L"\"";
 +    STARTUPINFOW info{ sizeof(info) };
 +    PROCESS_INFORMATION process{};
 +    if (!CreateProcessW((root / kExe).c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &info, &process)) return nullptr;
@@ -1583,7 +1586,7 @@ diff --git a/port/enhancements/SloppiUpdater.cpp b/port/enhancements/SloppiUpdat
 new file mode 100644
 --- /dev/null
 +++ b/port/enhancements/SloppiUpdater.cpp
-@@ -0,0 +1,444 @@
+@@ -0,0 +1,449 @@
 +/**
 + * SloppiUpdater.cpp - tells the player at start-up that a newer Sloppi64 is out and, if they agree, installs it
 + *.
@@ -1885,6 +1888,11 @@ new file mode 100644
 +}
 +
 +} // namespace
++
++/* For the Remix patch of the first start (port/netplay/remix_source.cpp), which the player agrees to in that window. */
++bool FetchFromGitHub(const wchar_t *path, unsigned waitMs, const std::function<bool(const char *, size_t)> &sink) {
++    return Fetch(path, waitMs, [&](const char *data, DWORD size) { return sink(data, size); });
++}
 +
 +void CheckForUpdatesAsync(bool force) {
 +    if (sChecking.load() || (sStarted.load() && !force)) return;
@@ -2197,7 +2205,7 @@ diff --git a/port/gui/UpdatePopup.cpp b/port/gui/UpdatePopup.cpp
 -        ImGui::TextUnformatted("Download and install it now? The game restarts when it finishes.");
 +        DrawNotes();
 +        ImGui::TextUnformatted("Update now? The game downloads it and restarts. Your settings and saves stay.");
-+        if (enhancements::UpdateNeedsRom()) ImGui::TextUnformatted("Keep your Smash Remix ROM ready: this version reads it again.");
++        if (enhancements::UpdateNeedsRom()) ImGui::TextUnformatted("Keep your ROM ready: this version reads it again.");
          if (mFocusPending) ImGui::SetKeyboardFocusHere();
          if (ImGui::Button("Update (A)") || PadPressed(kConfirmKey)) {
              enhancements::StartGameUpdate();

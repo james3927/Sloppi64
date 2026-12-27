@@ -92,8 +92,115 @@ void ForgetNotes(const char *key, const std::string &start, const std::string &k
 }
 
 } // namespace sloppi
+#elif defined(SLOPPI_CURL)
+// Linux. No secret of the system protects the sign-in here: it stands in the settings file, which only the player can read (0600), and says
+// itself that it is not encrypted. The notes are small files of their own in the player's state folder.
+#include <cerrno>
+#include <cstdlib>
+#include <filesystem>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+namespace sloppi {
+namespace {
+
+const std::string kPlain = "not-encrypted:";
+
+// $XDG_STATE_HOME/Sloppi64, or ~/.local/state/Sloppi64. Empty if there is no such place.
+std::filesystem::path NotesFolder(bool make) {
+    const char *state = std::getenv("XDG_STATE_HOME"), *home = std::getenv("HOME");
+    std::filesystem::path base = state && state[0] == '/' ? std::filesystem::path(state)
+                                 : home && home[0] == '/' ? std::filesystem::path(home) / ".local/state"
+                                                          : std::filesystem::path();
+    if (base.empty()) return {};
+    if (make) {
+        std::error_code ec;
+        std::filesystem::create_directories(base, ec);
+        mkdir((base / "Sloppi64").c_str(), 0700); // it can be there already
+    }
+    return base / "Sloppi64";
+}
+
+// Names are made in sloppi_client.cpp from words, blanks and hashes. Anything else is not ours.
+bool GoodName(const std::string &name) {
+    return !name.empty() && name.size() < 200 && name.find('/') == std::string::npos && name[0] != '.' && name.find('\0') == std::string::npos;
+}
+
+bool OnDisk(const std::filesystem::path &folder) { // what was renamed or removed in it
+    const int file = open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (file < 0) return false;
+    const bool ok = fsync(file) == 0 || errno == EINVAL; // EINVAL: this file system has no such thing
+    close(file);
+    return ok;
+}
+
+} // namespace
+
+std::string SealSecret(const std::string &secret) { return secret.empty() ? std::string() : kPlain + secret; }
+
+std::string OpenSecret(const std::string &sealed) {
+    return sealed.compare(0, kPlain.size(), kPlain) ? std::string() : sealed.substr(kPlain.size());
+}
+
+bool NoteRefusals(const char *, const std::string &note, const char *name) {
+    if (!GoodName(name)) return false;
+    const std::filesystem::path folder = NotesFolder(!note.empty());
+    if (folder.empty()) return false;
+    if (note.empty()) {
+        if (unlink((folder / name).c_str()) != 0) return errno == ENOENT;
+        return OnDisk(folder);
+    }
+    const std::filesystem::path fresh = folder / (std::string(".new ") + name);
+    const int file = open(fresh.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (file < 0) return false;
+    size_t done = 0;
+    while (done < note.size()) {
+        const ssize_t wrote = write(file, note.data() + done, note.size() - done);
+        if (wrote < 0 && errno == EINTR) continue;
+        if (wrote <= 0) break;
+        done += (size_t)wrote;
+    }
+    bool ok = done == note.size() && fsync(file) == 0;
+    ok = close(file) == 0 && ok;
+    if (!ok || rename(fresh.c_str(), (folder / name).c_str()) != 0) {
+        unlink(fresh.c_str());
+        return false;
+    }
+    return OnDisk(folder);
+}
+
+bool NotedRefusals(const char *, std::string *note, const char *name) {
+    note->clear();
+    const std::filesystem::path folder = NotesFolder(false);
+    if (folder.empty() || !GoodName(name)) return false;
+    const int file = open((folder / name).c_str(), O_RDONLY | O_CLOEXEC);
+    if (file < 0) return errno == ENOENT;
+    char part[4096];
+    ssize_t got;
+    while ((got = read(file, part, sizeof(part))) > 0 || (got < 0 && errno == EINTR)) {
+        if (got > 0) note->append(part, (size_t)got);
+    }
+    close(file);
+    if (got < 0) note->clear();
+    return got == 0 && !note->empty(); // an empty one is not ours
+}
+
+void ForgetNotes(const char *, const std::string &start, const std::string &keep) {
+    const std::filesystem::path folder = NotesFolder(false);
+    if (folder.empty()) return;
+    bool any = false;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator one(folder, ec), end; !ec && one != end; one.increment(ec)) {
+        const std::string name = one->path().filename().string();
+        if (!name.compare(0, start.size(), start) && name != keep) any = unlink(one->path().c_str()) == 0 || any;
+    }
+    if (any) OnDisk(folder);
+}
+
+} // namespace sloppi
 #else
-// Only the Windows build has the online service.
+// Without the online service.
 namespace sloppi {
 std::string SealSecret(const std::string &) { return {}; }
 std::string OpenSecret(const std::string &) { return {}; }

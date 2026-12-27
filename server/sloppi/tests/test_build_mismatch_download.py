@@ -25,13 +25,12 @@ def _direct_mismatch(settings: Settings, waiting_build: int, joining_build: int)
             assert ws_a.receive_json()["type"] == "welcome"
             assert ws_b.receive_json()["type"] == "welcome"
             ws_a.send_json({"type": "direct_connect", "friend_code": code_b})
-            assert ws_a.receive_json()["type"] == "direct_waiting"
+            reply_a = ws_a.receive_json()
+            refused = app.state.hub.outdated(waiting_build)
+            assert refused or reply_a["type"] == "direct_waiting"
             ws_b.send_json({"type": "direct_connect", "friend_code": code_a})
             reply_b = ws_b.receive_json()
-            pushed_a = None
-            if settings.download_url and settings.current_build_ids and waiting_build not in settings.current_build_ids:
-                pushed_a = ws_a.receive_json()
-            return pushed_a, reply_b
+            return (reply_a if refused else None), reply_b
 
 
 def _with_release(tmp_path: Path, *current: int) -> Settings:
@@ -56,17 +55,18 @@ def test_unconfigured_message_is_unchanged(tmp_path: Path) -> None:
             assert ws_b.receive_json() == {"type": "error", "message": "Build version mismatch with opponent."}
 
 
+OUTDATED = f"This Sloppi64 is out of date and can't be matched. Get the new one: {URL}"
+
+
 def test_old_joiner_is_told_to_update(tmp_path: Path) -> None:
-    pushed_a, reply_b = _direct_mismatch(_with_release(tmp_path), waiting_build=NEW, joining_build=OLD)
-    assert pushed_a is None
-    assert reply_b["type"] == "error"
-    assert reply_b["message"] == f"Build version mismatch with opponent. A newer Sloppi64 is out: {URL}"
+    told_a, reply_b = _direct_mismatch(_with_release(tmp_path), waiting_build=NEW, joining_build=OLD)
+    assert told_a is None
+    assert reply_b == {"type": "error", "message": OUTDATED}
 
 
-def test_old_waiter_is_told_and_new_joiner_hears_why(tmp_path: Path) -> None:
-    pushed_a, reply_b = _direct_mismatch(_with_release(tmp_path), waiting_build=OLD, joining_build=NEW)
-    assert pushed_a == {"type": "error",
-                        "message": f"Build version mismatch with opponent. A newer Sloppi64 is out: {URL}"}
+def test_old_first_player_is_told_and_new_joiner_hears_why(tmp_path: Path) -> None:
+    told_a, reply_b = _direct_mismatch(_with_release(tmp_path), waiting_build=OLD, joining_build=NEW)
+    assert told_a == {"type": "error", "message": OUTDATED}
     assert reply_b["message"] == f"Build version mismatch with opponent. Your opponent needs the newer Sloppi64: {URL}"
 
 

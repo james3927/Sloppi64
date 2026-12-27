@@ -12,12 +12,17 @@
  *   Legacy pairs keep target=0 and unframed direct data.
  */
 #include "sloppi_adapter.h"
+#include "sloppi_ping.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -34,6 +39,7 @@ typedef SOCKET SloppiSock;
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
 typedef int SloppiSock;
@@ -91,7 +97,7 @@ bool HasMagic(const uint8_t *buf, int len) {
 }
 
 SloppiSock sSock = SLOPPI_BAD_SOCK;
-int sState = SLOPPI_TRANS_IDLE;
+std::atomic<int> sState{SLOPPI_TRANS_IDLE}; // the check's thread may write it too (TakeDirect)
 int sLocalSlot = 0;
 uint64_t sToken = 0;
 uint16_t sLocalPort = 0;
@@ -100,6 +106,8 @@ uint32_t sLocalLanIpNet = 0; /* network byte order */
 sockaddr_in sServerAddr = {};
 struct Peer {
     sockaddr_in pub = {}, lan = {}, direct = {};
+    sockaddr_in heard[4] = {}; // where their punches came from, when that is none of the addresses the server named
+    unsigned heardCount = 0;
     uint64_t punchStart = 0;
     bool known = false, relay = false;
 };
@@ -119,6 +127,7 @@ bool SameEndpoint(const sockaddr_in &a, const sockaddr_in &b) {
 }
 
 bool sForceRelay = false;
+bool sNoPong = false; // tests only (SSB64_SLOPPI_TEST_NO_PONG): our punch hears no answer, while we still answer theirs
 uint64_t sStartMs = 0;
 uint64_t sLastSendMs = 0;
 
@@ -186,6 +195,50 @@ bool ResolveUdpHost(const char *host, uint16_t port, sockaddr_in *out) {
     return true;
 }
 
+// Any address that is this player's: the one their punch answer came from, one of the two the server named, or one their
+// punch came from. Data is taken from these only.
+bool FromPeer(const sockaddr_in &from, const Peer &peer) {
+    for (const auto &heard : peer.heard)
+        if (SameEndpoint(from, heard)) return true;
+    return SameEndpoint(from, peer.direct) || SameEndpoint(from, peer.pub) || SameEndpoint(from, peer.lan);
+}
+
+// Whether a punch with the session token, from an address the server did not name, can be this player's. Of two players only
+// the other one has the token. In a room of more everybody does, so the address must also be one of the player's own: a
+// router that gives each destination a new port keeps the address.
+bool MayBePeer(const sockaddr_in &from, const Peer &peer) {
+    return sPlayerCount == 2 || (peer.known && (from.sin_addr.s_addr == peer.pub.sin_addr.s_addr ||
+                                                from.sin_addr.s_addr == peer.lan.sin_addr.s_addr));
+}
+
+// Their punch or answer, with the session token, from an address the server did not name: their data is taken from there
+// from now on, and we punch it.
+void Hear(int slot, const sockaddr_in &from) {
+    Peer &peer = sPeers[slot];
+    peer.heard[peer.heardCount++ % 4] = from;
+    SendPunch(kPktPunchPing, from);
+}
+
+void LogUnnamed(int slot, const sockaddr_in &from) {
+    if (!SameEndpoint(from, sPeers[slot].pub) && !SameEndpoint(from, sPeers[slot].lan))
+        port_log("SSB64 Sloppi: direct to a port the server did not name slot=%d\n", slot);
+}
+
+// We gave the punch up and took the relay, but their data arrives directly: our answer reached them just before. Send
+// directly from here on. A router lets their packets in only while we send that way too.
+void TakeDirect(int slot, const sockaddr_in &from) {
+    Peer &peer = sPeers[slot];
+    if (!peer.relay || sForceRelay) return;
+    peer.relay = false;
+    peer.direct = from;
+    port_log("SSB64 Sloppi: direct UDP after all slot=%d\n", slot);
+    LogUnnamed(slot, from);
+    // What the game shows and reports is what is used: "relayed" only while anybody is still reached through the server.
+    for (int i = 0; i < sPlayerCount; ++i)
+        if (IsPeer(i) && sPeers[i].relay) return;
+    if (sState == SLOPPI_TRANS_CONNECTED_RELAY) sState = SLOPPI_TRANS_CONNECTED_DIRECT;
+}
+
 // Keep answering late punch retries even after our own GekkoNet session starts.
 void ControlPacket(const uint8_t *buf, int n, const sockaddr_in &from) {
     if (!HasMagic(buf, n) || ReadBE64(buf + 8) != sToken || !IsPeer(buf[5])) return;
@@ -206,12 +259,139 @@ void ControlPacket(const uint8_t *buf, int n, const sockaddr_in &from) {
         }
     } else if (n == kRelayHdrSize && !sForceRelay && !peer.relay) {
         if (buf[4] == kPktPunchPing) {
+            // Their router may give each destination a port of its own, so their punch can come from one the server never
+            // saw. It is answered only if their data will be taken from there too: the answer is what makes them send
+            // directly. And we punch back that way, since the port the server named for them is the wrong one for us.
+            const bool unnamed = !FromPeer(from, peer);
+            if (unnamed && !MayBePeer(from, peer)) return;
             SendPunch(kPktPunchPong, from);
-        } else if (buf[4] == kPktPunchPong && peer.known && !peer.direct.sin_port) {
+            if (unnamed) Hear(buf[5], from);
+        } else if (buf[4] == kPktPunchPong && peer.known && !peer.direct.sin_port && !sNoPong) {
+            // An answer from an address we have not punched: our router may use another port towards it than any they
+            // know, and they would not take our data from it. Punch it first: its answer to that connects.
+            if (!FromPeer(from, peer)) {
+                if (MayBePeer(from, peer)) Hear(buf[5], from);
+                return;
+            }
             peer.direct = from;
             port_log("SSB64 Sloppi: direct UDP hole punch CONNECTED slot=%d\n", (int)buf[5]);
+            LogUnnamed(buf[5], from);
         }
     }
+}
+
+// Sends to one player, the way the connection to them needs it.
+void SendTo(int slot, const char *data, int length) {
+    if (sSock == SLOPPI_BAD_SOCK || !IsPeer(slot) || !data || length <= 0) return;
+    const Peer &peer = sPeers[slot];
+    const auto &dst = peer.relay ? sServerAddr : peer.direct;
+    if (!sSlotKey && !peer.relay) {
+        sendto(sSock, data, length, 0, (const sockaddr *)&dst, sizeof(dst));
+        return;
+    }
+    std::vector<uint8_t> buf(kRelayHdrSize + (size_t)length);
+    std::memcpy(buf.data(), kMagic, 4);
+    buf[4] = peer.relay ? kPktRelayData : kPktDirectData;
+    buf[5] = (uint8_t)sLocalSlot;
+    WriteBE16(buf.data() + 6, sSlotKey ? (uint16_t)slot : 0);
+    WriteBE64(buf.data() + 8, sToken);
+    std::memcpy(buf.data() + kRelayHdrSize, data, (size_t)length);
+    sendto(sSock, (const char *)buf.data(), (int)buf.size(), 0, (const sockaddr *)&dst, sizeof(dst));
+}
+
+// Reads one datagram; false when there is none. *slot is -1 when it holds nothing from a player, else the payload is theirs.
+bool NextData(uint8_t *raw, int size, int *slot, const uint8_t **payload, int *length) {
+    sockaddr_in from = {};
+    socklen_t from_len = sizeof(from);
+    const int n = recvfrom(sSock, (char *)raw, size, 0, (sockaddr *)&from, &from_len);
+    if (n <= 0) return false;
+    *slot = -1;
+    int who = 1 - sLocalSlot, skip = 0;
+    if (HasMagic(raw, n)) {
+        if (raw[4] != kPktRelayData && raw[4] != kPktDirectData) {
+            ControlPacket(raw, n, from);
+            return true;
+        }
+        who = raw[5];
+        if (n <= kRelayHdrSize || ReadBE64(raw + 8) != sToken || !IsPeer(who)) return true;
+        if (sSlotKey && ReadBE16(raw + 6) != sLocalSlot) return true;
+        if (raw[4] == kPktRelayData) {
+            if (!SameEndpoint(from, sServerAddr)) return true;
+        } else {
+            if (!sSlotKey || !FromPeer(from, sPeers[who])) return true;
+            TakeDirect(who, from);
+        }
+        skip = kRelayHdrSize;
+    } else if (sSlotKey || !FromPeer(from, sPeers[who])) {
+        return true;
+    } else {
+        TakeDirect(who, from);
+    }
+    *slot = who;
+    *payload = raw + skip;
+    *length = n - skip;
+    return true;
+}
+
+// The check before the match (sloppi_ping.h) puts this before its messages, so the game's packets are told apart.
+constexpr uint8_t kCheckMagic[4] = { 'S', 'P', 'N', 'G' };
+
+bool IsCheck(const uint8_t *payload, int length) {
+    return length >= 4 && std::memcmp(payload, kCheckMagic, 4) == 0;
+}
+
+// Its own thread: a ping read once a frame would be out by up to two frames.
+std::mutex sCheckMutex;
+std::unique_ptr<sloppi::ping::Check> sCheck;
+std::atomic<bool> sCheckStop{false};
+struct JoinedThread : std::thread {
+    JoinedThread &operator=(std::thread &&other) { // not `using`: libc++ also declares a private one, and refuses it
+        std::thread::operator=(std::move(other));
+        return *this;
+    }
+    void Stop() {
+        if (!joinable()) return;
+        sCheckStop = true;
+        join();
+    }
+    ~JoinedThread() { Stop(); } // the game may quit while a question is open
+} sCheckThread;
+
+void SendCheck(const std::vector<sloppi::ping::Packet> &packets) {
+    for (const auto &packet : packets) {
+        std::vector<char> data(kCheckMagic, kCheckMagic + 4);
+        data.insert(data.end(), packet.data.begin(), packet.data.end());
+        SendTo(packet.slot, data.data(), (int)data.size());
+    }
+}
+
+void CheckThread() {
+    uint8_t raw[4096];
+    std::vector<sloppi::ping::Packet> out;
+    while (!sCheckStop) {
+        fd_set readable;
+        FD_ZERO(&readable);
+        FD_SET(sSock, &readable);
+        timeval wait = { 0, 5000 };
+        select((int)sSock + 1, &readable, nullptr, nullptr, &wait);
+        {
+            std::lock_guard<std::mutex> lock(sCheckMutex);
+            int slot = -1, length = 0;
+            const uint8_t *payload = nullptr;
+            for (int i = 0; i < 64 && NextData(raw, sizeof(raw), &slot, &payload, &length); ++i) {
+                if (slot < 0) continue;
+                if (IsCheck(payload, length)) sCheck->Receive(slot, payload + 4, (size_t)(length - 4), NowMs());
+                else sCheck->GameData(slot);
+            }
+            out = sCheck->Tick(NowMs());
+        }
+        SendCheck(out);
+    }
+    {
+        std::lock_guard<std::mutex> lock(sCheckMutex);
+        out = sCheck->Farewell();
+    }
+    for (int i = 0; i < 3; ++i) SendCheck(out); // the last word, which may be a "no"
 }
 
 #ifdef SRD_NETPLAY
@@ -221,20 +401,7 @@ void AdapterSendData(GekkoNetAddress *addr, const char *data, int length) {
         if (!IsPeer(i)) continue;
         const char *name = sloppi_adapter_address(i);
         if (addr->size != std::strlen(name) || std::memcmp(addr->data, name, addr->size)) continue;
-        const Peer &peer = sPeers[i];
-        const auto &dst = peer.relay ? sServerAddr : peer.direct;
-        if (!sSlotKey && !peer.relay) {
-            sendto(sSock, data, length, 0, (const sockaddr *)&dst, sizeof(dst));
-            return;
-        }
-        std::vector<uint8_t> buf(kRelayHdrSize + (size_t)length);
-        std::memcpy(buf.data(), kMagic, 4);
-        buf[4] = peer.relay ? kPktRelayData : kPktDirectData;
-        buf[5] = (uint8_t)sLocalSlot;
-        WriteBE16(buf.data() + 6, sSlotKey ? (uint16_t)i : 0);
-        WriteBE64(buf.data() + 8, sToken);
-        std::memcpy(buf.data() + kRelayHdrSize, data, (size_t)length);
-        sendto(sSock, (const char *)buf.data(), (int)buf.size(), 0, (const sockaddr *)&dst, sizeof(dst));
+        SendTo(i, data, length);
         return;
     }
 }
@@ -250,35 +417,10 @@ GekkoNetResult **AdapterReceiveData(int *length) {
 
     uint8_t raw[4096];
     for (int iter = 0; iter < 64; ++iter) {
-        sockaddr_in from = {};
-        socklen_t from_len = sizeof(from);
-        int n = recvfrom(sSock, (char *)raw, sizeof(raw), 0, (sockaddr *)&from, &from_len);
-        if (n <= 0) break;
-
-        const uint8_t *payload = raw;
-        int payload_len = n;
-
-        int slot = 1 - sLocalSlot;
-        if (HasMagic(raw, n)) {
-            if (raw[4] != kPktRelayData && raw[4] != kPktDirectData) {
-                ControlPacket(raw, n, from);
-                continue;
-            }
-            slot = raw[5];
-            if (n <= kRelayHdrSize || ReadBE64(raw + 8) != sToken || !IsPeer(slot)) continue;
-            if (sSlotKey && ReadBE16(raw + 6) != sLocalSlot) continue;
-            if (raw[4] == kPktRelayData) {
-                if (!SameEndpoint(from, sServerAddr)) continue;
-            } else {
-                const Peer &peer = sPeers[slot];
-                if (!sSlotKey || !(SameEndpoint(from, peer.direct) || SameEndpoint(from, peer.pub) ||
-                                  SameEndpoint(from, peer.lan))) continue;
-            }
-            payload += kRelayHdrSize;
-            payload_len -= kRelayHdrSize;
-        } else if (sSlotKey || !SameEndpoint(from, sPeers[slot].direct)) {
-            continue;
-        }
+        int slot = -1, payload_len = 0;
+        const uint8_t *payload = nullptr;
+        if (!NextData(raw, sizeof(raw), &slot, &payload, &payload_len)) break;
+        if (slot < 0 || IsCheck(payload, payload_len)) continue; // a late message of the check before the match
 
         auto *res = (GekkoNetResult *)std::malloc(sizeof(GekkoNetResult));
         auto *copy = (uint8_t *)std::malloc((size_t)payload_len);
@@ -378,6 +520,8 @@ int sloppi_adapter_begin_room(const char *udp_host, uint16_t udp_port, uint64_t 
     for (auto &peer : sPeers) peer = Peer{};
     const char *force_env = std::getenv("SSB64_SLOPPI_FORCE_RELAY");
     sForceRelay = (force_env != nullptr && force_env[0] == '1');
+    const char *deaf_env = std::getenv("SSB64_SLOPPI_TEST_NO_PONG");
+    sNoPong = (deaf_env != nullptr && deaf_env[0] == '1');
     sStartMs = NowMs();
     sLastSendMs = 0;
     sState = SLOPPI_TRANS_RENDEZVOUS;
@@ -420,6 +564,7 @@ void sloppi_adapter_poll(void) {
             if (retry) {
                 SendPunch(kPktPunchPing, peer.pub);
                 SendPunch(kPktPunchPing, peer.lan);
+                for (const auto &heard : peer.heard) SendPunch(kPktPunchPing, heard);
             }
         }
     }
@@ -447,7 +592,36 @@ int sloppi_adapter_is_relayed(void) {
     return (sState == SLOPPI_TRANS_CONNECTED_RELAY) ? 1 : 0;
 }
 
+void sloppi_adapter_check_start(int ask) {
+    sloppi_adapter_check_stop();
+    if (sSock == SLOPPI_BAD_SOCK || !sloppi_adapter_is_ready()) return;
+    sCheck = std::make_unique<sloppi::ping::Check>(sLocalSlot, sPlayerCount, ask != 0, NowMs());
+    sCheckStop = false;
+    sCheckThread = std::thread(CheckThread);
+}
+
+int sloppi_adapter_check(int *state, int *ms, int *seconds_left) {
+    std::lock_guard<std::mutex> lock(sCheckMutex);
+    if (!sCheck) return 0;
+    if (state) *state = (int)sCheck->state();
+    if (ms) *ms = sCheck->ms();
+    if (seconds_left) *seconds_left = sCheck->seconds_left(NowMs());
+    return 1;
+}
+
+void sloppi_adapter_check_answer(int yes) {
+    std::lock_guard<std::mutex> lock(sCheckMutex);
+    if (sCheck) sCheck->Answer(yes != 0);
+}
+
+void sloppi_adapter_check_stop(void) {
+    sCheckThread.Stop();
+    std::lock_guard<std::mutex> lock(sCheckMutex);
+    sCheck.reset();
+}
+
 void sloppi_adapter_close(void) {
+    sloppi_adapter_check_stop();
     if (sSock != SLOPPI_BAD_SOCK) {
         sloppi_close_sock(sSock);
         sSock = SLOPPI_BAD_SOCK;

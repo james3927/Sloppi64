@@ -1,17 +1,33 @@
 diff --git a/port/first_run.cpp b/port/first_run.cpp
 --- a/port/first_run.cpp
 +++ b/port/first_run.cpp
-@@ -20,6 +20,9 @@
+@@ -1,6 +1,8 @@
+ #include "first_run.h"
+ #include "app_paths.h"
+ #include "native_dialog.h"
++#include "netplay/remix_patch.h"
++#include "netplay/remix_source.h"
+ #include "port_log.h"
+ 
+ #include <libultraship/libultraship.h>
+@@ -14,11 +16,16 @@
+ #include <chrono>
+ #include <cstdio>
+ #include <cstdlib>
++#include <cstring>
++#include <cwctype>
++#include <exception>
+ #include <filesystem>
+ #include <fstream>
+ #include <functional>
  #include <future>
++#include <new>
  #include <string>
- #include <vector>
-+#include <cstdint>
-+#include <iterator>
 +#include <utility>
+ #include <vector>
  
  #ifdef _WIN32
- #include <windows.h>
-@@ -37,15 +40,24 @@ namespace fs = std::filesystem;
+@@ -37,15 +44,25 @@ namespace fs = std::filesystem;
  static constexpr const char* kRegion  = "remix";
  static constexpr const char* kRomBase = "baserom.remix";
  static constexpr const char* kRomDesc = "Smash Remix 2.0.1 ROM";
@@ -19,6 +35,7 @@ diff --git a/port/first_run.cpp b/port/first_run.cpp
 + * US and JP ROMs, so without this check a wrong pick reaches torch and fails with a message about yamls/. */
 +static constexpr const char* kRomSha1 = "13716381ed5e29be2606e0f4724b18fd00789d04";
 +static constexpr const char* kUsRomSha1 = "e2929e10fccc0aa84e5776227e798abc07cedabf";
++static constexpr size_t kRomSize = 65536000;
 +static constexpr const char* kAppTitle = "Sloppi64";
  #elif defined(REGION_JP)
  static constexpr const char* kRegion  = "jp";
@@ -36,170 +53,755 @@ diff --git a/port/first_run.cpp b/port/first_run.cpp
  #endif
  
  namespace ssb64 {
-@@ -85,6 +97,77 @@ void WriteRecipeSidecar(const fs::path& o2rPath) {
+@@ -85,6 +102,17 @@ void WriteRecipeSidecar(const fs::path& o2rPath) {
  }
  
  // Search candidates in order; return the first that exists.
-+/* SHA-1 of the ROM in big-endian (.z64) byte order, whatever order the file is in (.z64, .v64 16-bit swapped,
-+ * .n64 32-bit little-endian), so it matches the hashes in config.yml. Empty string if the file cannot be read. */
++/* SHA-1 of the ROM in big-endian (.z64) byte order, whatever order the file is in, so it matches the hashes in config.yml.
++ * Empty string if the file cannot be read. */
 +std::string RomSha1Z64(const std::string& path) {
-+    std::ifstream f(fs::path(path), std::ios::binary);
-+    if (!f) {
++    remix_patch::Bytes rom;
++    if (!remix_patch::ReadFile(path, rom) || rom.size() < 4) {
 +        return {};
 +    }
-+    std::vector<unsigned char> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-+    if (d.size() < 4) {
-+        return {};
-+    }
-+    if (d[0] == 0x37 && d[1] == 0x80) { /* .v64: swap each 16-bit pair */
-+        for (size_t i = 0; i + 1 < d.size(); i += 2) std::swap(d[i], d[i + 1]);
-+    } else if (d[0] == 0x40 && d[1] == 0x12) { /* .n64: reverse each 32-bit word */
-+        for (size_t i = 0; i + 3 < d.size(); i += 4) {
-+            std::swap(d[i], d[i + 3]);
-+            std::swap(d[i + 1], d[i + 2]);
-+        }
-+    }
-+    uint32_t h[5] = { 0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u };
-+    const uint64_t bits = static_cast<uint64_t>(d.size()) * 8u;
-+    d.push_back(0x80);
-+    while (d.size() % 64 != 56) d.push_back(0);
-+    for (int i = 7; i >= 0; i--) d.push_back(static_cast<unsigned char>(bits >> (i * 8)));
-+    auto rol = [](uint32_t v, int n) { return (v << n) | (v >> (32 - n)); };
-+    for (size_t off = 0; off < d.size(); off += 64) {
-+        uint32_t w[80];
-+        for (int i = 0; i < 16; i++) {
-+            w[i] = (uint32_t(d[off + 4 * i]) << 24) | (uint32_t(d[off + 4 * i + 1]) << 16) |
-+                   (uint32_t(d[off + 4 * i + 2]) << 8) | uint32_t(d[off + 4 * i + 3]);
-+        }
-+        for (int i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
-+        uint32_t a = h[0], b = h[1], c = h[2], e4 = h[3], e = h[4];
-+        for (int i = 0; i < 80; i++) {
-+            uint32_t fn, k;
-+            if (i < 20) { fn = (b & c) | (~b & e4); k = 0x5A827999u; }
-+            else if (i < 40) { fn = b ^ c ^ e4; k = 0x6ED9EBA1u; }
-+            else if (i < 60) { fn = (b & c) | (b & e4) | (c & e4); k = 0x8F1BBCDCu; }
-+            else { fn = b ^ c ^ e4; k = 0xCA62C1D6u; }
-+            const uint32_t t = rol(a, 5) + fn + e + k + w[i];
-+            e = e4; e4 = c; c = rol(b, 30); b = a; a = t;
-+        }
-+        h[0] += a; h[1] += b; h[2] += c; h[3] += e4; h[4] += e;
-+    }
-+    char out[41];
-+    std::snprintf(out, sizeof(out), "%08x%08x%08x%08x%08x", h[0], h[1], h[2], h[3], h[4]);
-+    return out;
++    remix_patch::ToZ64(rom);
++    return remix_patch::Sha1(std::move(rom));
 +}
 +
-+/* Empty when the ROM is the one this build extracts from (or the build has no pinned hash); otherwise a message
-+ * for the player. */
-+std::string CheckRomHash(const std::string& rom) {
+ std::string FindExisting(const std::vector<std::string>& candidates) {
+     for (const auto& c : candidates) {
+         if (!c.empty() && fs::exists(c)) {
+@@ -242,6 +270,8 @@ std::string FindTorchExecutable() {
+ }
+ 
+ constexpr const char* kTorchExitedPrefix = "Torch exited with code ";
++constexpr const char* kMoveIt = " lies in the folder torch-work, which the game empties during set-up. Move it to another folder and "
++                                "choose it there.";
+ 
+ #ifdef _WIN32
+ /**
+@@ -368,6 +398,112 @@ std::string FindAssetConfigDir() {
+     return {};
+ }
+ 
++/* Set-up empties its work folder. True if that would delete this file: it lies in there, whichever way it is written, or is a link to
++ * something in there. Compares the real folders, and the names too: where a folder can't be looked at, only they are left. */
++bool IsInWorkFolder(const std::string& file, const fs::path& workDir) {
++    const auto name = [](const fs::path& p) {
++        fs::path::string_type text = p.lexically_normal().native();
++#ifdef _WIN32
++        for (wchar_t& c : text) c = static_cast<wchar_t>(std::towlower(c));
++#endif
++        return text;
++    };
++    std::error_code ec;
++    const fs::path here = fs::absolute(fs::path(file), ec);
++    const fs::path real = fs::weakly_canonical(here, ec), folder = fs::weakly_canonical(here.parent_path(), ec);
++    for (fs::path p : {real, folder / here.filename(), here.lexically_normal()}) { /* empty where it can't be found out */
++        while (p.has_parent_path() && p != p.parent_path()) {
++            p = p.parent_path();
++            if ((fs::equivalent(p, workDir, ec) && !ec) || name(p) == name(workDir)) {
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++/* The Remix team's patch as files that are already here, beside the program, in the player's folder, or beside the ROM: the patch out
++ * of their release, or its zip. Nobody has checked them yet. */
++std::vector<std::string> FindRemixPatches(const std::string& rom) {
++    std::vector<std::string> found;
++#if defined(REGION_REMIX)
++    std::vector<std::string> folders = {RealAppBundlePath(), Ship::Context::GetAppDirectoryPath(), "."};
++    if (!rom.empty()) {
++        folders.push_back(fs::path(rom).parent_path().string());
++    }
++    for (const auto& folder : folders) {
++        for (const char* name : {remix_source::kPatchName, remix_source::kZipName}) {
++            const std::string file = FindExistingFile({(folder.empty() ? "." : folder) + "/" + name});
++            if (!file.empty()) {
++                found.push_back(file);
++            }
++        }
++    }
++#else
++    (void)rom;
++#endif
++    return found;
++}
++
++#if defined(REGION_REMIX)
++/* The one place that says where the patch comes from: a file, or the download that the player agreed to. Empty when `source` holds
++ * it, otherwise a message for the player. Runs on the worker thread, after the ROM was checked. */
++std::string GetRemixPatch(const std::string& rom, const fs::path& workDir, remix_source::Source& source) {
++    if (!source.patch.empty()) {
++        return {};
++    }
++    std::vector<std::string> files;
++    if (!source.file.empty()) {
++        if (IsInWorkFolder(source.file, workDir)) {
++            return std::string("The patch file") + kMoveIt;
++        }
++        files = {source.file};
++    } else if (!source.skipFound) {
++        files = FindRemixPatches(rom);
++    }
++    std::string error;
++    for (const auto& file : files) { /* a bad one doesn't hide a good one */
++        port_log("first_run: Remix patch from %s\n", file.c_str());
++        error = remix_source::Load(file, source.patch);
++        if (error.empty()) {
++            return {};
++        }
++    }
++    if (!files.empty()) {
++        return error;
++    }
++    if (source.mayDownload) {
++        port_log("first_run: the player agreed to download the Remix patch\n");
++        return remix_source::Download(source);
++    }
++    return "The game needs the Smash Remix patch for this ROM.";
++}
++#endif
++
++/* Which patch files are there now, with size and time, so that a new or another file shows. For the window's own thread: never throws. */
++std::string PatchesThere(const std::string& rom) {
++    std::string seen;
++    try {
++        for (const auto& file : FindRemixPatches(rom)) {
++            std::error_code ec;
++            const auto size = fs::file_size(file, ec);
++            const auto time = fs::last_write_time(file, ec).time_since_epoch().count();
++            seen += file + "|" + std::to_string(size) + "|" + std::to_string(static_cast<long long>(time)) + "\n";
++        }
++    } catch (const std::exception&) {
++    }
++    return seen;
++}
++
++bool IsThere(const char* path) {
++    try {
++        std::error_code ec;
++        return fs::exists(path, ec);
++    } catch (const std::exception&) { /* a name that the system can't have */
++        return false;
++    }
++}
++
+ std::string FindBaseRom() {
+     const std::string appData = Ship::Context::GetAppDirectoryPath();
+     const std::string bundle = RealAppBundlePath();
+@@ -378,6 +514,17 @@ std::string FindBaseRom() {
+         }
+     }
+ 
++#if defined(REGION_REMIX)
++    /* The original game's ROM is enough when the patch is there. A Remix ROM always comes first. */
++    if (!FindRemixPatches({}).empty()) {
++        for (const auto& base : {appData, bundle, bundle + "/..", std::string(".")}) {
++            for (const char* ext : {"z64", "n64", "v64"}) {
++                candidates.push_back(base + "/baserom.us." + ext);
++            }
++        }
++    }
++#endif
++
+     const std::string found = FindExisting(candidates);
+     if (found.empty()) {
+         return {};
+@@ -392,6 +539,35 @@ std::string FindBaseRom() {
+     return found;
+ }
+ 
++/* Empty when this build can make its archive from the ROM; otherwise a message for the player. `original` is set for the original
++ * game's ROM, which has to be turned into the Remix ROM first; `otherChoice` for a good ROM that the player said they don't have. */
++std::string CheckRomHash(const std::string& rom, RomChoice choice, bool& original, bool& otherChoice) {
 +    if (kRomSha1 == nullptr) {
 +        return {};
 +    }
 +    const std::string got = RomSha1Z64(rom);
 +    port_log("first_run: ROM SHA-1 %s (want %s)\n", got.empty() ? "<unreadable>" : got.c_str(), kRomSha1);
 +    if (got == kRomSha1) {
-+        return {};
++        otherChoice = choice == RomChoice::Original;
++        return otherChoice ? "This is a Smash Remix 2.0.1 ROM already. It works as it is." : "";
 +    }
 +    if (got.empty()) {
-+        return "Could not read that file.";
++        return "Could not read that file, or it is too large for a Nintendo 64 ROM.";
 +    }
 +#if defined(REGION_REMIX)
 +    if (got == kUsRomSha1) {
-+        return "That is the original Super Smash Bros. ROM. Sloppi64 needs the Smash Remix 2.0.1 ROM.";
++        original = true;
++        otherChoice = choice == RomChoice::Remix;
++        return otherChoice ? "This is the original Super Smash Bros. ROM, not Smash Remix. You can play with it too." : "";
++    }
++    if (choice == RomChoice::Original) {
++        return "That is not the original Super Smash Bros. (US) ROM (SHA-1 " + got +
++               ").\nOther regions and changed ROMs do not work.";
 +    }
 +#endif
-+    return std::string("That is not the ") + kRomDesc + " (SHA-1 " + got + ").\nOther Remix versions do not work: it must be 2.0.1.";
++    return "That is not the " + std::string(kRomDesc) + " (SHA-1 " + got + ").\nOther Remix versions do not work: it must be 2.0.1.";
 +}
 +
- std::string FindExisting(const std::vector<std::string>& candidates) {
-     for (const auto& c : candidates) {
-         if (!c.empty() && fs::exists(c)) {
-@@ -480,6 +563,18 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+ void DrawWizardFrame(const std::function<void()>& drawContents) {
+     auto context = Ship::Context::GetInstance();
+     auto window = context->GetWindow();
+@@ -408,8 +584,14 @@ void DrawWizardFrame(const std::function<void()>& drawContents) {
+ 
+ } // namespace
+ 
+-ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool silent,
+-                                       const std::string& romOverridePath) {
++/* New files can't be made, and there are some of an older version: go on with those rather than not at all. */
++static ExtractionResult KeepOldArchive(const fs::path& targetPath, const std::string& error, const std::string& logPath) {
++    port_log("first_run: continuing with the existing (possibly stale) %s: %s\n", SSB64_O2R_NAME, error.c_str());
++    return { true, targetPath.string(), {}, logPath };
++}
++
++static ExtractionResult ExtractAssets(const std::string& target_o2r_path, bool silent, const std::string& romOverridePath,
++                                      RomChoice choice, remix_source::Source* source) {
+     std::error_code ec;
+     const fs::path absoluteTargetPath = fs::absolute(fs::path(target_o2r_path), ec);
+     const fs::path targetPath = ec ? fs::path(target_o2r_path) : absoluteTargetPath;
+@@ -480,6 +662,36 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
      }
      port_log("first_run: using ROM %s\n", rom.c_str());
  
-+    const std::string hashError = CheckRomHash(rom);
-+    if (!hashError.empty()) {
-+        port_log("first_run: ERROR wrong ROM: %s\n", hashError.c_str());
++    bool original = false, otherChoice = false;
++    remix_source::Source found; /* nobody was asked: only a patch that is already here counts */
++    if (source == nullptr) {
++        source = &found;
++    }
++    bool noPatch = false;
++    const fs::path workDir = fs::absolute(targetPath.parent_path() / "torch-work");
++    std::string romError = IsInWorkFolder(rom, workDir) ? std::string("The ROM") + kMoveIt : CheckRomHash(rom, choice, original, otherChoice);
++    if (!romError.empty()) {
++        port_log("first_run: ERROR wrong ROM: %s\n", romError.c_str());
++    }
++#if defined(REGION_REMIX)
++    else if (original) {
++        romError = GetRemixPatch(rom, workDir, *source);
++        noPatch = !romError.empty();
++        if (noPatch) {
++            port_log("first_run: ERROR no patch for the original ROM: %s\n", romError.c_str());
++        }
++    }
++#endif
++    if (!romError.empty()) {
 +        if (staleRecipe) {
-+            return { true, targetPath.string(), {}, {} };
++            return KeepOldArchive(targetPath, romError, {});
 +        }
 +        if (!silent) {
-+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wrong ROM", hashError.c_str(), nullptr);
++            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wrong ROM", romError.c_str(), nullptr);
 +        }
-+        return { false, {}, hashError, {} };
++        return { false, {}, romError, {}, otherChoice, noPatch };
 +    }
 +
      const std::string cfgDir = FindAssetConfigDir();
      if (cfgDir.empty()) {
          port_log("first_run: ERROR could not locate config.yml + yamls/%s/\n", kRegion);
-@@ -545,12 +640,12 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+@@ -495,8 +707,7 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+     port_log("first_run: torch executable -> %s\n", torchExe.c_str());
+ 
+     fs::create_directories(targetPath.parent_path());
+-    const fs::path workDir = fs::absolute(targetPath.parent_path() / "torch-work");
+-    fs::remove_all(workDir, ec);
++    fs::remove_all(workDir, ec); /* no file of the player's is in there: see IsInWorkFolder */
+     ec.clear();
+     fs::create_directories(workDir, ec);
+     if (ec) {
+@@ -522,6 +733,29 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+     const std::string runDir = workDir.string();
+     port_log("first_run: torch work dir -> %s\n", runDir.c_str());
+ 
++#if defined(REGION_REMIX)
++    /* From here on it is the same as with a Remix ROM. The made ROM lives in the work folder: gone when the archive is ready, and
++     * also at the next start if this one is stopped half way. */
++    const fs::path madeRom = workDir / "baserom.remix.z64";
++    if (original) {
++        port_log("first_run: original ROM; making the Remix ROM\n");
++        const std::string error = remix_patch::MakeRemixRom(rom, kUsRomSha1, source->patch, madeRom, kRomSize, kRomSha1);
++        if (!error.empty()) {
++            port_log("first_run: ERROR no Remix ROM made: %s\n", error.c_str());
++            fs::remove_all(workDir, ec);
++            if (staleRecipe) {
++                return KeepOldArchive(targetPath, error, {});
++            }
++            if (!silent) {
++                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kAppTitle, error.c_str(), nullptr);
++            }
++            return { false, {}, error, {} };
++        }
++        port_log("first_run: Remix ROM made, SHA-1 %s\n", kRomSha1);
++        rom = madeRom.string();
++    }
++#endif
++
+     const std::string preferredLogPath = Ship::Context::GetPathRelativeToAppDirectory("logs/asset-extract.log");
+     const std::string logPath = ResolveLogPath(preferredLogPath, cfgDir, runDir);
+     if (!logPath.empty()) {
+@@ -534,23 +768,27 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+     AppendLogLine(logPath, "Command: " + commandLine);
+ 
+     std::string commandError;
+-    if (!RunTorchCommand(commandLine, runDir, logPath, commandError)) {
++    const bool extracted = RunTorchCommand(commandLine, runDir, logPath, commandError);
++#if defined(REGION_REMIX)
++    fs::remove(madeRom, ec); /* also when it failed: never leave a ROM behind */
++    ec.clear();
++#endif
++    if (!extracted) {
+         port_log("first_run: ERROR extractor failed: %s\n", commandError.c_str());
+         if (staleRecipe) {
+             /* Re-extraction failed but the previous archive is untouched —
+              * keep running on it rather than blocking the user. */
+-            port_log("first_run: recipe re-extraction failed; continuing with "
+-                     "the existing (possibly stale) %s\n", SSB64_O2R_NAME);
+-            return { true, targetPath.string(), {}, logPath };
++            return KeepOldArchive(targetPath, commandError, logPath);
          }
          const bool torchRan = commandError.rfind(kTorchExitedPrefix, 0) == 0;
++        if (torchRan) { /* the first-run window shows this, too */
++            commandError += kRomSha1 ? ". Your ROM was checked and is the right one. Is the disk full?"
++                                     : ". The most common cause is a ROM other than the " + std::string(kRomDesc) + ".";
++        }
          const std::string msg =
 -            "BattleShip failed to extract assets from your ROM.\n\n"
 +            std::string(kAppTitle) + " failed to extract assets from your ROM.\n\n"
              "Error:\n  " + commandError +
-             "\n\nCheck the extraction log for details:\n  " + logPath +
+-            "\n\nCheck the extraction log for details:\n  " + logPath +
 -            (torchRan ? "\n\nThe most common cause is a non-NTSC-U-v1.0 ROM. Verify your "
 -                        "dump's SHA-1 matches a supported hash printed in that log."
 -                      : "");
-+            (torchRan ? std::string("\n\nThe most common cause is a ROM other than the ") + kRomDesc +
-+                            ". Verify your dump's SHA-1 matches a supported hash printed in that log."
-+                      : std::string());
++            "\n\nCheck the extraction log for details:\n  " + logPath;
          if (!silent) {
              SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,
                                       "Asset extraction failed", msg.c_str(),
-@@ -622,6 +717,13 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+@@ -566,9 +804,7 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+         port_log("first_run: ERROR extractor reported success but %s is missing\n",
+                  emitted.c_str());
+         if (staleRecipe) {
+-            port_log("first_run: recipe re-extraction produced no archive; continuing "
+-                     "with the existing (possibly stale) %s\n", SSB64_O2R_NAME);
+-            return { true, targetPath.string(), {}, logPath };
++            return KeepOldArchive(targetPath, "the extractor made no archive", logPath);
+         }
+         return { false, {}, "Torch reported success but " SSB64_O2R_NAME " is missing", logPath };
+     }
+@@ -592,6 +828,20 @@ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool
+     return { true, targetPath.string(), {}, logPath };
+ }
+ 
++/* An exception must not close the game: making the ROM needs about 300 MB, and a PC may not have them. */
++ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool silent, const std::string& romOverridePath,
++                                       RomChoice choice, remix_source::Source* source) {
++    try {
++        return ExtractAssets(target_o2r_path, silent, romOverridePath, choice, source);
++    } catch (const std::bad_alloc&) {
++        port_log("first_run: ERROR out of memory\n");
++        return { false, {}, "There is not enough free memory. Close other programs and try again.", {} };
++    } catch (const std::exception& e) {
++        port_log("first_run: ERROR %s\n", e.what());
++        return { false, {}, std::string("Something went wrong: ") + e.what(), {} };
++    }
++}
++
+ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+     port_log("first_run: launching ImGui wizard\n");
+ 
+@@ -612,6 +862,15 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+ 
+     enum class State { WaitingForRom, Extracting, Done, Cancelled };
+     State state = State::WaitingForRom;
++    /* The first page asks which ROM the player has (Any: not answered yet). The other two are the same page with other words. */
++#if defined(REGION_REMIX)
++    RomChoice choice = RomChoice::Any;
++#else
++    RomChoice choice = RomChoice::Remix; /* one ROM only: nothing to ask */
++#endif
++    bool offerOther = false; /* the ROM belongs to the other choice: show the button that leads there */
++    enum class Focus { None, Browse, Other, Extract };
++    Focus focus = Focus::None; /* where the keyboard or controller goes next, so that Enter leads on */
+     std::string statusMsg;
+ 
+     // Test hook: SSB64_WIZARD_AUTOCANCEL=N cancels after the Nth frame.
+@@ -622,6 +881,39 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
          autoCancelFrame = std::atoi(env);
      }
      int frameCount = 0;
 +    /* Test hook: SSB64_WIZARD_ROM=<path> fills in the ROM path and presses Extract on the first frame, so a clean
 +     * folder's first run can be tested without driving the modal by hand (first_run_test.py). */
 +    bool autoExtract = false;
++    remix_source::Source source;
++    bool patchReady = false; /* nothing to download or to choose any more */
++    bool patchChecked = false; /* kept here: while the worker runs, only the atomics of `source` may be read */
++    std::string patchesThere, lookedFor = "\n"; /* files beside the program or the ROM, and for which ROM that was looked up */
++    Uint32 lookedAt = 0;
++    if (const char* env = std::getenv("SSB64_WIZARD_PATCH")) { /* and this one chooses the file with the Remix patch */
++        source.file = env;
++    }
++#ifdef SLOPPI_UPDATE_TEST /* test builds only: remix_download_test.py says yes to the download from its own server */
++    source.mayDownload = std::getenv("SSB64_WIZARD_DOWNLOAD") != nullptr;
++    /* first_run_care_test.py: drop this file on the window, then press Extract; press Cancel, or Extract again, at this frame */
++    const char* testDrop = std::getenv("SSB64_WIZARD_DROP");
++    const char* testCancel = std::getenv("SSB64_WIZARD_CANCEL_AT");
++    const char* testExtract = std::getenv("SSB64_WIZARD_EXTRACT_AT");
++    int testFrame = 0;
++#endif
 +    if (const char* env = std::getenv("SSB64_WIZARD_ROM")) {
 +        std::snprintf(romPath, sizeof(romPath), "%s", env);
 +        autoExtract = env[0] != '\0';
++        if (autoExtract) choice = RomChoice::Remix;
 +    }
++    if (const char* env = std::getenv("SSB64_WIZARD_CHOICE")) { /* and this one answers the first page: remix or original */
++        choice = std::string(env) == "original" ? RomChoice::Original : RomChoice::Remix;
++    }
++
++    /* The window also works with the arrow keys and Enter, and with a controller. Afterwards as before. */
++    const ImGuiConfigFlags navBefore = ImGui::GetIO().ConfigFlags;
++    const bool cursorBefore = ImGui::GetIO().ConfigNavCursorVisibleAlways;
++    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
++    ImGui::GetIO().ConfigNavCursorVisibleAlways = true; /* Enter does nothing while the frame around the button is hidden */
  
      auto fdm = context->GetFileDropMgr();
  
-@@ -693,8 +795,8 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+@@ -666,14 +958,34 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+             break;
+         }
+ 
++#ifdef SLOPPI_UPDATE_TEST
++        testFrame++;
++        if (testDrop && testFrame == 150 && fdm) { /* what the window's drop event calls, on both systems */
++            fdm->SetDroppedFile(const_cast<char*>(testDrop));
++        }
++        if (testDrop && testFrame == 250) autoExtract = true;
++        if (testExtract && testFrame == std::atoi(testExtract)) autoExtract = true;
++        if (testCancel && testFrame == std::atoi(testCancel)) source.cancel = true;
++#endif
++
+         // Drag-drop integration: if the user dropped a file on the window
+         // since last frame, paste its path into the input. SDL already
+         // routes SDL_DROPFILE events to FileDropMgr via Fast3dWindow's
+         // event handler; we just consume them here.
+         if (fdm && fdm->FileDropped()) {
+-            if (const char* p = fdm->GetDroppedFile()) {
++            const char* p = fdm->GetDroppedFile();
++            const char* ending = p ? std::strrchr(p, '.') : nullptr;
++            const bool patchFile = ending && (SDL_strcasecmp(ending, ".zip") == 0 || SDL_strcasecmp(ending, ".xdelta") == 0);
++            if (p && patchFile && choice != RomChoice::Remix) { /* the Remix patch, not a ROM */
++                if (state != State::Extracting) {
++                    source.file = p;
++                    statusMsg.clear();
++                    port_log("first_run: drag-drop, patch -> %s\n", p);
++                }
++            } else if (p) {
+                 std::snprintf(romPath, sizeof(romPath), "%s", p);
+                 statusMsg.clear();
++                offerOther = false;
+                 port_log("first_run: drag-drop -> %s\n", p);
+             }
+             fdm->ClearDroppedFile();
+@@ -692,13 +1004,70 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                                        ImGuiWindowFlags_AlwaysAutoResize |
                                         ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoSavedSettings)) {
-                 ImGui::TextWrapped(
+-                ImGui::TextWrapped(
 -                    "BattleShip needs to extract assets from your "
 -                    "Nintendo 64 ROM before it can launch.");
-+                    "%s needs to extract assets from your "
-+                    "Nintendo 64 ROM before it can launch.", kAppTitle);
-                 ImGui::Spacing();
-                 ImGui::TextWrapped(
-                     "Required: a %s dump in .z64, .n64, or .v64 format.",
-@@ -709,7 +811,7 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+-                ImGui::Spacing();
+-                ImGui::TextWrapped(
+-                    "Required: a %s dump in .z64, .n64, or .v64 format.",
+-                    kRomDesc);
++                if (choice == RomChoice::Any) {
++                    ImGui::TextWrapped("%s makes its game files from your own Nintendo 64 ROM. It does this only once.", kAppTitle);
++                    ImGui::Spacing();
++                    ImGui::TextUnformatted("Which ROM do you have?");
++                    ImGui::Spacing();
++                    if (ImGui::Button("I have a Smash Remix 2.0.1 ROM", ImVec2(-1, 36))) {
++                        choice = RomChoice::Remix;
++                        focus = Focus::Browse;
++                    }
++                    ImGui::SetItemDefaultFocus();
++                    if (ImGui::Button("I only have the original Super Smash Bros. ROM", ImVec2(-1, 36))) {
++                        choice = RomChoice::Original;
++                        focus = Focus::Browse;
++                        romPath[0] = '\0'; /* what stands there is the usual place of a Remix ROM */
++                    }
++                    ImGui::Spacing();
++                    if (ImGui::Button("Quit", ImVec2(120, 0))) {
++                        state = State::Cancelled;
++                        ImGui::CloseCurrentPopup();
++                    }
++                    ImGui::EndPopup();
++                    return;
++                }
++                const bool fromOriginal = choice == RomChoice::Original;
++                if (fromOriginal) {
++                    ImGui::TextWrapped("Choose your original Super Smash Bros. ROM (US version), as .z64, .n64 or .v64.");
++                    ImGui::Spacing();
++                    ImGui::TextWrapped("%s makes Smash Remix 2.0.1 from it. You get the same game as with a Remix ROM, and your ROM "
++                                       "file is not changed.", kAppTitle);
++                    if (state != State::Extracting) {
++                        /* Once a second: the player may put the file there while this window is open. */
++                        if (lookedFor != romPath || SDL_GetTicks() - lookedAt > 1000) {
++                            lookedFor = romPath;
++                            lookedAt = SDL_GetTicks();
++                            const std::string now = PatchesThere(romPath);
++                            if (now != patchesThere) {
++                                port_log("first_run: patch files there now: %s\n", now.empty() ? "none" : now.c_str());
++                                patchesThere = now;
++                                source.skipFound = false; /* another file than the one that was no good */
++                            }
++                        }
++                        patchChecked = !source.patch.empty();
++                        patchReady = patchChecked || !source.file.empty() || (!source.skipFound && !patchesThere.empty());
++                    }
++                    ImGui::Spacing();
++                    if (patchReady) {
++                        ImGui::TextWrapped("%s", patchChecked ? "The Smash Remix patch is here and was checked."
++                                                 : "There is a file with the Smash Remix patch. The game checks it before it uses it.");
++                    } else {
++                        ImGui::TextWrapped("For this it needs the Smash Remix team's patch%s", remix_source::CanDownload() ?
++                                           ". It can download it now, once: 63 MB, from the team's page on GitHub. GitHub sees your internet "
++                                           "address then, as with any website." : ".");
++                        ImGui::TextWrapped("File: %s from github.com/JSsixtyfour/smashremix, release 2.0.1", remix_source::kZipName);
++                        ImGui::TextWrapped("You can also get this file yourself: choose it here, drop it on this window, or put it beside your ROM.");
++                    }
++                } else {
++                    ImGui::TextWrapped(
++                        "%s needs to extract assets from your "
++                        "Nintendo 64 ROM before it can launch.", kAppTitle);
++                    ImGui::Spacing();
++                    ImGui::TextWrapped(
++                        "Required: a %s dump in .z64, .n64, or .v64 format.",
++                        kRomDesc);
++                }
+                 ImGui::Separator();
+ 
+                 ImGui::Text("ROM path:");
+@@ -707,14 +1076,20 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                 ImGui::SetNextItemWidth(-100);
+                 ImGui::InputText("##rompath", romPath, sizeof(romPath));
                  ImGui::SameLine();
++                if (focus == Focus::Browse) {
++                    ImGui::SetKeyboardFocusHere();
++                    focus = Focus::None;
++                }
                  if (ImGui::Button("Browse...", ImVec2(90, 0))) {
                      std::string picked = ssb64::OpenFileDialog(
 -                        "Select your Super Smash Bros. ROM",
-+                        std::string("Select your ") + kRomDesc,
++                        fromOriginal ? "Select your original Super Smash Bros. (US) ROM" : std::string("Select your ") + kRomDesc,
                          {"z64", "n64", "v64"});
                      if (!picked.empty()) {
                          std::snprintf(romPath, sizeof(romPath), "%s",
-@@ -747,7 +849,9 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                                       picked.c_str());
+                         statusMsg.clear();
++                        offerOther = false;
++                        focus = Focus::Extract;
+                         port_log("first_run: native picker -> %s\n",
+                                  picked.c_str());
+                     }
+@@ -728,18 +1103,43 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+ 
+                 if (state == State::Extracting) {
+                     ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.2f, 1.0f),
+-                                       "Extracting assets — please wait...");
++                                       "%s", source.downloading ? "Downloading the Smash Remix patch..."
++                                                                 : "Making the game files. This can take a minute...");
+                     // Indeterminate progress bar. Extraction does not emit
+                     // progress callbacks, so we animate a marquee-style
+                     // fraction that loops every ~2 s. ImGui doesn't
+                     // ship a marquee helper; pass a fraction in [0,1]
+                     // and an empty overlay string with a sliding
+                     // SetNextItemWidth to fake it.
+-                    const float t = (frameCount % 120) / 120.0f;
+-                    ImGui::ProgressBar(t, ImVec2(-1, 0), "Extracting " SSB64_O2R_NAME "...");
++                    if (source.downloading) {
++                        const double mb = 1024.0 * 1024.0, got = static_cast<double>(source.got);
++                        char text[64];
++                        std::snprintf(text, sizeof(text), "%.1f of %.1f MB", got / mb, remix_source::kZipSize / mb);
++                        ImGui::ProgressBar(static_cast<float>(got / remix_source::kZipSize), ImVec2(-130, 0), text);
++                        ImGui::SameLine();
++                        if (ImGui::Button("Cancel", ImVec2(120, 0))) {
++                            source.cancel = true;
++                        }
++                    } else {
++                        const float t = (frameCount % 120) / 120.0f;
++                        ImGui::ProgressBar(t, ImVec2(-1, 0), "Extracting " SSB64_O2R_NAME "...");
++                    }
+                 } else if (!statusMsg.empty()) {
+-                    ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
++                    /* Wrapped: a message can be longer than the window is wide. */
++                    ImGui::PushTextWrapPos(0.0f);
++                    ImGui::TextColored(offerOther ? ImVec4(1.0f, 0.85f, 0.2f, 1.0f) /* no fault */ : ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
+                                        "%s", statusMsg.c_str());
++                    ImGui::PopTextWrapPos();
++                    if (offerOther && focus == Focus::Other) {
++                        ImGui::SetKeyboardFocusHere();
++                        focus = Focus::None;
++                    }
++                    if (offerOther && ImGui::Button(fromOriginal ? "Go on with this Smash Remix ROM" : "Go on with this original ROM")) {
++                        choice = fromOriginal ? RomChoice::Remix : RomChoice::Original; /* the ROM's path stays: one press on Extract */
++                        statusMsg.clear();
++                        offerOther = false;
++                        focus = Focus::Extract;
++                    }
+                 }
+ 
+                 ImGui::Spacing();
+@@ -747,21 +1147,61 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
                  const bool busy = (state == State::Extracting);
                  ImGui::BeginDisabled(busy);
  
 -                if (ImGui::Button("Extract", ImVec2(120, 0))) {
-+                const bool extractPressed = ImGui::Button("Extract", ImVec2(120, 0)) || (autoExtract && !busy);
+-                    if (!fs::exists(romPath)) {
++                if (focus == Focus::Extract && !busy) {
++                    ImGui::SetKeyboardFocusHere();
++                    focus = Focus::None;
++                }
++                const bool askFirst = fromOriginal && !patchReady; /* the button names the download, and is the yes to it */
++                bool extractPressed = autoExtract && !busy;
 +                autoExtract = false;
++                if (!askFirst) {
++                    extractPressed |= ImGui::Button("Extract", ImVec2(120, 0));
++                } else {
++                    if (remix_source::CanDownload()) {
++                        if (ImGui::Button("Download and go on", ImVec2(170, 0))) {
++                            source.mayDownload = extractPressed = true;
++                        }
++                        ImGui::SameLine();
++                    }
++                    if (ImGui::Button("I have the file...", ImVec2(150, 0))) {
++                        const std::string picked = ssb64::OpenFileDialog(std::string("Select ") + remix_source::kZipName, {"zip", "xdelta"});
++                        if (!picked.empty()) {
++                            source.file = picked;
++                            statusMsg.clear();
++                            focus = Focus::Extract;
++                        }
++                    }
++                    ImGui::SameLine();
++                    if (ImGui::Button("Open the team's page", ImVec2(170, 0))) {
++                        SDL_OpenURL(remix_source::kPage);
++                    }
++                }
 +                if (extractPressed) {
-                     if (!fs::exists(romPath)) {
++                    if (!IsThere(romPath)) {
                          statusMsg = "ROM not found at that path.";
                      } else {
-@@ -786,6 +890,7 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                         state = State::Extracting;
++                        source.cancel = false;
+                         statusMsg.clear();
++                        offerOther = false;
+                         std::string target = target_o2r_path;
+                         std::string selectedRom = romPath;
+-                        extractFuture = std::async(std::launch::async, [target, selectedRom]() {
+-                            return ExtractAssetsIfNeeded(target, true, selectedRom);
++                        extractFuture = std::async(std::launch::async, [target, selectedRom, choice, &source]() {
++                            return ExtractAssetsIfNeeded(target, true, selectedRom, choice, &source);
+                         });
+                         extractRunning = true;
+                     }
+                 }
+ 
++#if defined(REGION_REMIX)
++                if (!askFirst) ImGui::SameLine();
++                if (ImGui::Button("Back", ImVec2(120, 0))) {
++                    choice = RomChoice::Any;
++                    statusMsg.clear();
++                    offerOther = false;
++                    std::snprintf(romPath, sizeof(romPath), "%s/%s.z64", appData.c_str(), kRomBase);
++                }
++#endif
+                 ImGui::SameLine();
+                 if (ImGui::Button("Quit", ImVec2(120, 0))) {
+                     state = State::Cancelled;
+@@ -785,8 +1225,18 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+                     state = State::Done;
                  } else {
                      state = State::WaitingForRom;
++                    offerOther = result.otherChoice;
++                    if (offerOther) focus = Focus::Other;
                      statusMsg = "Extraction failed";
+-                    if (!result.error.empty()) {
 +                    port_log("first_run: wizard extraction failed: %s\n", result.error.c_str());
-                     if (!result.error.empty()) {
++                    if (result.noPatch) { /* back to the choice: download it, or choose a file */
++                        source.skipFound = source.skipFound || (patchReady && source.file.empty());
++                        source.file.clear();
++                        source.mayDownload = false;
++                    }
++                    if (offerOther || result.noPatch) {
++                        statusMsg = result.error; /* the extraction itself did not fail */
++                    } else if (!result.error.empty()) {
                          statusMsg += ": " + result.error;
                      }
+                     if (!result.logPath.empty()) {
+@@ -799,6 +1249,7 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+     // If we're exiting with a future still in flight (cancel during
+     // extraction), block on it so the thread doesn't outlive the
+     // future's stored state.
++    source.cancel = true; /* a download is left at once */
+     if (extractFuture.valid()) {
+         extractFuture.wait();
+     }
+@@ -806,6 +1257,8 @@ bool RunFirstRunWizard(const std::string& target_o2r_path) {
+     if (fdm) {
+         fdm->UnregisterDropHandler(consumer);
+     }
++    ImGui::GetIO().ConfigFlags = navBefore;
++    ImGui::GetIO().ConfigNavCursorVisibleAlways = cursorBefore;
+ 
+     if (state == State::Cancelled) {
+         port_log("first_run: wizard cancelled by user\n");
+diff --git a/port/first_run.h b/port/first_run.h
+--- a/port/first_run.h
++++ b/port/first_run.h
+@@ -2,6 +2,8 @@
+ 
+ #include <string>
+ 
++namespace remix_source { struct Source; } /* netplay/remix_source.h */
++
+ namespace ssb64 {
+ 
+ struct ExtractionResult {
+@@ -9,8 +11,13 @@ struct ExtractionResult {
+     std::string outputPath;
+     std::string error;
+     std::string logPath;
++    bool otherChoice = false; /* the ROM is right, but belongs to the other choice of the first-run window */
++    bool noPatch = false;     /* the ROM is right, but the patch for it isn't there or is no good */
+ };
+ 
++/* Which ROM the player said they have. Any: nobody was asked. */
++enum class RomChoice { Any, Remix, Original };
++
+ /* Ensure BattleShip.o2r exists at `target_o2r_path`. If it doesn't, locate a
+  * ROM (.z64 / .n64 / .v64), config.yml + yamls/us, and invoke the standalone
+  * Torch executable to build the archive. */
+@@ -18,7 +25,8 @@ struct ExtractionResult {
+ // ImGui wizard sets this so failures land in the wizard's own status
+ // line instead of an alien-looking second dialog.
+ ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool silent = false,
+-                                       const std::string& romOverridePath = {});
++                                       const std::string& romOverridePath = {}, RomChoice choice = RomChoice::Any,
++                                       remix_source::Source* source = nullptr);
+ 
+ /* Drive an ImGui first-run wizard until either:
+  *   - the user provides a ROM and extraction succeeds (returns true,
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1909,6 +1909,12 @@
+     target_compile_definitions(${PROJECT_NAME} PRIVATE RAPHNET_WITH_SDL_HID=1)
+ endif()
+ 
++# In a test build the first start may take the Remix patch from a server on this PC (port/netplay/remix_source.cpp).
++if(SLOPPI_UPDATE_TEST)
++    set_property(SOURCE port/first_run.cpp port/netplay/remix_source.cpp APPEND PROPERTY COMPILE_DEFINITIONS
++        SLOPPI_UPDATE_TEST=1)
++endif()
++
+ # Linux: accounts, matchmaking and rooms through libcurl (port/netplay/net_http.h, net_ws.h). Windows has WinHTTP. The WebSocket
+ # needs a libcurl that has one switched on, so this takes the static one that PKG_CONFIG_PATH points to.
+ option(SLOPPI_CURL "Linux: build the online service, with libcurl" OFF)

@@ -19,7 +19,7 @@ class QuickLobbyTests(unittest.TestCase):
                 [(uid, uid.upper(), uid.upper() + "#123") for uid in "ab"])
 
     def open(self, mode, stages=(None, None)):
-        entries = [QueueEntry(uid, 1, "default", fkind, 0, 0, stage, True)
+        entries = [QueueEntry(uid, 1, 1, "default", fkind, 0, 0, stage, True)
                    for uid, fkind, stage in (("a", 3, stages[0]), ("b", 5, stages[1]))]
         asyncio.run(self.rooms.open_quick(mode, entries))
         return self.clients["b"].inbox[-1]
@@ -67,6 +67,41 @@ class QuickLobbyTests(unittest.TestCase):
         self.assertEqual((launch["mode"], launch["stage_kind"]), ("unranked", 16))
         row = self.db.conn.execute("SELECT ranked FROM matches WHERE id=?", (launch["match_id"],)).fetchone()
         self.assertEqual(row[0], 0)
+
+    def status(self, mid):
+        return self.db.conn.execute("SELECT status FROM matches WHERE id=?", (mid,)).fetchone()[0]
+
+    def test_passing_on_a_slow_connection_counts_for_nobody_and_keeps_the_two_apart(self):
+        self.open("ranked")
+        launch = self.ready_both()
+        mid = launch["match_id"]
+        asyncio.run(self.rooms.message("a", dict(type="room_leave", declined=mid)))
+        self.assertEqual(self.clients["a"].inbox[-1]["reason"], "left")
+        self.assertEqual(self.clients["b"].inbox[-1]["reason"], "declined")
+        self.assertEqual(self.status(mid), "declined")
+        self.assertEqual(self.rooms.members, {})
+        self.assertEqual(self.rooms.by_match, {})
+        self.assertNotIn(int(launch["session_token"]), self.udp.sessions)
+        self.assertEqual(sorted(self.rooms.hub.keep_apart.call_args.args), ["a", "b"])
+        # A report afterwards changes nothing: there is no rating to win.
+        result = self.db.submit_result(mid, "b", winner_slot=1, end_reason="disconnect", final_tick=1,
+                                       final_full_hash="deadbeef", stocks_p1=0, stocks_p2=4)
+        self.assertEqual(result["status"], "declined")
+        self.assertIsNone(self.db.conn.execute("SELECT winner_user_id FROM matches WHERE id=?", (mid,)).fetchone()[0])
+
+    def test_no_passing_once_the_game_runs(self):
+        for late, data in ((True, False), (False, True)):
+            self.open("ranked")
+            mid = self.ready_both()["match_id"]
+            if late:
+                self.rooms.members["a"].started -= 3600
+            if data:
+                self.rooms.hub.spectate.live[mid].first_data = 1.0
+            asyncio.run(self.rooms.message("a", dict(type="room_leave", declined=mid)))
+            # An ordinary leave: the row waits for the other player's report.
+            self.assertEqual(self.status(mid), "active")
+            self.assertEqual(self.clients["b"].inbox[-1]["reason"], "opponent_left")
+        self.rooms.hub.keep_apart.assert_not_called()
 
     def test_leaving_closes_the_lobby_for_both(self):
         self.open("ranked")

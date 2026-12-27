@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Sloppi64 replays</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.mjs"></script>
+</head>
+<body>
+<header class="top">
+ <button id="back" aria-label="All matches"><svg class="ic" viewBox="0 0 24 24"><path d="M15 4l2 2-6 6 6 6-2 2-8-8z"/></svg><span>Matches</span></button>
+ <div><h1 id="title">Replays</h1><p id="sub"></p></div>
+ <div class="seg" id="seg" role="group" aria-label="Layout"><button data-l="simple">Simple</button><button data-l="full">Full</button></div>
+ <button id="label"><i></i><span></span></button>
+ <button id="more" aria-label="Settings and keys"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
+</header>
+
+<main class="play" id="play">
+ <aside class="rack" id="L" aria-label="Tools"></aside><aside class="rack" id="R" aria-label="Camera and screens"></aside>
+ <section class="pic" id="pic" aria-label="Game picture">
+  <div class="scr" id="scr"><canvas id="cv"></canvas><div class="hud" id="hud"></div></div>
+  <div class="msg" id="refused" hidden>
+   <h2>This replay can’t be played</h2>
+   <p id="why"></p>
+   <button class="big" id="other">Open another match</button>
+  </div>
+  <p class="opening" id="opening" role="status" hidden></p>
+  <button class="cam" id="cam" hidden></button>
+ </section>
+ <div class="pins" id="pins" role="group" aria-label="Camera and overlays"></div>
+ <section class="side" id="side">
+  <div id="live"></div>
+  <div class="tabs" role="tablist">
+   <button role="tab" id="t0" aria-selected="true">Moments</button><button role="tab" id="t1" aria-selected="false">Numbers</button><button role="tab" id="t2" aria-selected="false">Tools</button>
+  </div>
+  <div class="body" id="body" role="tabpanel" tabindex="-1"></div>
+ </section>
+ <section class="ctl" id="ctl" aria-label="Playback">
+  <button id="golive" hidden></button>
+  <div class="who" id="who"></div>
+  <div id="flags" role="group" aria-label="Bookmarks"></div>
+  <div id="tl" role="slider" tabindex="0" aria-label="Place in the match" aria-valuemin="0"><svg></svg><div id="wait" hidden>Reading the match…</div><div id="tip" hidden></div></div>
+  <div class="btns">
+   <div class="lft"><div class="time"><span id="now"></span><small id="tick"></small></div>
+    <select id="speed" aria-label="Speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+   <div class="mid">
+    <button id="pm" aria-label="Previous moment" title="Previous moment ( [ )"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
+    <button id="b5" class="skip" aria-label="Back 5 seconds" title="Back 5 seconds ( ← )"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5.200V1.500L6.500 6 12 10.500V7.200a6.500 6.500 0 1 1-6.500 6.500h-2A8.500 8.500 0 1 0 12 5.200z"/><text x="12" y="16.800">5</text></svg></button>
+    <button id="sb" aria-label="Back one step" title="Back one step ( , )"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6v12l-8-6zM17 6h2v12h-2z"/></svg></button>
+    <button id="go" class="go" aria-label="Play"><svg class="ic" viewBox="0 0 24 24"><path/></svg></button>
+    <button id="sf" aria-label="Forward one step" title="Forward one step ( . )"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6v12l8-6zM5 6h2v12H5z"/></svg></button>
+    <button id="f5" class="skip" aria-label="Forward 5 seconds" title="Forward 5 seconds ( → )"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5.200V1.500L17.500 6 12 10.500V7.200a6.500 6.500 0 1 0 6.500 6.500h2A8.500 8.500 0 1 1 12 5.200z"/><text x="12" y="16.800">5</text></svg></button>
+    <button id="nm" aria-label="Next moment" title="Next moment ( ] )"><svg class="ic" viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button></div>
+   <div class="rgt">
+    <button id="mark" aria-label="Set a bookmark here" title="Set a bookmark here ( m )"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21zM11 6.500v2.500H8.500v2H11v2.500h2V11h2.500V9H13V6.500z" fill-rule="evenodd"/></svg><span>Bookmark</span></button>
+    <button id="list" aria-label="Bookmarks" title="Bookmarks ( k )"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h11v2H3zM3 11h11v2H3zM3 17h7v2H3zM16 5h5v10l-2.500-2L16 15z"/></svg><em></em></button>
+    <button id="panel" aria-label="Moments and numbers" title="Moments and numbers ( p )"><svg class="ic" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 4h18v16H3zM5 6v12h8V6zM15 6v2h4V6zM15 10v2h4v-2zM15 14v2h4v-2z"/></svg></button>
+    <button id="fs" aria-label="Full screen" title="Full screen ( f )"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h6v2.500H6.500V10H4zM14 4h6v6h-2.500V6.500H14zM4 14h2.500v3.500H10V20H4zM17.500 14H20v6h-6v-2.500h3.500z"/></svg></button></div>
+  </div>
+ </section>
+</main>
+
+<main class="open" id="open" hidden>
+ <h2>Watch a match</h2>
+ <label class="drop" id="drop"><input type="file" id="file"><b>Choose a replay file</b><span>or drop it here. It stays on this computer.</span></label>
+ <div class="rows" id="rows"></div>
+ <p class="note" id="about" style="color:var(--mut);margin-top:16px"></p>
+</main>
+
+<div id="pop" popover></div>
+<p id="say" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+
+<dialog id="dlabel"><h2></h2><p></p><form method="dialog"><button class="big">Close</button></form></dialog>
+<dialog id="dmore"><h2>Settings</h2>
+ <label id="lsound"><input type="checkbox" id="sound" checked>Sound</label>
+ <label><input type="checkbox" id="hide">Hide what is still to come</label>
+ <p class="note">The timeline and the moments then show only what you have already seen, so nothing gives the winner away.</p>
+ <table><tr><td>Space</td><td>play or pause</td></tr><tr><td>← →</td><td>5 seconds</td></tr><tr><td>, and .</td><td>one step (1/60 second)</td></tr><tr><td>[ and ]</td><td>previous, next moment</td></tr><tr><td>m</td><td>bookmark here</td></tr><tr><td>k</td><td>list of bookmarks</td></tr><tr><td>p</td><td>moments and numbers (Simple)</td></tr><tr><td>Home, End</td><td>start, end</td></tr><tr><td>f</td><td>full screen</td></tr><tr><td>t</td><td>tools</td></tr><tr><td>/</td><td>search the tools (not in Full)</td></tr></table>
+ <p class="note">Each tool has its own key, shown on its button.</p>
+ <p class="note" id="how" hidden><b>This match:</b> <span></span></p>
+ <form method="dialog"><button class="big">Close</button></form></dialog>
+</body>
+</html>

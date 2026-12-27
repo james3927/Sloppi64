@@ -1,0 +1,62 @@
+diff --git a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+index b79b792..7bfb6f3 100644
+--- a/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
++++ b/src/ft/ftremix/dragonking/ftremixdragonkingnsp.c
+@@ -220,7 +220,9 @@ void ftRemixDragonKingNSPUpdateSim(void)
+             DObj *joint;
+             f32 s;
+ 
+-            if ((effect_gobj->proc_display != rmxSizeDragonKingNSPRenderRoutine) || (efGetStruct(effect_gobj) == NULL) ||
++            /* Only what a draw would visit: see ftRemixYoshiEggShieldUpdateSim. */
++            if ((effect_gobj->dl_link_id == ARRAY_COUNT(gGCCommonDLLinks)) ||
++                (effect_gobj->proc_display != rmxSizeDragonKingNSPRenderRoutine) || (efGetStruct(effect_gobj) == NULL) ||
+                 (DObjGetStruct(effect_gobj) == NULL) || (DObjGetStruct(effect_gobj)->child == NULL))
+             {
+                 continue;
+diff --git a/src/ft/ftremix/ftremixsizemovefx.c b/src/ft/ftremix/ftremixsizemovefx.c
+index eea79d8..944962d 100644
+--- a/src/ft/ftremix/ftremixsizemovefx.c
++++ b/src/ft/ftremix/ftremixsizemovefx.c
+@@ -180,7 +180,9 @@ void ftRemixSizeMoveFxUpdateSim(void)
+             sb32 has_owner;
+             f32 multiplier;
+ 
+-            if ((top_joint == NULL) || (efGetStruct(effect_gobj) == NULL))
++            /* Only what a draw would visit: see ftRemixYoshiEggShieldUpdateSim. */
++            if ((effect_gobj->dl_link_id == ARRAY_COUNT(gGCCommonDLLinks)) || (top_joint == NULL) ||
++                (efGetStruct(effect_gobj) == NULL))
+             {
+                 continue;
+             }
+diff --git a/src/ft/ftremix/ftremixyoshiegg.c b/src/ft/ftremix/ftremixyoshiegg.c
+index fd0b9a8..a6938c4 100644
+--- a/src/ft/ftremix/ftremixyoshiegg.c
++++ b/src/ft/ftremix/ftremixyoshiegg.c
+@@ -241,7 +241,11 @@ void ftRemixYoshiEggShieldUpdateSim(void)
+         {
+             EFStruct *ep;
+ 
+-            if (effect_gobj->proc_display != efManagerYoshiShieldProcDisplay)
++            /* Only what a draw would visit. A reused object slot keeps its proc_display until something registers a new
++             * draw (gcInitGObjCommon resets dl_link_id, not proc_display), so an effect that draws nothing, such as the
++             * inhale wind, can still carry the egg shield's and has no DObj. */
++            if ((effect_gobj->proc_display != efManagerYoshiShieldProcDisplay) ||
++                (effect_gobj->dl_link_id == ARRAY_COUNT(gGCCommonDLLinks)))
+             {
+                 continue;
+             }
+diff --git a/src/ft/ftremix/goemon/ftremixgoemonusp.c b/src/ft/ftremix/goemon/ftremixgoemonusp.c
+index 8cf763d..cbee5c3 100644
+--- a/src/ft/ftremix/goemon/ftremixgoemonusp.c
++++ b/src/ft/ftremix/goemon/ftremixgoemonusp.c
+@@ -463,7 +463,9 @@ void ftRemixGoemonUSPCloudUpdateSim(void)
+     {
+         ITStruct *ip;
+ 
+-        if (item_gobj->proc_display != ftRemixGoemonUSPCloudProcDisplay)
++        /* Only what a draw would visit: see ftRemixYoshiEggShieldUpdateSim. */
++        if ((item_gobj->proc_display != ftRemixGoemonUSPCloudProcDisplay) ||
++            (item_gobj->dl_link_id == ARRAY_COUNT(gGCCommonDLLinks)))
+         {
+             continue;
+         }

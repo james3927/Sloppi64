@@ -58,6 +58,7 @@ extern "C" {
 #endif
 
 #include "netplay_lobby.h"
+#include "log_peer.h"
 #include "netplay_telemetry.h"
 #include "match_start.h"
 #include "build_id.h"
@@ -102,7 +103,7 @@ extern "C" int port_rmgk_core_begin_frame(uint32_t) { return 0; }
 extern "C" void port_rmgk_core_end_frame(void) {}
 extern "C" int port_rmgk_core_fetch_inputs(void *, int, int) { return 0; }
 extern "C" int port_rmgk_core_visible_frame(void) { return 0; }
-extern "C" int port_rmgk_core_remote_ready(void) { return 0; }
+extern "C" int port_rmgk_core_remote_ready(int, int) { return 0; }
 extern "C" void port_rmgk_core_set_gameplay(int) {}
 extern "C" int port_rmgk_core_hold_submit(uint32_t) { return 0; }
 extern "C" int port_rmgk_core_current_delay(void) { return 0; }
@@ -192,9 +193,15 @@ uint32_t sLastTick = 0;
 uint32_t sLastFullHash = 0;
 #endif
 
-/* Peers must run the identical executable: this id differs between any two builds of this file. */
+/* Both ids come from the compile time of this file (build_id.h). */
+constexpr char kStamp[] = __DATE__ " " __TIME__;
+/* The same, for scripts: game/build.py works out the play id from it without starting the game. The volatile read keeps it in the program. */
+const char *const volatile kStampForScripts = "SLOPPI64_STAMP=" __DATE__ " " __TIME__ ";";
+
+/* The play id: peers must calculate the same fight. */
 uint32_t BuildId(bool rmgk) {
-    const uint32_t id = netplay::stamp_build_id(__DATE__ " " __TIME__);
+    (void)*kStampForScripts;
+    const uint32_t id = netplay::play_stamp_id(kStamp);
     return rmgk ? netplay::rmgk_build_id(id) : id;
 }
 
@@ -424,6 +431,10 @@ bool ApplyConfig(const uint8_t *p, size_t n, int player_count) {
     /* These are the match's rules (played or watched), not this player's saved settings: RestoreLocalCVars drops them. */
     for (int i = 0; i < player_count; ++i) port_enhancement_set_match_rule(kTapJumpCVars[i], tap[i]);
     for (int i = 0; i < kSharedCVarCount; i++) port_enhancement_set_match_rule(kSharedCVars[i], shared[i]);
+    char jumps[64] = "";
+    for (int i = 0, at = 0; i < player_count; ++i)
+        at += std::snprintf(jumps + at, sizeof(jumps) - at, " P%d %s", i + 1, tap[i] ? "off" : "on");
+    port_log("SSB64 Netplay: tap jump in this match:%s\n", jumps);
 #ifdef REGION_REMIX
     const auto &all = remix_toggles::All();
     if (all.size() != toggle_count) {
@@ -499,7 +510,7 @@ bool RunHost(NPSocket s, int timeout_s) {
         if (type == kHello) {
             if (!build_ok) {
                 port_log("SSB64 Netplay: %s runs a different build; both players need the same exe\n",
-                         AddrString(from).c_str());
+                         LogPeer(AddrString(from)).c_str());
                 continue;
             }
             if (config.empty()) {
@@ -507,7 +518,7 @@ bool RunHost(NPSocket s, int timeout_s) {
                 if (!r.ok) continue;
                 if (!syNetGekkoIsFighterKnown(picks[1].fkind, picks[1].costume)) {
                     port_log("SSB64 Netplay: %s sent fighter %u costume %u, which this game does not have; ignored\n",
-                             AddrString(from).c_str(), picks[1].fkind, picks[1].costume);
+                             LogPeer(AddrString(from)).c_str(), picks[1].fkind, picks[1].costume);
                     continue;
                 }
                 const uint32_t seed = (uint32_t)time(nullptr) ^ ((uint32_t)picks[0].fkind << 8) ^ picks[1].fkind;
@@ -515,8 +526,8 @@ bool RunHost(NPSocket s, int timeout_s) {
                 if (config.empty()) return false;
                 peer = from;
                 sAddresses[1] = AddrString(from);
-                port_log("SSB64 Netplay: %s joined (fighter %u); sending the match config\n", sAddresses[1].c_str(),
-                         picks[1].fkind);
+                port_log("SSB64 Netplay: %s joined (fighter %u); sending the match config\n",
+                         LogPeer(sAddresses[1]).c_str(), picks[1].fkind);
             }
             Send(s, config, peer);
         } else if (type == kAck && !config.empty() && from.sin_addr.s_addr == peer.sin_addr.s_addr &&
@@ -539,7 +550,8 @@ bool RunJoin(NPSocket s, const sockaddr_in &host_addr, int timeout_s) {
     Writer ack;
     Header(ack, kAck);
     const time_t deadline = time(nullptr) + timeout_s;
-    port_log("SSB64 Netplay: joining %s from UDP %u (up to %d s)\n", sAddresses[0].c_str(), sLocalPort, timeout_s);
+    port_log("SSB64 Netplay: joining %s from UDP %u (up to %d s)\n", LogPeer(sAddresses[0]).c_str(), sLocalPort,
+             timeout_s);
 
     time_t flushed = 0;
     while (time(nullptr) < deadline) {
@@ -616,7 +628,15 @@ extern "C" int port_netplay_bootstrap(void) {
         port_exit_process(failures == 0 ? 0 : 7);
     }
 #endif
-    port_log("SSB64 Netplay: build id stamp=%08x rmgk=%08x\n", BuildId(false), BuildId(true)); /* per release */
+    port_log("SSB64 Netplay: build id stamp=%08x rmgk=%08x exact=%08x\n", BuildId(false), BuildId(true),
+             netplay::exact_stamp_id(kStamp)); /* per release */
+#ifdef SLOPPI_PLAY_ID
+#define NP_TEXT_OF(x) #x
+#define NP_TEXT(x) NP_TEXT_OF(x)
+    /* In the log, and in the finished program as a text: so that nobody gives out a Linux build with another build's id
+     * without noticing it. */
+    port_log("SSB64 Netplay: play id of another build: %s\n", "SLOPPI64_PLAY_ID=" NP_TEXT(SLOPPI_PLAY_ID) ";");
+#endif
     const char *mode = std::getenv("SSB64_NETPLAY_GEKKO");
     if (mode == nullptr || *mode == '\0') return 0;
 #ifndef SRD_NETPLAY
@@ -659,7 +679,8 @@ extern "C" int port_netplay_bootstrap(void) {
     np_close_socket(s);
     sConfigured = ok;
     port_log("SSB64 Netplay: handshake %s (%s, local player %d, peer %s, delay %d, rollback %d)\n", ok ? "done" : "FAILED",
-             host ? "host" : "join", sLocalPlayer + 1, sAddresses[1 - sLocalPlayer].c_str(), sDelay, ok ? sRollback : -1);
+             host ? "host" : "join", sLocalPlayer + 1, LogPeer(sAddresses[1 - sLocalPlayer]).c_str(), sDelay,
+             ok ? sRollback : -1);
     return ok ? 1 : 0;
 #endif
 }
@@ -788,11 +809,10 @@ extern "C" uint32_t port_netplay_build_id(void);
 static int sRmgkRollback = 0;
 
 /* The match report the server checks, per game. This core keeps no Gekko recording: netgekko.c hands every tick's
- * inputs to port_netplay_record_inputs for the opt-in replay. */
+ * inputs to port_netplay_record_inputs for the replay. Every match is recorded and kept on this PC, Direct IP too; uploading
+ * one is another matter (sloppi_client.cpp, sloppi_client_on_match_end). */
 static void RmgkTelemetryGameBegin(void) {
-    if (!sUsingSloppiAdapter) return;
-    netplay::telemetry::BeginManual(port_netplay_build_id(), sPlayerCount, sLocalPlayer, std::max(sDelay, 1),
-                                    sRmgkRollback, sloppi_adapter_is_relayed() != 0, sloppi_client_opt_in_replays() != 0);
+    netplay::telemetry::BeginManual(port_netplay_build_id(), sPlayerCount, sLocalPlayer, sRmgkRollback, sUsingSloppiAdapter && sloppi_adapter_is_relayed() != 0, true);
 }
 
 static void RmgkTelemetryGameEnd(void) {
@@ -802,9 +822,8 @@ static void RmgkTelemetryGameEnd(void) {
     long long wait_ms = 0;
     port_rmgk_core_stats(&ping, &avg, &jitter, &ahead, &rollbacks, &max_rb, &desyncs, &delay, &stalls, &wait_ms);
     sRbDesyncs = desyncs;
-    if (!sUsingSloppiAdapter) return;
     if (ping > 0) netplay::telemetry::SamplePing((uint32_t)ping);
-    netplay::telemetry::FinishCounts(syNetInputGetTick(), sSimSent, sSimDropped, (uint32_t)std::max(rollbacks, 0), 0.0f,
+    netplay::telemetry::FinishCounts(syNetInputGetTick(), delay, sSimSent, sSimDropped, (uint32_t)std::max(rollbacks, 0), 0.0f,
                                      (uint32_t)std::max(max_rb, 0), (uint32_t)std::max(stalls, 0));
 }
 
@@ -849,7 +868,7 @@ static int RmgkSessionStart(int rollback) {
     }
     // The legacy line's shape (the netplay tests read it), then the core and transport.
     port_log("SSB64 Netplay: session up (%d players, port %u, peers %s, player %d, delay %d, rollback %d) core=rmgk %s\n",
-             sPlayerCount, sLocalPort, peers.c_str(), sLocalPlayer + 1, std::max(sDelay, 1), rollback,
+             sPlayerCount, sLocalPort, LogPeer(peers).c_str(), sLocalPlayer + 1, std::max(sDelay, 1), rollback,
              sUsingSloppiAdapter ? (sloppi_adapter_is_relayed() ? "sloppi-relay" : "sloppi-direct") : "direct-udp");
     return 1;
 }
@@ -955,11 +974,11 @@ extern "C" int port_netplay_session_start(void) {
     sLastLoggedTick = 0;
     sLastTick = sLastFullHash = 0;
     if (sUsingSloppiAdapter) {
-        netplay::telemetry::Begin(sSession, sBuildId, sPlayerCount, sLocalPlayer, sDelay, rollback,
-                                  sloppi_adapter_is_relayed() != 0, sloppi_client_opt_in_replays() != 0);
+        netplay::telemetry::Begin(sSession, sBuildId, sPlayerCount, sLocalPlayer, rollback,
+                                  sloppi_adapter_is_relayed() != 0, true);
     }
     port_log("SSB64 Netplay: session up (%d players, port %u, peers %s, player %d, delay %d, rollback %d)\n",
-             sPlayerCount, sLocalPort, peers.c_str(), sLocalPlayer + 1, sDelay, rollback);
+             sPlayerCount, sLocalPort, LogPeer(peers).c_str(), sLocalPlayer + 1, sDelay, rollback);
     return 1;
 }
 
@@ -1000,7 +1019,7 @@ extern "C" void port_netplay_session_stop(void) {
                  rs.total_count, rs.avg_frames, rs.max_frames, rs.total_stalls, sRbDesyncs,
                  (unsigned long long)sSimSent, (unsigned long long)sSimDropped);
     }
-    if (sUsingSloppiAdapter) netplay::telemetry::Finish(sSession, syNetInputGetTick(), sSimSent, sSimDropped);
+    if (sUsingSloppiAdapter) netplay::telemetry::Finish(sSession, syNetInputGetTick(), sDelay, sSimSent, sSimDropped);
     sRbEvents = nullptr;
     sRbEventCount = 0;
     gekko_destroy(&sSession);
@@ -1309,6 +1328,9 @@ uint32_t SpectateRecorded() {
 
 /* netgekko.c, battle start (after the battle's metadata is final): arm the upload when this is a live Sloppi match. */
 extern "C" void port_netplay_spectate_battle_start(void) {
+    /* Tests only: a slow PC, whose game hears and sends nothing while it loads the stage. */
+    static const int load_ms = EnvInt("SSB64_NETPLAY_TEST_LOAD_MS", 0);
+    if (load_ms > 0) SDL_Delay((Uint32)load_ms);
     sloppi_client_on_match_start(); /* what may be uploaded of this match is what counts now */
     sUp = SpectateUpload{};
     /* game 1 streams as the match; an online-CSS rematch as <match>.g<N> (sloppi_client_spectate_begin_game) */
@@ -1412,10 +1434,10 @@ extern "C" int port_netplay_spectate_begin(const uint8_t *, uint32_t, int, const
 
 #endif
 
-/* netgekko.c, RMG-K core matches only: each tick's inputs (a resimulated tick again), for the opt-in replay. */
+/* netgekko.c, RMG-K core matches only: each tick's inputs (a resimulated tick again), for the replay. */
 extern "C" void port_netplay_record_inputs(uint32_t tick, const uint32_t *inputs, int32_t players) {
 #ifdef SRD_NETPLAY
-    if (sRmgkSession && sUsingSloppiAdapter) netplay::telemetry::RecordInputs(tick, inputs, players);
+    if (sRmgkSession) netplay::telemetry::RecordInputs(tick, inputs, players);
     if (sUp.armed && players == sUp.players && tick < kSpectateMaxTicks && tick >= sUp.sent) {
         const size_t at = size_t(tick) * size_t(players);
         if (sUp.ticks.size() < at + size_t(players)) sUp.ticks.resize(at + size_t(players), 0);
@@ -1505,6 +1527,15 @@ const char *const kStageNames[] = { "Dream Land", "Battlefield", "Final Destinat
 extern "C" uint32_t port_netplay_build_id(void) {
     if (sBuildId == 0) sBuildId = BuildId();
     return sBuildId;
+}
+
+/* Which executable this is, in the form of the core it runs, like the build id. Never compared with another player's. */
+extern "C" uint32_t port_netplay_exact_id(void) {
+    const uint32_t id = netplay::exact_stamp_id(kStamp);
+#ifdef SRD_RMGK_CORE
+    if (port_netplay_core_is_rmgk()) return netplay::rmgk_build_id(id);
+#endif
+    return id;
 }
 
 extern "C" int port_netplay_fighter_count(void) { return (int)Fighters().size(); }
@@ -1728,12 +1759,13 @@ extern "C" const char *port_netplay_online_opponent_tag(void) { return sOnlineOp
 #ifdef __linux__
 extern "C" char __data_start, _end;
 #endif
+static int sStateDumpLast = -1; /* the scene written last; a new session writes its first scene again */
 extern "C" void port_netplay_test_state_dump(int scene) {
 #ifdef __linux__
     static const char *const prefix = std::getenv("SSB64_NETPLAY_STATE_DUMP");
-    static int number = 0, last = -1;
-    if (prefix == nullptr || scene == last) return;
-    last = scene;
+    static int number = 0;
+    if (prefix == nullptr || scene == sStateDumpLast) return;
+    sStateDumpLast = scene;
     const std::string name = std::string(prefix) + "." + std::to_string(++number) + "." + std::to_string(scene);
     if (FILE *f = std::fopen(name.c_str(), "wb")) {
         const uint64_t start = (uint64_t)(uintptr_t)&__data_start;
@@ -1754,6 +1786,7 @@ extern "C" void port_netplay_test_state_dump(int scene) {
 extern "C" void port_netplay_online_ended(int reason) {
     port_log("SSB64 Netplay: online session ended (reason %d)\n", reason);
     sConfigured = false;
+    sStateDumpLast = -1;
     RestoreLocalCVars();
     port_netplay_lobby_on_match_end(reason); /* a hosted room's lobby (in its match) leaves, freeing the room */
     sOnlineOpponent.clear();

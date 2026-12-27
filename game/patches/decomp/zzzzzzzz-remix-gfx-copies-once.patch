@@ -1,0 +1,92 @@
+--- a/src/lb/lbremixgfx.c
++++ b/src/lb/lbremixgfx.c
+@@ -37,6 +37,7 @@
+ 
+ extern void *calloc(size_t count, size_t size);
+ extern void free(void *ptr);
++extern void *portRelocTryResolvePointer(u32 token);
+ extern s32 sLBParticleScriptBanksNum[];
+ extern s32 sLBParticleTextureBanksNum[];
+ extern u32 *sLBParticleScriptBanks[];
+@@ -202,32 +203,41 @@
+     return PORT_REGISTER(copy);
+ }
+ 
+-static u32* lbRemixGfxGrowTokens(u32 *old_tokens, s32 old_num, s32 new_num)
+-{
+-    u32 *tokens = (u32*)calloc((size_t)new_num, sizeof(u32));
+-
+-    if (tokens != NULL)
+-    {
+-        memcpy(tokens, old_tokens, (size_t)old_num * sizeof(u32));
+-    }
+-    return tokens;
++/* Every scene with effects loads the bank again. The copies of the Remix scripts and textures never change, so they are made
++ * once and stay; each bank keeps its own two arrays. */
++static u32 sLBRemixGfxScripts[LBPARTICLE_BANKS_NUM_MAX][LBREMIXGFX_SCRIPTS_VANILLA + LBREMIXGFX_NEW_COUNT];
++static u32 sLBRemixGfxTextures[LBPARTICLE_BANKS_NUM_MAX][LBREMIXGFX_TEXTURES_VANILLA + LBREMIXGFX_TEXTURE_BLOCKS];
++typedef struct LBRemixGfxCopy
++{
++    u32 token;
++    void *ptr;
++} LBRemixGfxCopy;
++
++static LBRemixGfxCopy sLBRemixGfxNewScripts[LBREMIXGFX_NEW_COUNT];
++static LBRemixGfxCopy sLBRemixGfxNewTextures[LBREMIXGFX_TEXTURE_BLOCKS];
++
++/** Token of a kept copy, made at the first call, and again if the pointer table no longer knows it (as after a reset). */
++static u32 lbRemixGfxGetCopy(LBRemixGfxCopy *copy, u32 (*proc_make)(u32), u32 ram_addr)
++{
++    if ((copy->token == 0) || (portRelocTryResolvePointer(copy->token) != copy->ptr))
++    {
++        copy->token = proc_make(ram_addr);
++        copy->ptr = (copy->token != 0) ? portRelocTryResolvePointer(copy->token) : NULL;
++    }
++    return copy->token;
+ }
+ 
+ static void lbRemixGfxExtendScripts(s32 bank_id)
+ {
+-    u32 *scripts = lbRemixGfxGrowTokens(sLBParticleScriptBanks[bank_id], LBREMIXGFX_SCRIPTS_VANILLA, LBREMIXGFX_SCRIPTS_VANILLA + LBREMIXGFX_NEW_COUNT);
++    u32 *scripts = sLBRemixGfxScripts[bank_id];
+     s32 i;
+ 
+-    if (scripts == NULL)
+-    {
+-        return;
+-    }
++    memcpy(scripts, sLBParticleScriptBanks[bank_id], LBREMIXGFX_SCRIPTS_VANILLA * sizeof(u32));
++
+     for (i = 0; i < LBREMIXGFX_NEW_COUNT; i++)
+     {
+-        if (sLBRemixGfxBaseIDs[i] != 0)
+-        {
+-            scripts[LBREMIXGFX_SCRIPTS_VANILLA + i] = lbRemixGfxMakeScript(lbRemixGfxReadWord(REMIX_SYM_GFX__extended_gfx_instructions_map + (i * 4)));
+-        }
++        scripts[LBREMIXGFX_SCRIPTS_VANILLA + i] = (sLBRemixGfxBaseIDs[i] == 0) ? 0 : lbRemixGfxGetCopy(&sLBRemixGfxNewScripts[i],
++            lbRemixGfxMakeScript, lbRemixGfxReadWord(REMIX_SYM_GFX__extended_gfx_instructions_map + (i * 4)));
+     }
+     sLBParticleScriptBanks[bank_id] = scripts;
+     sLBParticleScriptBanksNum[bank_id] = LBREMIXGFX_SCRIPTS_VANILLA + LBREMIXGFX_NEW_COUNT;
+@@ -235,16 +245,15 @@
+ 
+ static void lbRemixGfxExtendTextures(s32 bank_id)
+ {
+-    u32 *textures = lbRemixGfxGrowTokens(sLBParticleTextureBanks[bank_id], LBREMIXGFX_TEXTURES_VANILLA, LBREMIXGFX_TEXTURES_VANILLA + LBREMIXGFX_TEXTURE_BLOCKS);
++    u32 *textures = sLBRemixGfxTextures[bank_id];
+     s32 i;
+ 
+-    if (textures == NULL)
+-    {
+-        return;
+-    }
++    memcpy(textures, sLBParticleTextureBanks[bank_id], LBREMIXGFX_TEXTURES_VANILLA * sizeof(u32));
++
+     for (i = 0; i < LBREMIXGFX_TEXTURE_BLOCKS; i++)
+     {
+-        textures[LBREMIXGFX_TEXTURES_VANILLA + i] = lbRemixGfxMakeTexture(lbRemixGfxReadWord(REMIX_SYM_GFX__extended_gfx_texture_block_map + (i * 4)));
++        textures[LBREMIXGFX_TEXTURES_VANILLA + i] = lbRemixGfxGetCopy(&sLBRemixGfxNewTextures[i], lbRemixGfxMakeTexture,
++            lbRemixGfxReadWord(REMIX_SYM_GFX__extended_gfx_texture_block_map + (i * 4)));
+     }
+     sLBParticleTextureBanks[bank_id] = textures;
+     sLBParticleTextureBanksNum[bank_id] = LBREMIXGFX_TEXTURES_VANILLA + LBREMIXGFX_TEXTURE_BLOCKS;

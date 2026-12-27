@@ -1,0 +1,86 @@
+--- a/port/bridge/particle_bank_bridge.cpp
++++ b/port/bridge/particle_bank_bridge.cpp
+@@ -21,6 +21,7 @@
+  */
+ 
+ #include <ship/Context.h>
++#include "resource/RelocPointerTable.h"
+ #include <ship/resource/Resource.h>
+ #include <ship/resource/ResourceManager.h>
+ #include <ship/resource/type/Blob.h>
+@@ -402,6 +403,7 @@
+             portTextureCacheDeleteRange(buf->data(), buf->size());
+             portPackedDisplayListCacheDeleteRange(buf->data(), buf->size());
+             portEvictStructFixupsInRange(buf->data(), buf->size());
++            portRelocInvalidateRange(buf->data(), buf->size()); /* else each scene's bank leaves its entries in the table */
+         }
+     }
+     sWorkingEntries.erase(
+--- a/port/resource/RelocPointerTable.cpp
++++ b/port/resource/RelocPointerTable.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <cstdlib>
+ #include <cstring>
++#include <unordered_map>
+ #include <vector>
+ #include <spdlog/spdlog.h>
+ 
+@@ -56,6 +57,11 @@
+  * tokens don't collide with brand-new ones in test scenarios. Vector is
+  * a small overhead per slot but the simplicity is worth it. */
+ static std::vector<uint32_t> sFreeIndices;
++
++/* One slot per address: where each address was registered last. The same file loaded again to the same place (every new
++ * animation of a fighter, the color and motion scripts of every scene) gets the tokens it had, instead of new slots that
++ * nobody frees. A hint only: a rollback puts the slots back without it, so each use checks the slot. */
++static std::unordered_map<void *, uint32_t> sIndexByPointer;
+ 
+ static void ensureCapacity(void)
+ {
+@@ -144,6 +150,12 @@
+     }
+     ensureCapacity();
+ 
++    const auto known = sIndexByPointer.find(ptr);
++    if (known != sIndexByPointer.end() && known->second < sNextIndex && sSlots[known->second].ptr == ptr &&
++        sSlots[known->second].gen != 0) {
++        return makeToken(known->second, sSlots[known->second].gen);
++    }
++
+     uint32_t index;
+     uint32_t gen;
+     if (!sFreeIndices.empty()) {
+@@ -163,6 +175,7 @@
+         sSlots[index].gen = gen;
+     }
+     sSlots[index].ptr = ptr;
++    sIndexByPointer[ptr] = index;
+     return makeToken(index, gen);
+ }
+ 
+@@ -245,6 +258,7 @@
+     }
+     uintptr_t lo = reinterpret_cast<uintptr_t>(base);
+     uintptr_t hi = lo + size;
++    sIndexByPointer.clear(); /* filled again from the slots that stay */
+     for (uint32_t i = 1; i < sNextIndex; ++i) {
+         if (sSlots[i].gen == 0) continue;       /* already free */
+         uintptr_t p = reinterpret_cast<uintptr_t>(sSlots[i].ptr);
+@@ -252,6 +266,8 @@
+             sSlots[i].ptr = nullptr;
+             sSlots[i].gen = bumpSlotGeneration(sSlots[i].gen);
+             sFreeIndices.push_back(i);
++        } else if (sSlots[i].ptr != nullptr) {
++            sIndexByPointer[sSlots[i].ptr] = i;
+         }
+     }
+ }
+@@ -278,6 +294,7 @@
+     }
+     sNextIndex = 1;
+     sFreeIndices.clear();
++    sIndexByPointer.clear();
+ }
+ 
+ } /* extern "C" */

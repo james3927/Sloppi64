@@ -40,36 +40,46 @@ static void Battle(uint32_t button) {
         const uint32_t inputs[2] = {button + tick, button};
         RecordInputs(tick, inputs, 2);
     }
-    FinishCounts(5, 0, 0, 0, 0, 0, 0);
+    FinishCounts(5, 2, 0, 0, 0, 0, 0, 0);
 }
-static std::string Replay(const char *match) {
-    const auto path = WriteReplay(folder / "sloppi_auth.json", match);
+static std::string Replay() {
+    const auto path = WriteReplay(folder / "replays");
     return path.empty() ? std::string() : Read(path);
 }
 
 static void Recordings() {
-    BeginManual(7, 2, 0, 2, 7, false, true);
+    BeginManual(7, 2, 0, 7, false, true);
     Battle(0x1111);
-    const std::string one = Replay("11111111-1111-4111-8111-111111111111");
+    const std::string one = Replay();
     Expect(one.size() > 40, "a match that is recorded has no replay");
-    BeginManual(7, 2, 0, 2, 7, false, true);
+    Expect(Replay().empty(), "a match is kept twice");
+    BeginManual(7, 2, 0, 7, false, true);
     Battle(0x2222);
-    const std::string two = Replay("22222222-2222-4222-8222-222222222222");
+    const std::string two = Replay();
     Expect(two.size() == one.size() && two != one, "the next match has no recording of its own");
     // The session of a match can come up without Begin: over the direct connection, after the first try failed (netplay_gekko.cpp).
     port_netplay_telemetry_metadata(0);
-    Expect(Replay("33333333-3333-4333-8333-333333333333").empty(), "an earlier match is sent as this one");
-    BeginManual(7, 2, 0, 2, 7, false, false);
+    Expect(Replay().empty(), "an earlier match is kept as this one");
+    BeginManual(7, 2, 0, 7, false, false);
     Battle(0x4444);
-    Expect(Replay("44444444-4444-4444-8444-444444444444").empty(), "a match is recorded that must not be");
-    BeginManual(7, 2, 0, 2, 7, false, true);
+    Expect(Replay().empty(), "a match is recorded that must not be");
+    BeginManual(7, 2, 0, 7, false, true);
     starts = false;
     Battle(0x5555);
-    Expect(Replay("55555555-5555-4555-8555-555555555555").empty(), "a replay without its start");
+    Expect(Replay().empty(), "a replay without its start");
     starts = true;
-    BeginManual(7, 2, 0, 2, 7, false, true);
+    // A session that ended before its next battle, and then a match that this player only watches: its start alone is no replay.
+    BeginManual(7, 2, 0, 7, false, true);
+    port_netplay_telemetry_metadata(0);
+    Expect(Replay().empty(), "a match without its inputs is kept");
+    // The other player left while the battle loaded: it ends before its first tick, and the next match is kept as always.
+    BeginManual(7, 2, 0, 7, false, true);
+    port_netplay_telemetry_metadata(0);
+    FinishCounts(0, 2, 0, 0, 0, 0, 0, 0);
+    Expect(Replay().empty(), "a match without a single tick is kept");
+    BeginManual(7, 2, 0, 7, false, true);
     Battle(0x6666);
-    for (const char *id : {"", "../6", "66666666-6666-4666-8666-66666666666g"}) Expect(Replay(id).empty(), "a name that is no match id");
+    Expect(Replay().size() == one.size(), "the match after one without a tick is not kept");
 }
 
 static void Log() {

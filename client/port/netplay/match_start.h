@@ -1,6 +1,6 @@
 /*
  * match_start.h - how a match starts, as bytes: shared by .slrp version 2 (saved replays) and the live stream ("SLSP"
- * version 3), so a saved replay and a live match are the same thing (docs/specs/live-streaming.md).
+ * version 3), so a saved replay and a live match are the same thing.
  *
  *   .slrp 2:  "SLRP" u32 2 | record | u32 frames | inputs          stream 3:  "SLSP" u32 3 | record | inputs
  *   record:   u32 build id | u8 players | u16 length, CONFIG | u16 length, start state

@@ -1,6 +1,7 @@
 #include "netplay_telemetry.h"
 #include "match_start.h"
 #include "port_log.h"
+#include "replay_keep.h"
 
 #include <algorithm>
 #include <chrono>
@@ -29,7 +30,7 @@ using Clock = std::chrono::steady_clock;
 // Game-thread state, outside the simulation and its snapshots. The worker gets copies.
 struct Session {
     Clock::time_point start;
-    int players, slot, delay, rollback;
+    int players, slot, rollback;
     bool relayed, recording;
     uint32_t build, firstTick, frames;
     uint64_t pingSum;
@@ -87,6 +88,19 @@ std::string BuildKrec(const unsigned char *inputs, uint32_t count) {
     return out;
 }
 
+// The rest of the replay file after its start: a u32 count of ticks, then each tick's inputs (u32 per player).
+// A match that ended before its first tick (a player left or crashed while it loaded) has nothing to watch: no file.
+void AddInputs(const unsigned char *inputs, uint32_t count) {
+    if (!count) {
+        game.replay.clear();
+        port_log("SSB64 Sloppi: no replay: the match ended before it began\n");
+        return;
+    }
+    Put32(count);
+    game.replay.append(reinterpret_cast<const char *>(inputs), size_t(count) * 4u * size_t(game.players));
+    if (KrecExportEnabled()) game.krec = BuildKrec(inputs, count);
+}
+
 #ifdef SRD_NETPLAY
 uint32_t Read32(const unsigned char *p) {
     return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
@@ -109,10 +123,7 @@ void FinishReplay(GekkoSession *session) {
         return;
     }
     // Local delay may already have supplied inputs beyond the last played frame.
-    uint32_t count = std::min(game.frames, Read32(p + 30) / stride);
-    Put32(count);
-    game.replay.append(reinterpret_cast<const char *>(p + inputs), count * stride);
-    if (KrecExportEnabled()) game.krec = BuildKrec(p + inputs, count);
+    AddInputs(p + inputs, std::min(game.frames, Read32(p + 30) / stride));
 }
 #endif
 
@@ -134,14 +145,13 @@ std::filesystem::path LogPath() {
 
 } // namespace
 
-void Begin(GekkoSession *session, uint32_t build, int players, int slot, int delay, int rollback,
+void Begin(GekkoSession *session, uint32_t build, int players, int slot, int rollback,
            bool relayed, bool record) {
     game = Session{};
     game.start = Clock::now();
     game.build = build;
     game.players = players;
     game.slot = slot;
-    game.delay = delay;
     game.rollback = rollback;
     game.relayed = relayed;
 #ifdef SRD_NETPLAY
@@ -152,6 +162,9 @@ void Begin(GekkoSession *session, uint32_t build, int players, int slot, int del
 // netgekko.c, battle start: the replay file opens with how this battle starts (match_start.h).
 extern "C" void port_netplay_telemetry_metadata(uint32_t tick) {
     game.firstTick = tick;
+    // The match is timed from here: an online session opens with the character select, and a rematch follows the results.
+    // They are no slow frames.
+    game.start = Clock::now();
     game.replay.clear(); // of an earlier match, if this one's session began without Begin
     game.krec.clear();
     if (!game.recording) return;
@@ -169,8 +182,8 @@ void SamplePing(uint32_t ms) {
     ++game.samples;
 }
 
-void BeginManual(uint32_t build, int players, int slot, int delay, int rollback, bool relayed, bool record) {
-    Begin(nullptr, build, players, slot, delay, rollback, relayed, false);
+void BeginManual(uint32_t build, int players, int slot, int rollback, bool relayed, bool record) {
+    Begin(nullptr, build, players, slot, rollback, relayed, false);
     game.manual = true;
     game.recording = record;
 }
@@ -182,13 +195,13 @@ void RecordInputs(uint32_t tick, const uint32_t *inputs, int players) {
     std::memcpy(game.ticks.data() + at, inputs, sizeof(uint32_t) * size_t(players));
 }
 
-void FinishCounts(uint32_t tick, uint64_t sent, uint64_t dropped, uint32_t rollbacks, float rollback_avg,
+void FinishCounts(uint32_t tick, int delay, uint64_t sent, uint64_t dropped, uint32_t rollbacks, float rollback_avg,
                   uint32_t rollback_max, uint32_t stalls) {
     const double seconds = std::chrono::duration<double>(Clock::now() - game.start).count();
     game.frames = tick - game.firstTick;
     game.stats = {
         {"build_id", game.build}, {"player_count", game.players}, {"local_slot", game.slot},
-        {"delay", game.delay}, {"rollback_window", game.rollback}, {"relayed", int(game.relayed)},
+        {"delay", delay}, {"rollback_window", game.rollback}, {"relayed", int(game.relayed)},
         {"frames_played", game.frames}, {"avg_fps", seconds > 0 ? game.frames / seconds : 0.0},
         {"rollbacks", rollbacks}, {"rollback_avg", std::isfinite(rollback_avg) ? rollback_avg : 0.0f},
         {"rollback_max", rollback_max}, {"stalls", stalls}, {"sim_sent", sent}, {"sim_dropped", dropped}
@@ -199,23 +212,19 @@ void FinishCounts(uint32_t tick, uint64_t sent, uint64_t dropped, uint32_t rollb
     }
     if (game.manual && game.recording && game.replay.empty()) game.recording = false; // no start, no replay
     if (game.manual && game.recording) {
-        // The same SLRP body FinishReplay writes: a u32 frame count, then each frame's inputs (u32 per player).
         // Every tick here is final: the match ends on confirmed input (netgekko.c holds ticks outside GO).
         const uint32_t count = std::min<uint32_t>(game.frames, uint32_t(game.ticks.size() / size_t(game.players)));
-        const auto *bytes = reinterpret_cast<const unsigned char *>(game.ticks.data());
-        Put32(count);
-        game.replay.append(reinterpret_cast<const char *>(bytes), size_t(count) * 4u * size_t(game.players));
-        if (KrecExportEnabled()) game.krec = BuildKrec(bytes, count);
+        AddInputs(reinterpret_cast<const unsigned char *>(game.ticks.data()), count);
         game.recording = false;
         game.ticks.clear();
     }
 }
 
-void Finish(GekkoSession *session, uint32_t tick, uint64_t sent, uint64_t dropped) {
+void Finish(GekkoSession *session, uint32_t tick, int delay, uint64_t sent, uint64_t dropped) {
 #ifdef SRD_NETPLAY
     GekkoRollbackStats rs{};
     gekko_rollback_stats(session, &rs);
-    FinishCounts(tick, sent, dropped, rs.total_count, rs.avg_frames, rs.max_frames, rs.total_stalls);
+    FinishCounts(tick, delay, sent, dropped, rs.total_count, rs.avg_frames, rs.max_frames, rs.total_stalls);
     if (game.recording) {
         const bool started = !game.replay.empty();
         FinishReplay(session);
@@ -235,22 +244,22 @@ nlohmann::json Report(const std::string &mode, uint32_t desyncs, uint32_t checkp
     return game.stats;
 }
 
-std::filesystem::path WriteReplay(const std::filesystem::path &configPath, const std::string &matchId) {
-    if (game.replay.empty() || matchId.empty() || matchId.find_first_not_of("0123456789abcdefABCDEF-") != std::string::npos)
-        return {};
-    auto path = configPath.parent_path() / ("replay_" + matchId + ".slrp");
-    std::ofstream out(path, std::ios::binary);
-    out.write(game.replay.data(), game.replay.size());
-    out.close();
-    if (!game.krec.empty()) {
+std::filesystem::path WriteReplay(const std::filesystem::path &folder) {
+    const std::string replay = std::move(game.replay), krec = std::move(game.krec);
+    game.replay.clear();
+    game.krec.clear();
+    if (replay.empty() || game.recording) return {}; // still recording: the battle was not this session's, and there are no inputs
+    const auto path = keep::Save(folder, replay, std::time(nullptr));
+    port_log(path.empty() ? "SSB64 Sloppi: the replay could not be saved on this PC\n" : "SSB64 Sloppi: replay kept on this PC\n");
+    if (!path.empty() && !krec.empty()) {
         // Local file only; the upload stays the .slrp.
-        auto krec = path;
-        krec.replace_extension(".krec");
-        std::ofstream k(krec, std::ios::binary);
-        k.write(game.krec.data(), game.krec.size());
+        auto beside = path;
+        beside.replace_extension(".krec");
+        std::ofstream k(beside, std::ios::binary);
+        k.write(krec.data(), krec.size());
         port_log(k ? "SSB64 Sloppi: krec export written\n" : "SSB64 Sloppi: krec export failed\n");
     }
-    return out ? path : std::filesystem::path();
+    return path;
 }
 
 int64_t LogSize() {

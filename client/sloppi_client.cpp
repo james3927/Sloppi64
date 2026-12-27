@@ -6,6 +6,7 @@
  */
 #include "sloppi_client.h"
 #include "sloppi_adapter.h"
+#include "sloppi_ping.h"
 #include "sloppi_consent.h"
 #include "sloppi_secret.h"
 #include "netplay_lobby.h"
@@ -42,7 +43,10 @@
 #if defined(_WIN32) && !defined(SLOPPI_CLIENT_TEST)
 #define SLOPPI_WINHTTP
 #endif
-#if defined(SLOPPI_WINHTTP) || defined(SLOPPI_CLIENT_TEST)
+#if defined(_WIN32) || defined(SLOPPI_CLIENT_TEST)
+#undef SLOPPI_CURL // set by the build of the Linux version: the online service through libcurl (net_http.h, net_ws.h)
+#endif
+#if defined(SLOPPI_WINHTTP) || defined(SLOPPI_CLIENT_TEST) || defined(SLOPPI_CURL)
 #define SLOPPI_HTTP
 #endif
 
@@ -55,9 +59,16 @@
 #endif
 #include <windows.h>
 #else
+#include <cerrno>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
+#endif
+#ifdef SLOPPI_CURL
+#include "net_http.h"
+#include "net_ws.h"
+extern "C" uint32_t port_netplay_exact_id(void); /* netplay_gekko.cpp */
 #endif
 #ifdef SLOPPI_WINHTTP
 #include <winhttp.h>
@@ -91,6 +102,11 @@ constexpr const char *kDefaultServerUrl = "https://sloppi64.analogueone.com";
 constexpr const char *kServerUrlCVar = "gSloppi.ServerUrl";
 
 constexpr char kOpponentDisconnected[] = "Opponent disconnected.";
+
+// TAP JUMP in Ranked, whatever the players or the server say: everybody gets this, nobody's own switch counts.
+// 0 is the normal controls (stick up jumps); 1 would be no stick jumps for anybody. Both players' programs build the
+// match from it, and a watcher and a kept replay copy what the match ran with.
+constexpr uint8_t kRankedTapJumpDisabled = 0;
 
 struct LeaderboardEntry {
     std::string friend_code;
@@ -278,6 +294,8 @@ struct ActiveMatch {
     bool adapter_started = false;
     bool match_launched = false;
     uint64_t launch_after_ms = 0;
+    bool slow_asked = false; /* the question was put for this game */
+    bool slow_held = false;  /* not asked: the number was shown for a moment */
     uint64_t slot_key = 0;
     netplay::LobbyView room_view;
     std::vector<uint8_t> shared_settings;
@@ -290,6 +308,7 @@ enum class CmdKind {
     Logout,
     RefreshMe,
     SetPrivacy,
+    SetWatching,
     WsConnect,
     WsSendJson,
     WsDisconnect,
@@ -322,7 +341,7 @@ struct Command {
     std::string logtail;
     uint64_t intent = 0;   /* sign-in commands: void once the player asks for another one, or signs out */
     std::string token;     /* the session that was signed in when this was queued (Enqueue) */
-    std::string account;   /* SetPrivacy */
+    std::string account;   /* SetPrivacy, SetWatching */
     uint64_t decision = 0; /* SetPrivacy (sloppi_consent.h) */
     std::string id;        /* SetPrivacy, "on": the setting's, as it belonged to what the player saw */
     sloppi::Consent::Permission allowed; /* UploadFile: the match's */
@@ -360,6 +379,7 @@ std::string WideToUtf8(const std::wstring &w) {
 #endif
 }
 
+#ifndef SLOPPI_CURL // net_http.h has them
 struct HttpResp {
     int status = 0;
     std::string body;
@@ -369,6 +389,7 @@ struct HttpResp {
 HttpResp HttpRequest(const std::string &base_url, const std::string &method, const std::string &path,
                      const std::string &bearer_token, const std::string &content_type,
                      const std::string &body_bytes, const std::string &permission = {});
+#endif
 
 #ifdef SLOPPI_WINHTTP
 ParsedUrl CrackServerUrl(const std::string &url_utf8) {
@@ -492,6 +513,19 @@ std::filesystem::path ResolveConfigPath() {
         return p;
     }
 #endif
+#ifdef SLOPPI_CURL
+    // $XDG_CONFIG_HOME/Sloppi64, or ~/.config/Sloppi64. Only the player can look into it: the file holds the sign-in (sloppi_secret.h).
+    const char *config = std::getenv("XDG_CONFIG_HOME"), *home = std::getenv("HOME");
+    std::filesystem::path base = config && config[0] == '/' ? std::filesystem::path(config)
+                                 : home && home[0] == '/'   ? std::filesystem::path(home) / ".config"
+                                                            : std::filesystem::path();
+    if (!base.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(base, ec);
+        mkdir((base / "Sloppi64").c_str(), 0700); // it can be there already
+        return base / "Sloppi64" / "sloppi_auth.json";
+    }
+#endif
     return "sloppi_auth.json";
 }
 
@@ -510,6 +544,16 @@ constexpr const char *kNoLock = "Uploads are off: this PC can't save settings. R
 constexpr const char *kEndNotKept = "Signed out here, but this PC can't save that. Sign out again next time.";
 constexpr const char *kLockLost = "Uploads are off: the settings are out of reach. Restart to try again.";
 
+#ifndef _WIN32
+bool Flushed(int file) {
+#ifdef SLOPPI_CLIENT_TEST
+    return file >= 0; // it saves many thousand times, and can't see a power cut
+#else
+    return fsync(file) == 0;
+#endif
+}
+#endif
+
 // Writes the text and waits until it is on the disk. `over` keeps the file where it is on the disk, to cover what it held.
 bool PutOnDisk(const std::filesystem::path &path, const std::string &text, bool over = false) {
 #ifdef _WIN32
@@ -521,10 +565,17 @@ bool PutOnDisk(const std::filesystem::path &path, const std::string &text, bool 
     CloseHandle(file);
     return ok;
 #else
-    std::fstream file(path, over ? std::ios::in | std::ios::out | std::ios::binary : std::ios::out | std::ios::trunc | std::ios::binary);
-    file << text;
-    file.close();
-    return !file.fail();
+    const int file = open(path.c_str(), over ? O_WRONLY | O_CLOEXEC : O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (file < 0) return false;
+    size_t done = 0;
+    while (done < text.size()) {
+        const ssize_t wrote = write(file, text.data() + done, text.size() - done);
+        if (wrote < 0 && errno == EINTR) continue;
+        if (wrote <= 0) break;
+        done += (size_t)wrote;
+    }
+    const bool ok = done == text.size() && Flushed(file);
+    return close(file) == 0 && ok;
 #endif
 }
 
@@ -535,7 +586,13 @@ bool MoveOver(const std::filesystem::path &from, const std::filesystem::path &to
 #else
     std::error_code ec;
     std::filesystem::rename(from, to, ec);
-    return !ec;
+    if (ec) return false;
+    const int folder = open(to.has_parent_path() ? to.parent_path().c_str() : ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (folder >= 0) { // the new name has to be on the disk, too; some file systems can't say
+        Flushed(folder);
+        close(folder);
+    }
+    return true;
 #endif
 }
 
@@ -647,6 +704,10 @@ bool JsonBool(const json &j, const char *key, bool def = false) {
     return def;
 }
 
+#ifndef SLOPPI_HTTP
+constexpr const char *kNoOnline = "This version has no online play.";
+#endif
+
 struct SloppiClient {
     std::mutex mu;
     std::condition_variable cv;
@@ -659,6 +720,10 @@ struct SloppiClient {
     HINTERNET ws_session = nullptr;
     HINTERNET ws_connect = nullptr;
     HINTERNET ws_handle = nullptr;
+    std::thread ws_thread;
+#endif
+#ifdef SLOPPI_CURL
+    NetWs ws;
     std::thread ws_thread;
 #endif
     std::atomic<bool> ws_open{ false };
@@ -689,7 +754,11 @@ struct SloppiClient {
     uint64_t save_retry_delay_ms = 0;
     std::string auto_password;      /* only for an account auto mode made, and never saved: signs it in again once the token expires */
     bool config_unreadable = false; /* the saved sign-in exists but could not be read, and nobody has signed in since */
+#ifdef SLOPPI_HTTP
     std::string status_text = "Sign in or create a Sloppi account.";
+#else
+    std::string status_text = kNoOnline;
+#endif
     std::string opponent_code;
     int online_count = 0;
     int rating = 1500;
@@ -706,6 +775,14 @@ struct SloppiClient {
         bool operator==(const Drawn &o) const { return says == o.says && account == o.account && id == o.id && decision == o.decision; }
     };
     Drawn drawn[sloppi::kUploadKinds];
+    /* "Let others watch my matches". The server keeps it, and only what the server said in this session is shown: nothing is saved here. */
+    std::optional<bool> watch;
+    bool watch_heard = false;   /* the server has answered: an empty `watch` then means a server that has no such setting */
+    bool watch_sending = false; /* a change is on its way */
+    bool watch_failed = false;  /* the last change was not confirmed */
+    std::optional<bool> watch_drawn; /* what the menu last drew, and a press can change */
+    uint64_t watch_seen = 0;         /* when it was last drawn */
+    uint64_t watch_since = 0;        /* and since when it has said that without a pause */
     static inline uint64_t look_ms = 500; /* a switch has to say OFF for so long before a press turns it on */
     static constexpr uint64_t kPauseMs = 500; /* and must not have been off the screen for so long */
     int64_t log_from = -1; /* where a debug log may begin in the game's log (netplay_telemetry.h), and the permit that says so */
@@ -720,6 +797,8 @@ struct SloppiClient {
     Room room;
     int room_games = 0;
     bool close_room_adapter = false;
+    int slow = 0, slow_ms = -1, slow_left = 0; // what sloppi_client_slow_connection says, while connecting
+    std::string slow_accepted;                 // the room whose slow connection this player has said yes to
     std::vector<LeaderboardEntry> leaderboard;
     std::vector<PresenceEntry> presence;
     SpectateView spec;
@@ -824,6 +903,80 @@ struct SloppiClient {
         ask.i1 = 1;
         queue.push_back(std::move(ask));
         cv.notify_one();
+    }
+
+    void AskWatchingLocked() {
+        if (access_token.empty()) return;
+        if (std::any_of(queue.begin(), queue.end(), [](const Command &cmd) { return cmd.kind == CmdKind::RefreshMe; })) return;
+        Command ask{ CmdKind::RefreshMe };
+        ask.i1 = 1;
+        queue.push_back(std::move(ask));
+        cv.notify_one();
+    }
+
+    // What the row of the menu says. A row that comes onto the screen asks again: the website or another PC can have changed it.
+    const char *WatchTextLocked() {
+        const uint64_t now = NowMs();
+        const bool came = !watch_seen || now - watch_seen >= kPauseMs;
+        if (came) {
+            watch_failed = false;
+            AskWatchingLocked();
+        }
+        watch_seen = now;
+        const std::optional<bool> says = access_token.empty() || watch_sending ? std::nullopt : watch;
+        if (came || says != watch_drawn) watch_since = now;
+        watch_drawn = says;
+        if (access_token.empty()) return "SIGN IN";
+        if (watch_sending) return "SENDING";
+        if (!watch) return watch_heard ? "NOT YET" : "CHECKING";
+        return *watch ? "ON" : "OFF";
+    }
+
+    const char *WatchHelpLocked() const {
+        if (watch_failed) return "THAT DID NOT GO THROUGH. LOOK, THEN TRY AGAIN";
+        if (watch_heard && !watch && !watch_sending) return "THIS SERVER DOES NOT HAVE THIS SETTING YET";
+        return "LIVE ONLINE MATCHES. TOURNAMENT SETS ALWAYS SHOW";
+    }
+
+    // The player presses the row. It changes only from what the screen says now, and one change at a time. To ON, which lets others see, only
+    // once OFF has been there long enough to be read: a second quick press would undo the first one unseen.
+    bool PressWatchLocked() {
+        const std::optional<bool> was = std::exchange(watch_drawn, std::nullopt);
+        if (access_token.empty() || watch_sending) return false;
+        if (!was || was != watch) {
+            if (!watch) watch_heard = false, AskWatchingLocked(); /* CHECKING or NOT YET: ask once more */
+            return false;
+        }
+        if (!*was && NowMs() - watch_since < look_ms) {
+            watch_drawn = was; /* it still says OFF */
+            return false;
+        }
+        Command cmd{ CmdKind::SetWatching };
+        cmd.i2 = !*watch;
+        cmd.account = friend_code;
+        cmd.token = access_token;
+        queue.push_back(std::move(cmd));
+        watch_sending = true;
+        watch_failed = false;
+        cv.notify_one();
+        return true;
+    }
+
+    // The answer to a change. It counts only for the session that asked, and only if it is about its account and says what was asked for.
+    void WatchAnswerLocked(const Command &cmd, int status, const json &j) {
+        if (cmd.token != access_token) return;
+        watch_sending = false;
+        const bool stored = status == 200 && j.is_object() && j.contains("friend_code") && j["friend_code"] == cmd.account &&
+                            YesOrNo(j, "allow_watching") == (cmd.i2 != 0);
+        if (stored) {
+            watch = cmd.i2 != 0;
+            watch_heard = true;
+            return;
+        }
+        watch.reset(); /* nobody knows what counts: show neither, and ask */
+        watch_heard = false;
+        watch_failed = true;
+        AskWatchingLocked();
     }
 
     // The game closes. What still comes in after this is not saved and turns nothing on.
@@ -1111,6 +1264,9 @@ struct SloppiClient {
         DropOptInsLocked();
         settings_known = false;
         consent.SignedIn(account);
+        watch.reset();
+        watch_drawn.reset();
+        watch_heard = watch_sending = watch_failed = false;
     }
 
     // The battle of an online match begins, or has ended: what may be uploaded of it is what counted then, and only if that still counts now.
@@ -1335,6 +1491,11 @@ struct SloppiClient {
             ws_thread.join();
         }
 #endif
+#ifdef SLOPPI_CURL
+        ws_open.store(false);
+        ws.Close(); // ends the reader's wait
+        if (ws_thread.joinable()) ws_thread.join();
+#endif
     }
 
     void WsSendText(const std::string &payload) {
@@ -1343,6 +1504,8 @@ struct SloppiClient {
         if (!ws_handle || !ws_open.load()) return;
         WinHttpWebSocketSend(ws_handle, WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE,
                              (PVOID)payload.data(), (DWORD)payload.size());
+#elif defined(SLOPPI_CURL)
+        if (ws_open.load()) ws.SendText(payload);
 #else
         (void)payload;
 #endif
@@ -1366,9 +1529,12 @@ struct SloppiClient {
 
     void HandleRoomLocked(const json &msg, const std::string &type) {
         if (type == "room_closed") {
+            if (room.id == msg.at("room_id").get<std::string>() && msg.value("reason", "") == "declined")
+                port_log("SSB64 Sloppi: match called off by the other player\n");
             if (room.id == msg.at("room_id").get<std::string>())
                 // The drop itself says more than the room that closed with it.
-                LeaveRoomLocked(status_text == kOpponentDisconnected ? kOpponentDisconnected :
+                LeaveRoomLocked(msg.value("reason", "") == "declined" ? "The other player passed. Nothing counted." :
+                                status_text == kOpponentDisconnected ? kOpponentDisconnected :
                                 msg.value("reason", "") == "opponent_left" ? "Opponent left the lobby." : "Room closed.",
                                 false);
             return;
@@ -1421,6 +1587,68 @@ struct SloppiClient {
                  room.id.c_str(), match.match_id.c_str(), match.room_view.player_count);
     }
 
+    // The connection is made: the ping is measured and, in Quick Play over the limit, both are asked before the game
+    // begins (port/netplay/sloppi_ping.h). True when the match starts now.
+    bool SlowCheckLocked() {
+        using sloppi::ping::State;
+        constexpr uint64_t kShowMs = 3000; // not asked: time to read the number
+        int check = 0, ms = -1, left = 0;
+        if (!sloppi_adapter_check(&check, &ms, &left)) {
+            const bool ask = IsQuickPlay(match.mode) && (room.id.empty() || room.id != slow_accepted);
+            sloppi_adapter_check_start(ask);
+            slow = 0;
+            slow_ms = -1;
+            status_text = "Checking the connection...";
+            return false;
+        }
+        const State st = (State)check;
+        slow_ms = ms;
+        slow_left = left;
+        slow = 0;
+        if (st == State::Measuring) return false;
+        if (st == State::Asking) {
+            if (!match.slow_asked) port_log("SSB64 Sloppi: slow connection ping=%dms, asking\n", ms);
+            match.slow_asked = true;
+            slow = 1;
+            status_text = "Slow connection";
+            // Test runs without a person (SSB64_SLOPPI_AUTO) answer by themselves.
+            const char *answer = std::getenv("SSB64_SLOPPI_AUTO") ? std::getenv("SSB64_SLOPPI_SLOW_ANSWER") : nullptr;
+            if (answer && *answer) sloppi_adapter_check_answer(answer[0] != 'n');
+            return false;
+        }
+        if (st == State::Waiting) {
+            if (match.slow_asked) slow = 2;
+            return false;
+        }
+        if (st == State::Go) {
+            if (!match.slow_asked && ms > sloppi::ping::kSlowMs) {
+                slow = 3;
+                status_text = "Slow connection";
+                if (!match.slow_held) {
+                    match.slow_held = true;
+                    match.launch_after_ms = (std::max)(match.launch_after_ms, NowMs() + kShowMs);
+                }
+            }
+            if (NowMs() < match.launch_after_ms) return false;
+            if (match.slow_asked) slow_accepted = room.id;
+            port_log("SSB64 Sloppi: connection ping=%dms asked=%d\n", ms, match.slow_asked ? 1 : 0);
+            slow = 0;
+            sloppi_adapter_check_stop();
+            return true;
+        }
+        // Somebody passed, or did not answer: no game, no result, and the server is told not to pair the two again.
+        port_log("SSB64 Sloppi: match called off, slow connection ping=%dms state=%d\n", ms, check);
+        const char *text = st == State::TheyDeclined ? "The other player passed. Nothing counted." :
+                           st == State::NoAnswer ? "No answer: match called off. Nothing counted." :
+                                                   "Match called off. Nothing counted.";
+        sloppi_adapter_close(); // says the last word to the others first
+        SendLocked({{"type", "room_leave"}, {"declined", match.match_id}});
+        LeaveRoomLocked(text, false);
+        state = SLOPPI_CLI_ONLINE;
+        match.active = false;
+        return false;
+    }
+
     void SendModeLocked() {
         json j = { { "type", "set_mode" }, { "set_id", active_set.id }, { "friendly", active_set.friendly } };
         queue.push_back(Command{ CmdKind::WsSendJson, j.dump() });
@@ -1463,6 +1691,7 @@ struct SloppiClient {
             if (!s.launched) {
                 status_text = s.end_reason == "not_live" ? "That match is over."
                             : s.end_reason == "full"     ? "That match has too many viewers."
+                            : s.end_reason == "private"  ? "Those players don't let others watch."
                                                          : "The match ended.";
                 spec = SpectateView{};
             }
@@ -1704,6 +1933,8 @@ struct SloppiClient {
                 // spectate.py: the last upload for viewers crossed the end of the match (the other player left). Nothing
                 // the player asked for failed, and it must not hide what did happen.
                 port_log("SSB64 Sloppi: the live match had ended before this upload\n");
+            } else if (type == "error" && room.id.empty() && msg.value("message", "") == "Not in a room.") {
+                // Both leave a room over a slow connection; the second finds it closed already.
             } else if (type == "error") {
                 status_text = msg.value("message", "Server error");
                 port_log("SSB64 Sloppi: WS error: %s\n", status_text.c_str());
@@ -1791,6 +2022,28 @@ struct SloppiClient {
             std::lock_guard<std::mutex> lk(mu);
             if (!room.id.empty() || state == SLOPPI_CLI_ROOM_WAIT) LeaveRoomLocked("Lost room connection.", false);
         });
+#elif defined(SLOPPI_CURL)
+        CloseWs();
+        if (token.empty()) return;
+        std::string address = url;
+        while (!address.empty() && address.back() == '/') address.pop_back();
+        // The exact id too: a Linux program can share its build id with a Windows one, and the server has to know which it is.
+        address += "/v1/ws?token=" + token + "&build_id=" + std::to_string(build_id) + "&exact_id=" + std::to_string(port_netplay_exact_id());
+        std::string error;
+        if (!ws.Connect(address, "SloppiClient/0.1", error)) {
+            port_log("SSB64 Sloppi: no connection to the server: %s\n", error.c_str()); // never holds the address or the token
+            std::lock_guard<std::mutex> lk(mu);
+            status_text = "Can't reach the Sloppi server. Check your connection.";
+            return;
+        }
+        ws_open.store(true);
+        ws_thread = std::thread([this]() {
+            std::string text;
+            while (ws_open.load() && ws.Receive(text)) HandleWsMessage(text);
+            ws_open.store(false);
+            std::lock_guard<std::mutex> lk(mu);
+            if (!room.id.empty() || state == SLOPPI_CLI_ROOM_WAIT) LeaveRoomLocked("Lost room connection.", false);
+        });
 #else
         (void)url; (void)token; (void)build_id;
 #endif
@@ -1855,6 +2108,8 @@ struct SloppiClient {
         }
         if (known) consent.SignedIn(friend_code = account), asked = consent.Now();
         ServerSaysLocked(j, asked);
+        watch = YesOrNo(j, "allow_watching"); /* a server without the setting does not have it, and that is no fault in the answer */
+        watch_heard = true;
         SaveConfigLocked();
         return true;
     }
@@ -1916,8 +2171,8 @@ struct SloppiClient {
                 std::lock_guard<std::mutex> lk(mu);
                 url = server_url;
                 // What belongs to a session goes out under that session, whoever is signed in by now.
-                const bool own = cmd.kind == CmdKind::SetPrivacy || cmd.kind == CmdKind::UploadFile || cmd.kind == CmdKind::SubmitResult ||
-                                 cmd.kind == CmdKind::Logout;
+                const bool own = cmd.kind == CmdKind::SetPrivacy || cmd.kind == CmdKind::SetWatching || cmd.kind == CmdKind::UploadFile ||
+                                 cmd.kind == CmdKind::SubmitResult || cmd.kind == CmdKind::Logout;
                 token = own ? cmd.token : access_token;
             }
 
@@ -2015,6 +2270,21 @@ struct SloppiClient {
                 port_log("SSB64 Sloppi: %s uploads %s: %s\n", kind == sloppi::kReplays ? "replay" : "debug", on ? "on" : "off",
                          stored ? "stored" : "not stored");
                 if (r.status == 401 && !Playing()) ExpireSession(token); // or later: it is sent again
+                break;
+            }
+            case CmdKind::SetWatching: {
+                {
+                    std::lock_guard<std::mutex> lk(mu);
+                    if (token != access_token) break; /* signed out, or in again, while it waited */
+                }
+                const bool on = cmd.i2 != 0;
+                HttpResp r = HttpRequest(url, "PATCH", "/v1/me/watching", token, "application/json", json{ { "allow_watching", on } }.dump());
+                {
+                    std::lock_guard<std::mutex> lk(mu);
+                    WatchAnswerLocked(cmd, r.status, ParseAnswer(r.body));
+                }
+                port_log("SSB64 Sloppi: let others watch %s: status=%d\n", on ? "on" : "off", r.status);
+                if (r.status == 401 && !Playing()) ExpireSession(token);
                 break;
             }
             case CmdKind::WsConnect: {
@@ -2305,7 +2575,10 @@ struct SloppiClient {
             }
             }
 #else
-            (void)cmd;
+            std::lock_guard<std::mutex> lk(mu); // nothing answers: say so, and don't let the menu wait
+            if (pair.state == SLOPPI_PAIR_REQUESTING) pair.state = SLOPPI_PAIR_FAILED;
+            state = SLOPPI_CLI_SIGNED_OUT;
+            status_text = kNoOnline;
 #endif
 #ifdef SLOPPI_CLIENT_TEST
             TestCommandDone(cmd);
@@ -2728,6 +3001,8 @@ extern "C" void sloppi_client_poll(void) {
         if (c.state == SLOPPI_CLI_CONNECTING_UDP && c.match.active) {
             if (!c.match.adapter_started) {
                 c.match.adapter_started = true;
+                c.slow = 0;
+                c.slow_ms = -1; // of the game before
                 should_begin_adapter = true;
                 launch_copy = c.match;
             }
@@ -2758,7 +3033,7 @@ extern "C" void sloppi_client_poll(void) {
         sloppi_adapter_poll();
         if (sloppi_adapter_is_ready()) {
             std::lock_guard<std::mutex> lk(c.mu);
-            if (c.match.active && !c.match.match_launched && SloppiClient::NowMs() >= c.match.launch_after_ms) {
+            if (c.match.active && !c.match.match_launched && c.SlowCheckLocked()) {
                 c.match.match_launched = true;
                 c.state = SLOPPI_CLI_IN_MATCH;
                 c.last_match_was_sloppi = true;
@@ -2779,6 +3054,10 @@ extern "C" void sloppi_client_poll(void) {
     if (should_launch_match) {
         bool configured;
         const int count = launch_copy.slot_key ? launch_copy.room_view.player_count : 2;
+        if (launch_copy.mode == "ranked") {
+            launch_copy.p1.tap_jump_disabled = launch_copy.p2.tap_jump_disabled = kRankedTapJumpDisabled;
+            for (auto &pick : launch_copy.room_view.picks) pick.tap_jump_disabled = kRankedTapJumpDisabled;
+        }
         if (launch_copy.slot_key) {
             configured = netplay::apply_room_config(launch_copy.room_view, launch_copy.rng_seed,
                                                     launch_copy.shared_settings);
@@ -2902,6 +3181,16 @@ extern "C" int sloppi_client_losses(void) {
     return c.losses;
 }
 
+// The folder of the sign-in. The replays are in its folder replays (sloppi_client_on_match_end); up to beta5.1 they lay beside the sign-in.
+std::filesystem::path sloppi_client_folder() {
+    auto &c = Client();
+    {
+        std::lock_guard<std::mutex> lk(c.mu);
+        if (!c.config_path.empty()) return c.config_path.parent_path();
+    }
+    return ResolveConfigPath().parent_path();
+}
+
 extern "C" int sloppi_client_opt_in_replays(void) {
     auto &c = Client();
     std::lock_guard<std::mutex> lk(c.mu);
@@ -2912,6 +3201,22 @@ extern "C" int sloppi_client_opt_in_debug(void) {
     auto &c = Client();
     std::lock_guard<std::mutex> lk(c.mu);
     return c.consent.On(sloppi::kDebug) ? 1 : 0;
+}
+
+extern "C" int sloppi_client_slow_connection(int *ms, int *seconds_left) {
+    auto &c = Client();
+    std::lock_guard<std::mutex> lk(c.mu);
+    if (c.state != SLOPPI_CLI_CONNECTING_UDP || !c.match.active) return 0;
+    if (ms) *ms = c.slow_ms;
+    if (seconds_left) *seconds_left = c.slow_left;
+    return c.slow;
+}
+
+extern "C" void sloppi_client_slow_answer(int yes) {
+    auto &c = Client();
+    std::lock_guard<std::mutex> lk(c.mu);
+    if (c.state != SLOPPI_CLI_CONNECTING_UDP) return;
+    if (c.slow == 1 || (c.slow == 2 && !yes)) sloppi_adapter_check_answer(yes);
 }
 
 extern "C" int sloppi_client_is_relayed(void) {
@@ -2989,6 +3294,26 @@ extern "C" void sloppi_client_hide_uploads(void) {
     auto &c = Client();
     std::lock_guard<std::mutex> lk(c.mu);
     for (auto &one : c.drawn) one = {};
+    c.watch_drawn.reset();
+    c.watch_seen = 0;
+}
+
+extern "C" const char *sloppi_client_watch_text(void) {
+    auto &c = Client();
+    std::lock_guard<std::mutex> lk(c.mu);
+    return c.WatchTextLocked();
+}
+
+extern "C" const char *sloppi_client_watch_help(void) {
+    auto &c = Client();
+    std::lock_guard<std::mutex> lk(c.mu);
+    return c.WatchHelpLocked();
+}
+
+extern "C" int sloppi_client_press_watch(void) {
+    auto &c = Client();
+    std::lock_guard<std::mutex> lk(c.mu);
+    return c.PressWatchLocked() ? 1 : 0;
 }
 
 extern "C" int sloppi_client_region(void) {
@@ -3122,7 +3447,7 @@ static void OpenRoom(const json &j) {
     auto &c = Client();
     std::lock_guard<std::mutex> lk(c.mu);
     if (c.state != SLOPPI_CLI_ONLINE || !c.room.id.empty()) return;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(SLOPPI_CURL)
     if (!c.ws_open.load()) {
         c.status_text = "Disconnected. Sign in again.";
         return;
@@ -3607,6 +3932,9 @@ extern "C" void sloppi_client_on_match_start(void) {
 
 extern "C" void sloppi_client_on_match_end(int reason, uint32_t final_tick, uint32_t final_full_hash,
                                            int player_count, const int32_t *stocks, const int32_t *damage, uint32_t desyncs) {
+    // Every match that the player was in stays on this PC, whatever the uploads setting says. Only the two uploads at the end of this function
+    // send anything, each with the permission that this match began with. Nothing looks for files of earlier matches.
+    const std::filesystem::path kept = netplay::telemetry::WriteReplay(sloppi_client_folder() / "replays");
     auto &c = Client();
     std::string mid;
     int slot = 0;
@@ -3615,7 +3943,6 @@ extern "C" void sloppi_client_on_match_end(int reason, uint32_t final_tick, uint
     sloppi::Consent::Permission replay_allowed, debug_allowed;
     int64_t log_from = -1;
     std::string mode, token; /* all of the session this match belongs to */
-    std::filesystem::path config_path;
     {
         std::lock_guard<std::mutex> lk(c.mu);
         was_sloppi = c.last_match_was_sloppi && c.match.active;
@@ -3629,7 +3956,6 @@ extern "C" void sloppi_client_on_match_end(int reason, uint32_t final_tick, uint
             token = c.access_token;
             // Quick Play lobby games launch like room games but are stored as Ranked/Unranked rows.
             mode = room_game && !IsQuickPlay(c.match.mode) ? "room" : c.match.mode;
-            config_path = c.config_path;
             if (room_game && desyncs) reason = 2;
             c.match.active = false;
             c.last_match_was_sloppi = false;
@@ -3700,7 +4026,7 @@ extern "C" void sloppi_client_on_match_end(int reason, uint32_t final_tick, uint
 
     if (replay_allowed.permit) {
         Command up{CmdKind::UploadFile, "replay", "", mid};
-        up.file = netplay::telemetry::WriteReplay(config_path, mid);
+        up.file = kept;
         up.token = token;
         up.allowed = replay_allowed;
         if (!up.file.empty()) c.Enqueue(std::move(up));
@@ -3730,13 +4056,17 @@ extern "C" int sloppi_client_presence_match_id(int idx, char *out, int cap) {
 extern "C" void sloppi_client_spectate_request(const char *match_id) {
     auto &c = Client();
     std::lock_guard<std::mutex> lk(c.mu);
-    if (!match_id || !*match_id || c.spec.launched || c.state != SLOPPI_CLI_ONLINE) return;
+    if (!match_id || !*match_id || c.spec.launched || c.state != SLOPPI_CLI_ONLINE || c.PlayingLocked()) return;
     c.spec = SpectateView{};
     c.spec.match_id = match_id;
     c.spec.phase = SLOPPI_SPECTATE_JOINING;
     c.status_text = "Joining the match...";
     c.SendLocked(json{ { "type", "spectate_request" }, { "match_id", c.spec.match_id } });
     port_log("SSB64 Sloppi: spectate_request match=%s\n", match_id);
+}
+
+extern "C" int sloppi_client_playing(void) {
+    return Client().Playing() ? 1 : 0;
 }
 
 extern "C" void sloppi_client_spectate_leave(void) {

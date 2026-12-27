@@ -1,0 +1,61 @@
+diff --git a/port/port.cpp b/port/port.cpp
+--- a/port/port.cpp
++++ b/port/port.cpp
+@@ -23,6 +23,10 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <thread>
++#if defined(__linux__) && !defined(__ANDROID__)
++#include <csignal>
++#include <unistd.h>
++#endif
+ #if defined(__PS5__) || defined(__SWITCH2__)
+ #include <unistd.h>
+ #endif
+@@ -1460,6 +1464,17 @@
+ }
+ #endif
+ 
++#if defined(__linux__) && !defined(__ANDROID__)
++/* The system asks the game to stop: at shutdown or log-out, or with Ctrl+C in the terminal. The engine's own handler calls
++ * exit() in the middle of whatever is running, and helper threads of a match or the online client are then destroyed while
++ * they work: the game crashes or hangs. So the handler only takes a note, and the main loop quits like a closed window. */
++static volatile std::sig_atomic_t sStopSignal = 0;
++static void portStopHandler(int sig) {
++	if (sStopSignal != 0) _exit(128 + sig); /* asked again: the normal way out takes too long */
++	sStopSignal = sig;
++}
++#endif
++
+ int main(int argc, char* argv[]) {
+ #if defined(_WIN32) && defined(SRD_NETPLAY)
+ 	/* A watch link for a game that already runs: hand it over and leave, before anything is touched. */
+@@ -1699,6 +1714,12 @@
+ 	int sceneFrames = 0;
+ 	int sceneSlowFrames = 0;
+ 	double sceneMaxMs = 0.0;
++#if defined(__linux__) && !defined(__ANDROID__)
++	struct sigaction stopAction = {};
++	stopAction.sa_handler = portStopHandler;
++	stopAction.sa_flags = SA_RESTART;
++	for (const int sig : { SIGTERM, SIGINT, SIGQUIT }) sigaction(sig, &stopAction, nullptr);
++#endif
+ 	while (WindowIsRunning()) {
+ 		port_input_script_tick();
+ 		port_netplay_lobby_poll(); /* netplay lobby (port/netplay/netplay_lobby.cpp); never blocks */
+@@ -1757,6 +1778,15 @@
+ 			}
+ 			firstRunHintShown = true;
+ 		}
++#if defined(__linux__) && !defined(__ANDROID__)
++		if (sStopSignal != 0) {
++			port_log("SSB64: asked to stop by signal %d\n", (int)sStopSignal);
++			if (auto ctx = Ship::Context::GetInstance()) {
++				if (auto win = ctx->GetWindow()) win->Close();
++			}
++			break;
++		}
++#endif
+ 		if (maxFrames > 0 && frame >= maxFrames) {
+ 			port_log("SSB64: SSB64_MAX_FRAMES=%d reached — triggering clean shutdown\n", maxFrames);
+ 			if (auto ctx = Ship::Context::GetInstance()) {

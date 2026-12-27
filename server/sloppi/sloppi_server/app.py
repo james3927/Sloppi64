@@ -10,9 +10,9 @@ import time
 from collections import Counter, deque
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError
 from starlette.datastructures import UploadFile
 
@@ -22,7 +22,7 @@ from . import discord_digest
 from .discord_ping import QueuePing
 from .spectate import SpectateHub
 from .db import PAIR_TTL_SECONDS, Database, normalize_region, verify_password
-from .rooms import Rooms
+from .rooms import Room, Rooms
 from .startgg import StartGG
 from .startgg_play import SetPlay
 from .startgg_routes import install_routes
@@ -30,6 +30,9 @@ from .startgg_sets import BracketSet, needs_to
 from .tournaments import TournamentManager
 from .udp_rendezvous import SloppiUDPProtocol, open_udp_socket
 from .web import LoginAttempts, install_web
+
+
+MAX_FRIEND_CODE = 12  # TAG#NNN with a tag of at most 8 characters
 
 
 class StartLimiter:
@@ -88,13 +91,17 @@ class LoginReq(BaseModel):
 
 
 class RecoverReq(BaseModel):
-    friend_code: str = Field(..., min_length=4, max_length=12)
+    friend_code: str = Field(..., min_length=4, max_length=MAX_FRIEND_CODE)
     recovery_code: str = Field(..., min_length=12, max_length=32)
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class PairPollReq(BaseModel):
     device_code: str = Field(..., min_length=16, max_length=128)
+
+
+class WatchingReq(BaseModel):
+    allow_watching: bool = Field(..., strict=True)
 
 
 class PrivacyReq(BaseModel):
@@ -146,11 +153,15 @@ class TournamentReportReq(BaseModel):
 class OnlineClient:
     user: dict[str, Any]
     ws: WebSocket
-    build_id: int
+    build_id: int  # which fight the program calculates (its play id): this decides who can play together
+    exact_id: int  # which program it is
     region: str = "global"  # last region the game sent (queue join or presence request)
 
 
+# Two programs with the same build id that the setting separate_exact_ids keeps apart.
+KEPT_APART = "Your Sloppi64 and your opponent's can't be matched right now."
 PRESENCE_MAX = 50
+APART_SECONDS = 600.0  # after "no" to a slow connection, Quick Play doesn't pair the same two again
 PRESENCE_ORDER = {"playing": 0, "queue": 1, "lobby": 2, "idle": 3}
 
 
@@ -158,6 +169,7 @@ PRESENCE_ORDER = {"playing": 0, "queue": 1, "lobby": 2, "idle": 3}
 class QueueEntry:
     user_id: str
     build_id: int
+    exact_id: int
     region: str
     fkind: int
     costume: int
@@ -179,18 +191,31 @@ class MatchHub:
         self.by_code: dict[str, str] = {}          # UPPER(friend_code) -> user_id
         self.queues: dict[str, list[QueueEntry]] = {"ranked": [], "unranked": []}
         self.direct_wait: dict[tuple[str, str], dict[str, Any]] = {}  # (from_uid, target_code_upper) -> info
+        self.direct_refused: set[tuple[str, str]] = set()  # the same key, for outdated players who asked
+        self.apart: dict[frozenset[str], float] = {}  # Quick Play couples who passed on a slow connection -> until
         self.sets = SetPlay(self, startgg)
         self.rooms = Rooms(self)
-        self.spectate = SpectateHub(self.send_to)
+        self.spectate = SpectateHub(self.send_to, self._allows_watching)
+
+    def _allows_watching(self, uid: str) -> bool:
+        user = self.db.get_user_by_id(uid)
+        return user is not None and user["allow_watching"]  # a deleted account can't say yes any more
+
+    async def set_allow_watching(self, uid: str, allowed: bool) -> None:
+        """The one place where the switch changes: off also ends it for those who are watching this player now."""
+        self.db.set_allow_watching(uid, allowed)
+        if not allowed:
+            await self.spectate.drop_viewers(uid)
 
     async def send_to(self, uid: str, msg: dict[str, Any]) -> None:
         c = self.online.get(uid)
         if c is not None:
             await self.send(c, msg)
 
-    def connect(self, user: dict[str, Any], ws: WebSocket, build_id: int) -> None:
+    def connect(self, user: dict[str, Any], ws: WebSocket, build_id: int, exact_id: int = 0) -> None:
+        """A game that sends no exact id is from before there were two: its build id says both."""
         uid = user["id"]
-        self.online[uid] = OnlineClient(user=user, ws=ws, build_id=build_id)
+        self.online[uid] = OnlineClient(user=user, ws=ws, build_id=build_id, exact_id=exact_id or build_id)
         self.by_code[user["friend_code"].upper()] = uid
 
     async def delete_account(self, uid: str) -> None:
@@ -212,13 +237,18 @@ class MatchHub:
                 m = self.spectate.live[rematch]
                 others = [p for p in m.players if p != uid]
                 opp = self.online.get(others[0]) if others else None
-                row.update(state="playing", mode=m.setup.get("mode", ""), match_id=rematch,
+                row.update(state="playing", mode=m.setup.get("mode", ""),
                            opponent=opp.user["friend_code"] if opp else "")
+                if not self.spectate.is_hidden(rematch):
+                    row["match_id"] = rematch
             elif uid in active:
                 m = active[uid]
                 opp = self.online.get(m["opponent"])
-                row.update(state="playing", mode=m["mode"], match_id=m["match_id"],
+                row.update(state="playing", mode=m["mode"],
                            opponent=opp.user["friend_code"] if opp else "")
+                # A row can outlive its stream (a restart, a player gone from the lobby): then there is nothing to watch.
+                if m["match_id"] in self.spectate.live and not self.spectate.is_hidden(m["match_id"]):
+                    row["match_id"] = m["match_id"]
             elif uid in queued:
                 mode, q = queued[uid]
                 row.update(state="queue", mode=mode, region=q.region)
@@ -242,8 +272,13 @@ class MatchHub:
 
     def leave_queues(self, user_id: str) -> None:
         self.leave_quick_play(user_id)
+        self.forget_direct(user_id)
+
+    def forget_direct(self, user_id: str) -> None:
+        """Drop what this player asked for by friend code."""
         for k in [k for k in self.direct_wait if k[0] == user_id]:
             del self.direct_wait[k]
+        self.direct_refused = {k for k in self.direct_refused if k[0] != user_id}
 
     async def disconnect(self, user_id: str, ws: WebSocket | None = None) -> None:
         c = self.online.get(user_id)
@@ -252,14 +287,32 @@ class MatchHub:
         del self.online[user_id]
         self.by_code.pop(c.user["friend_code"].upper(), None)
         self.leave_queues(user_id)
+        self.rooms.refused_hosts.discard(user_id)
         self.spectate.leave(user_id)
         await self.spectate.disconnected(user_id)
         await self.rooms.leave(user_id)
         await self.sets.disconnected(user_id)
 
+    def can_meet(self, a: OnlineClient | QueueEntry | Room, b: OnlineClient | QueueEntry | Room) -> bool:
+        """Whether two programs may be matched. Everybody who can meet the host of a room can meet everybody else in it."""
+        apart = self.settings.separate_exact_ids
+        return a.build_id == b.build_id and (a.exact_id == b.exact_id or not (a.exact_id in apart or b.exact_id in apart))
+
+    def keep_apart(self, a: str, b: str) -> None:
+        now = time.monotonic()
+        self.apart = {couple: until for couple, until in self.apart.items() if until > now}
+        self.apart[frozenset((a, b))] = now + APART_SECONDS
+
+    def kept_apart(self, a: str, b: str) -> bool:
+        return self.apart.get(frozenset((a, b)), 0.0) > time.monotonic()
+
     def outdated(self, build_id: int) -> bool:
         cfg = self.settings
         return bool(cfg.download_url and cfg.current_build_ids and build_id not in cfg.current_build_ids)
+
+    def outdated_message(self) -> str:
+        return ("This Sloppi64 is out of date and can't be matched. "
+                f"Get the new one: {self.settings.download_url}")
 
     def mismatch_message(self, build_id: int, other_build_id: int,
                          base: str = "Build version mismatch with opponent.") -> str:
@@ -276,7 +329,11 @@ class MatchHub:
         return base
 
     async def build_mismatch(self, me: OnlineClient, other: OnlineClient) -> dict[str, Any]:
-        """Error for the requester; an outdated waiting opponent is told too, since it will never pair."""
+        """Error for the requester; a waiting opponent that is outdated or kept apart is told too, since it will never pair."""
+        if me.build_id == other.build_id:
+            answer = {"type": "error", "message": KEPT_APART}
+            await self.send(other, answer)
+            return answer
         if self.outdated(other.build_id):
             await self.send(other, {"type": "error", "message": self.mismatch_message(other.build_id, me.build_id)})
         return {"type": "error", "message": self.mismatch_message(me.build_id, other.build_id)}
@@ -323,7 +380,7 @@ class MatchHub:
         stored_mode = "friendly" if friendly or (mode == "direct" and not bracket) else mode
         match_id = self.db.create_match(stored_mode, p1_uid, p2_uid, build_id, stage_kind,
                                         bracket.set_id if bracket else None, bracket.game if bracket else None,
-                                        region=region)
+                                        region=region, exact_ids=[c1.exact_id, c2.exact_id])
         token = secrets.randbits(63) or 1
         rng_seed = secrets.randbits(31) or 1
         self.udp.register_session(token)
@@ -331,7 +388,8 @@ class MatchHub:
             "mode": mode, "stage_kind": stage_kind, "rng_seed": rng_seed,
             "players": [c1.user["friend_code"], c2.user["friend_code"]],
             "p1_fkind": p1_pick[0], "p1_costume": p1_pick[1], "p1_tap_jump": p1_pick[2],
-            "p2_fkind": p2_pick[0], "p2_costume": p2_pick[1], "p2_tap_jump": p2_pick[2]})
+            "p2_fkind": p2_pick[0], "p2_costume": p2_pick[1], "p2_tap_jump": p2_pick[2]},
+            always=bool(bracket))
 
         for slot, (me, opp) in enumerate(((c1, c2), (c2, c1))):
             await self.send(
@@ -379,40 +437,12 @@ class MatchHub:
         self.leave_quick_play(user_id)
         if self.outdated(me.build_id):
             # Players on the current release can never pair with this build: say so instead of searching forever.
-            return {"type": "error", "message": "This Sloppi64 is out of date and can't be matched. "
-                                                f"Get the new one: {self.settings.download_url}"}
+            return {"type": "error", "message": self.outdated_message()}
         queue = self.queues[mode]
-
-        # Regions are separate queues (US and AU players opt out of high ping): the oldest peer of my region and build.
-        match_idx = None
-        for i, q in enumerate(queue):
-            if q.build_id == me.build_id and q.region == region:
-                match_idx = i
-                break
-
-        if match_idx is not None:
-            other = queue.pop(match_idx)
-            if other.lobby and lobby is True:
-                mine = QueueEntry(user_id, me.build_id, region, fkind, costume, tap_jump_disabled, stage_id, True)
-                await self.rooms.open_quick(mode, [other, mine])
-                return {"type": "queue_matched"}
-            if other.stage_id is not None:
-                stage_id = other.stage_id if stage_id is None else secrets.choice((other.stage_id, stage_id))
-            await self._pair(
-                other.user_id,
-                user_id,
-                mode,
-                me.build_id,
-                p1_pick=(other.fkind, other.costume, other.tap_jump_disabled),
-                p2_pick=(fkind, costume, tap_jump_disabled),
-                preferred_stage=stage_id,
-                region=region,
-            )
-            return {"type": "queue_matched"}
-
         entry = QueueEntry(
             user_id=user_id,
             build_id=me.build_id,
+            exact_id=me.exact_id,
             region=region,
             fkind=fkind,
             costume=costume,
@@ -420,11 +450,62 @@ class MatchHub:
             stage_id=stage_id,
             lobby=lobby is True,
         )
+
+        # Regions are separate queues (US and AU players opt out of high ping): the oldest peer of my region and build.
+        match_idx = None
+        for i, q in enumerate(queue):
+            if self.can_meet(q, me) and q.region == region and not self.kept_apart(q.user_id, user_id):
+                match_idx = i
+                break
+
+        if match_idx is not None:
+            await self._meet(mode, queue.pop(match_idx), entry)
+            return {"type": "queue_matched"}
+
         queue.append(entry)
         if self.queue_ping is not None:
             # Same entry still queued after the wait: leaving, matching or re-joining replaces or removes it.
             self.queue_ping.watch(mode, me.user["tag"], lambda: any(q is entry for q in queue), region)
         return {"type": "queued", "position": sum(1 for q in queue if q.region == region)}
+
+    async def _meet(self, mode: str, first: QueueEntry, second: QueueEntry) -> None:
+        """Two who search meet (first has waited longer): a Quick Play lobby when both games have one, else a single match."""
+        if first.lobby and second.lobby:
+            await self.rooms.open_quick(mode, [first, second])
+            return
+        stage_id = second.stage_id
+        if first.stage_id is not None:
+            stage_id = first.stage_id if stage_id is None else secrets.choice((first.stage_id, stage_id))
+        await self._pair(
+            first.user_id,
+            second.user_id,
+            mode,
+            second.build_id,
+            p1_pick=(first.fkind, first.costume, first.tap_jump_disabled),
+            p2_pick=(second.fkind, second.costume, second.tap_jump_disabled),
+            preferred_stage=stage_id,
+            region=second.region,
+        )
+
+    async def pair_waiting(self) -> None:
+        """Two who were kept apart meet once that time is over, if both still search: else only a new search looks at the queue."""
+        for mode, queue in self.queues.items():
+            while True:
+                found = next(((a, b) for i, a in enumerate(queue) for b in queue[i + 1:]
+                              if a.region == b.region and self.can_meet(a, b) and not self.kept_apart(a.user_id, b.user_id)), None)
+                if found is None:
+                    break
+                for entry in found:
+                    queue.remove(entry)
+                await self._meet(mode, *found)
+
+    async def watch_queues(self) -> None:
+        while True:
+            await asyncio.sleep(1)
+            try:
+                await self.pair_waiting()
+            except Exception:  # noqa: BLE001  the loop outlives one bad pairing
+                logging.getLogger(__name__).exception("pairing the waiting players failed")
 
     async def direct_connect(
         self,
@@ -439,14 +520,27 @@ class MatchHub:
             return {"type": "error", "message": "Not online"}
         target_upper = target_code.strip().upper()
         my_upper = me.user["friend_code"].upper()
+        if len(target_upper) > MAX_FRIEND_CODE:
+            return {"type": "error", "message": "That is not a friend code."}
+        # The game asks for one friend at a time. Keeping one request per player stops one from filling the memory.
+        self.forget_direct(user_id)
+        if self.outdated(me.build_id):
+            self.direct_refused.add((user_id, target_upper))
+            return {"type": "error", "message": self.outdated_message()}
         if target_upper == my_upper:
             return {"type": "error", "message": "Cannot connect to your own friend code."}
 
         target_uid = self.by_code.get(target_upper)
+        if target_uid is not None and (target_uid, my_upper) in self.direct_refused:
+            # The friend asked first and was told to update. Without this the player here would wait for good.
+            other = self.online.get(target_uid)
+            if other is not None and self.outdated(other.build_id):
+                return {"type": "error", "message": self.mismatch_message(me.build_id, other.build_id)}
+
         if target_uid is not None and (target_uid, my_upper) in self.direct_wait:
             other = self.online.get(target_uid)
-            if other is not None and other.build_id != me.build_id:
-                if self.outdated(other.build_id):
+            if other is not None and not self.can_meet(other, me):
+                if self.outdated(other.build_id) or other.build_id == me.build_id:
                     self.direct_wait.pop((target_uid, my_upper), None)
                 return await self.build_mismatch(me, other)
             other_info = self.direct_wait.pop((target_uid, my_upper))
@@ -503,6 +597,7 @@ def create_app(
                 needs_to(db.conn, row["set_id"], "Server restarted during play or reporting")
         tasks = [asyncio.create_task(hub.sets.poll()), asyncio.create_task(hub.sets.check_reports())]
         tasks.append(asyncio.create_task(telemetry.daily_prune(db.conn, cfg)))
+        tasks.append(asyncio.create_task(hub.watch_queues()))
         if queue_ping.enabled and cfg.discord_digest_time:
             tasks.append(asyncio.create_task(
                 discord_digest.daily(db.conn, queue_ping, cfg.discord_digest_time, cfg.discord_digest_tz)))
@@ -625,6 +720,11 @@ def create_app(
         out = dict(user)
         out.pop("_token", None)
         return out
+
+    @app.patch("/v1/me/watching")
+    async def update_watching(req: WatchingReq, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+        await app.state.hub.set_allow_watching(user["id"], req.allow_watching)
+        return me({**user, "allow_watching": req.allow_watching})
 
     @app.patch("/v1/me/privacy")
     def update_privacy(req: PrivacyReq = Depends(privacy_req), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
@@ -773,14 +873,15 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.websocket("/v1/ws")
-    async def ws_endpoint(ws: WebSocket, token: str, build_id: int = 0) -> None:
+    async def ws_endpoint(ws: WebSocket, token: str, build_id: int = 0,
+                          exact_id: Annotated[int, Query(ge=0, le=0xffffffff)] = 0) -> None:
         user = db.resolve_token(token)
         if user is None:
             await ws.close(code=4401)
             return
         await ws.accept()
         await hub.disconnect(user["id"])
-        hub.connect(user, ws, build_id)
+        hub.connect(user, ws, build_id, exact_id)
         await ws.send_json({"type": "welcome", "friend_code": user["friend_code"], "online": len(hub.online)})
         try:
             while True:

@@ -1,15 +1,300 @@
+diff --git a/internal/state/room.go b/internal/state/room.go
+index 2e40693456bd8f5501a7a5b3123e513f048ad449..25b23e4ad2777e1bda85f27c21f0cca9b4b1cb72 100644
+--- a/internal/state/room.go
++++ b/internal/state/room.go
+@@ -476,2 +476,15 @@ func (r *Room) StartedAtUnixMs() int64 {
+ 
++// ClientVersions returns what each seated player's program calls itself.
++func (r *Room) ClientVersions() []string {
++	r.mu.RLock()
++	defer r.mu.RUnlock()
++	versions := make([]string, 0, len(r.Players))
++	for _, seat := range r.Players {
++		if seat.User != nil {
++			versions = append(versions, seat.User.ClientVersion)
++		}
++	}
++	return versions
++}
++
+ // PlayerUsernames returns the seated players' usernames in slot order.
+diff --git a/internal/ws/challenges.go b/internal/ws/challenges.go
+index 036f73f0e8e402a0ca6b6a9f456b8e200e804280..3bb84edc533ea7ff7be6015ccae1ed1e06c2e5ca 100644
+--- a/internal/ws/challenges.go
++++ b/internal/ws/challenges.go
+@@ -268,2 +268,7 @@ func (h *Hub) handleChallengeSend(c *Client, env protocol.Envelope) {
+ 	}
++	if otherSloppi(c.user.ClientVersion, target.Primary().ClientVersion) ||
++		(c.user.CurrentRoom != nil && sloppiMismatch(target.Primary(), c.user.CurrentRoom)) {
++		refuse(reasonOtherSloppi)
++		return
++	}
+ 	if target.Primary().CurrentMatch != nil {
+@@ -556,2 +561,6 @@ func (h *Hub) acceptInvite(c *Client, ch *challenge) string {
+ 	}
++	// Someone else may have taken a seat since the invite was sent.
++	if sloppiMismatch(c.user, room) {
++		return reasonOtherSloppi
++	}
+ 	if current := c.user.CurrentRoom; current != nil {
+diff --git a/internal/ws/matchmaker.go b/internal/ws/matchmaker.go
+index 8033850f14006a9019071e91092380993a959b49..859525ef397a2d06c5c56dca98fe66aa7e588e0e 100644
+--- a/internal/ws/matchmaker.go
++++ b/internal/ws/matchmaker.go
+@@ -78,5 +78,5 @@ func (m *matchmaker) size() int {
+ // pickOpponent returns the userId of the best opponent for `searcher` who is
+-// queued for the same ROM (matched by MD5), or 0. Pings come from getPing(uid)
++// queued for the same ROM (matched by MD5) and passes fits, or 0. Pings come from getPing(uid)
+ // (returns user's pingToServer, or 0 if unknown).
+-func (m *matchmaker) pickOpponent(searcherID uint64, searcherPing uint16, romMd5 string, getPing func(uint64) uint16) uint64 {
++func (m *matchmaker) pickOpponent(searcherID uint64, searcherPing uint16, romMd5 string, getPing func(uint64) uint16, fits func(uint64) bool) uint64 {
+ 	m.mu.Lock()
+@@ -88,3 +88,3 @@ func (m *matchmaker) pickOpponent(searcherID uint64, searcherPing uint16, romMd5
+ 	for id, e := range m.queue {
+-		if id == searcherID {
++		if id == searcherID || !fits(id) {
+ 			continue
+@@ -211,2 +211,5 @@ func (h *Hub) quickMatchAttempt(searcher *state.User) {
+ 		return u.PingToServer
++	}, func(uid uint64) bool {
++		u := h.state.GetUser(uid)
++		return u == nil || !otherSloppi(searcher.ClientVersion, u.ClientVersion)
+ 	})
+diff --git a/internal/ws/rooms.go b/internal/ws/rooms.go
+index 2ef3dec1ef8207853e78eb89d5162613767f8d0d..a77ea0c50b5271f1f9c5f688be77b34854613e83 100644
+--- a/internal/ws/rooms.go
++++ b/internal/ws/rooms.go
+@@ -85,2 +85,5 @@ func joinRefusal(u *state.User, room *state.Room) string {
+ 	}
++	if sloppiMismatch(u, room) {
++		return reasonOtherSloppi
++	}
+ 	// A running match takes new members only when it can add them later: the
+diff --git a/internal/ws/sloppiversion.go b/internal/ws/sloppiversion.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..91ce5f994c2d2efbf40c2ed7252a36c4be1090e7
+--- /dev/null
++++ b/internal/ws/sloppiversion.go
+@@ -0,0 +1,27 @@
++package ws
++
++import (
++	"strings"
++
++	"github.com/jay-day/rmgk-lobby/internal/state"
++)
++
++// reasonOtherSloppi is a sentence, not a code: released Sloppi64 programs show a reason they don't know as it is,
++// after "Couldn't join that room:" or "Invite failed:".
++const reasonOtherSloppi = "both need the newest Sloppi64"
++
++// otherSloppi reports that a and b are two Sloppi64 programs that can't play each other: what follows "sloppi64-"
++// in a program's name says which fight it calculates. With any other client on either side it is false.
++func otherSloppi(a, b string) bool {
++	return strings.HasPrefix(a, "sloppi64") && strings.HasPrefix(b, "sloppi64") && a != b
++}
++
++// sloppiMismatch reports that u can't play someone seated in room.
++func sloppiMismatch(u *state.User, room *state.Room) bool {
++	for _, version := range room.ClientVersions() {
++		if otherSloppi(u.ClientVersion, version) {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/internal/ws/sloppiversion_test.go b/internal/ws/sloppiversion_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..be689215f53b0fdc953a3d569e894d06d0e80560
+--- /dev/null
++++ b/internal/ws/sloppiversion_test.go
+@@ -0,0 +1,178 @@
++package ws
++
++import (
++	"testing"
++
++	"github.com/jay-day/rmgk-lobby/internal/protocol"
++	"github.com/jay-day/rmgk-lobby/internal/state"
++)
++
++// What the programs call themselves: beta5, two later ones, and RMG-K.
++const (
++	beta5 = "sloppi64-dev"
++	beta6 = "sloppi64-9757808f"
++	beta7 = "sloppi64-0badcafe"
++	rmgkA = "0.9.13b"
++	rmgkB = "0.10.0"
++)
++
++// program seats nobody: it is a signed-in client that calls itself version and takes challenges.
++func (f *lateJoinFixture) program(name, version string) *state.User {
++	u := f.socialUser(name)
++	u.ClientVersion = version
++	return u
++}
++
++func (f *lateJoinFixture) join(name string, room *state.Room) []protocol.Envelope {
++	f.t.Helper()
++	f.drain(name)
++	f.send(name, protocol.TypeRoomJoin, protocol.RoomJoinRequest{RoomID: room.ID})
++	return f.drain(name)
++}
++
++func TestOtherSloppi(t *testing.T) {
++	for _, test := range []struct {
++		a, b string
++		want bool
++	}{
++		{beta5, beta5, false},
++		{beta6, beta6, false},
++		{beta5, beta6, true},
++		{beta6, beta5, true},
++		{beta6, beta7, true},
++		{beta5, rmgkA, false},
++		{rmgkA, beta6, false},
++		{rmgkA, rmgkB, false},
++		{"vdev-1", beta5, false},
++	} {
++		if got := otherSloppi(test.a, test.b); got != test.want {
++			t.Errorf("otherSloppi(%q, %q) = %v, want %v", test.a, test.b, got, test.want)
++		}
++	}
++}
++
++func TestRoomJoinKeepsSloppiVersionsApart(t *testing.T) {
++	for _, test := range []struct {
++		host, joiner string
++		refused      bool
++	}{
++		{beta5, beta5, false},
++		{beta6, beta6, false},
++		{beta5, beta6, true},
++		{beta6, beta5, true},
++		{beta6, rmgkA, false},
++		{rmgkA, beta6, false},
++		{rmgkA, rmgkB, false},
++	} {
++		f := newLateJoinFixture(t, 4)
++		f.program("host", test.host)
++		kart := f.program("kart", test.joiner)
++		room := f.createRoom("host", 4)
++		envs := f.join("kart", room)
++		if !test.refused {
++			if kart.CurrentRoom != room {
++				t.Errorf("%s hosting, %s joining: not seated: %+v", test.host, test.joiner, envs)
++			}
++			continue
++		}
++		if kart.CurrentRoom != nil {
++			t.Errorf("%s hosting, %s joining: seated", test.host, test.joiner)
++		} else if got := reasonOf(t, envs, protocol.TypeRoomJoinFail); got != reasonOtherSloppi {
++			t.Errorf("%s hosting, %s joining: reason %q", test.host, test.joiner, got)
++		}
++	}
++}
++
++// Every seat counts, not only the host's: two Sloppi64 versions must not meet in an RMG-K player's room either.
++func TestRoomJoinLooksAtEverySeat(t *testing.T) {
++	f := newLateJoinFixture(t, 4)
++	f.program("host", rmgkA)
++	first := f.program("first", beta6)
++	second := f.program("second", beta5)
++	third := f.program("third", rmgkB)
++	room := f.createRoom("host", 4)
++	f.join("first", room)
++	if got := reasonOf(t, f.join("second", room), protocol.TypeRoomJoinFail); got != reasonOtherSloppi {
++		t.Fatalf("reason %q", got)
++	}
++	f.join("third", room)
++	if first.CurrentRoom != room || second.CurrentRoom != nil || third.CurrentRoom != room {
++		t.Fatalf("seats: first=%v second=%v third=%v", first.CurrentRoom, second.CurrentRoom, third.CurrentRoom)
++	}
++}
++
++func TestChallengeBetweenSloppiVersionsIsRefused(t *testing.T) {
++	for _, pair := range [][2]string{{beta5, beta6}, {beta6, beta5}} {
++		f := newLateJoinFixture(t, 4)
++		f.program("mira", pair[0])
++		f.program("kart", pair[1])
++		f.refusedWith("mira", "kart", reasonOtherSloppi)
++		if envs := f.drain("kart"); len(envs) != 0 {
++			t.Errorf("%v: the other side heard of it: %+v", pair, envs)
++		}
++	}
++}
++
++func TestChallengeWithinOneSloppiVersionOrWithRMGKGoesOn(t *testing.T) {
++	for _, pair := range [][2]string{{beta5, beta5}, {beta6, beta6}, {beta6, rmgkA}, {rmgkA, beta5}} {
++		f := newLateJoinFixture(t, 4)
++		mira, kart := f.program("mira", pair[0]), f.program("kart", pair[1])
++		in := f.challenge("mira", "kart")
++		f.respond("kart", in.ChallengeID, true)
++		if mira.CurrentRoom == nil || kart.CurrentRoom != mira.CurrentRoom {
++			t.Errorf("%v: not both seated", pair)
++		}
++	}
++}
++
++func TestInviteIntoARoomLooksAtEverySeat(t *testing.T) {
++	f := newLateJoinFixture(t, 4)
++	f.program("host", rmgkA)
++	f.program("sloppi", beta6)
++	f.program("old", beta5)
++	room := f.createRoom("host", 4)
++	f.join("sloppi", room)
++	f.drain("old")
++	f.refusedWith("host", "old", reasonOtherSloppi)
++	if envs := f.drain("old"); len(envs) != 0 {
++		t.Fatalf("the other side heard of it: %+v", envs)
++	}
++}
++
++func TestInviteAcceptedAfterAnotherVersionSatDown(t *testing.T) {
++	f := newLateJoinFixture(t, 4)
++	f.program("host", rmgkA)
++	f.program("sloppi", beta6)
++	old := f.program("old", beta5)
++	room := f.createRoom("host", 4)
++	in := f.challenge("host", "old")
++	f.join("sloppi", room)
++	f.drain("host")
++	f.respond("old", in.ChallengeID, true)
++	if old.CurrentRoom != nil {
++		t.Fatal("seated beside another version")
++	}
++	got := payloadOf[protocol.ChallengeResultPayload](t, f.drain("host"), protocol.TypeChallengeResult)
++	if got.Result != reasonOtherSloppi {
++		t.Fatalf("result %q", got.Result)
++	}
++}
++
++func TestQuickMatchPairsOnlyOneSloppiVersion(t *testing.T) {
++	f := newLateJoinFixture(t, 4)
++	old := f.program("old", beta5)
++	first := f.program("first", beta6)
++	second := f.program("second", beta6)
++	queue := func(name string) {
++		f.send(name, protocol.TypeQuickMatchJoin, protocol.QuickMatchJoinRequest{Rom: testRom})
++	}
++	queue("old")
++	queue("first")
++	if old.CurrentRoom != nil || first.CurrentRoom != nil {
++		t.Fatal("two versions were paired")
++	}
++	queue("second")
++	if first.CurrentRoom == nil || second.CurrentRoom != first.CurrentRoom || old.CurrentRoom != nil {
++		t.Fatalf("seats: old=%v first=%v second=%v", old.CurrentRoom, first.CurrentRoom, second.CurrentRoom)
++	}
++}
 diff --git a/internal/ws/version.go b/internal/ws/version.go
-index 69f19b7..5660719 100644
+index 69f19b7aa69147a423c3eb5565a2c79d7497c1d3..d9202fe8c300794f42c4aac7d7f0c0676a913c05 100644
 --- a/internal/ws/version.go
 +++ b/internal/ws/version.go
-@@ -17,6 +17,10 @@ func isSupportedClientVersion(raw string, min config.ReleaseVersion) bool {
- 	if strings.HasPrefix(version, "vdev-") {
- 		return true
+@@ -19,2 +19,6 @@ func isSupportedClientVersion(raw string, min config.ReleaseVersion) bool {
  	}
-+	// Sloppi64 clients name themselves "sloppi64..." and ship with the server they talk to.
++	// Sloppi64 (vendored copy): our own clients name themselves "sloppi64..." and ship with the server they talk to.
 +	if strings.HasPrefix(version, "sloppi64") {
 +		return true
 +	}
  	v, ok := config.ParseReleaseVersion(version)
- 	return ok && !v.Less(min)
- }

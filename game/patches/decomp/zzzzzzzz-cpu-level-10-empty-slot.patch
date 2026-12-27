@@ -1,0 +1,18 @@
+--- a/src/mn/mnplayers/mnremixcpulevel.c
++++ b/src/mn/mnplayers/mnremixcpulevel.c
+@@ -45,11 +45,13 @@
+ }
+ 
+ /**
+- * TRUE when the value under the arrow is a CPU level that needs two digits.
++ * TRUE when the value under the arrow is a CPU level that needs two digits. Port: as in mnPlayersVSMakeHandicapLevelValue,
++ * every slot but a human's shows a level. An empty slot keeps its level, and a 10 there was read from the table of single
++ * digits, which crashed the character select.
+  */
+ sb32 mnRemixVSIsCPULevelTens(s32 pkind, s32 value)
+ {
+-    return ((pkind == nFTPlayerKindCom) && mnRemixCpuLevelNeedsTens(value)) ? TRUE : FALSE;
++    return ((pkind != nFTPlayerKindMan) && mnRemixCpuLevelNeedsTens(value)) ? TRUE : FALSE;
+ }
+ 
+ /**
