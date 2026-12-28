@@ -240,7 +240,7 @@ def test_beta_page_404_page_and_sign_in_returns_to_my_matches(server, tmp_path):
     beta = client.get("/beta")
     assert beta.status_code == 200 and "<h1>Get the game</h1>" in beta.text and 'id="faq"' in beta.text
     assert "public beta" in beta.text and "Discord" in beta.text and 'href="/register"' in beta.text
-    assert "Smash Remix 2.0.1 ROM" in beta.text and beta.text.count(f'href="{RELEASES}"') == 2  # the button and the FAQ
+    assert beta.text.count("the original Super Smash Bros. for the N64 (US version) or Smash Remix 2.0.1") == 2 and beta.text.count(f'href="{RELEASES}"') == 2  # the button and the FAQ
     assert "host or join a room" in beta.text and "ONLINE, then ROOMS" in beta.text and "QUICK PLAY REGION" in beta.text
     for path in ("/", "/beta", "/leaderboard", "/login", "/register"):  # nothing is left of the invite-only beta
         assert not re.search("invit|closed beta|join the beta|beta channel", client.get(path).text, re.I), path

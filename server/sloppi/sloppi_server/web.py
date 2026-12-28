@@ -91,8 +91,8 @@ def not_found_page(user=None):
         <p><a class="button" href="/">Go home</a></p></section>""", user, 404)
 
 
-ROM_NOTE = ("You need your own Smash Remix 2.0.1 ROM: the download includes no game files. "
-            "The game asks for it the first time it runs.")
+ROM_NOTE = ("You need your own ROM: the original Super Smash Bros. for the N64 (US version) or Smash Remix 2.0.1. The download "
+            "includes no game files. The game asks for your ROM the first time it runs.")
 
 
 def beta_page(user, contact=""):
@@ -108,8 +108,8 @@ def beta_page(user, contact=""):
     account = ('<a class="button secondary" href="/pair">Sign in your game</a>' if user else
                '<a class="button secondary" href="/register">Create account</a>')
     faq = (
-        ("What do I need?", "A Windows 10 or 11 PC, a controller, and your own Smash Remix 2.0.1 ROM. The download "
-         "includes no game files. Plug the controller in before you start the game."),
+        ("What do I need?", "A Windows 10 or 11 PC, a controller, and your own ROM: the original Super Smash Bros. for the N64 "
+         "(US version) or Smash Remix 2.0.1. The download includes no game files. Plug the controller in before you start the game."),
         ("How do I get the game?", f'Download the newest zip from <a href="{RELEASES}">our releases page on GitHub</a> and '
          "unzip it anywhere."),
         ("Windows says it is an unknown app.", "Choose More info, then Run anyway. The beta build is not signed yet."),

@@ -42,8 +42,8 @@ applies our changes and builds the game. It needs no ROM: you choose yours the f
 - On Windows the game can update itself: it asks first, and refuses updates that aren't signed with one of our keys. On Linux it only says
   that a newer version is out.
 
-How it was checked: beta4 passed all 21 suites of the project's own regression run (online
-matches, hits in 2- to 4-player games, relay, rooms, spectating, first run, start-up). On Dream Land 1v1, 1,171 of
+How it was checked: beta6 passed all 42 checks of the project's own test run, 20 of them in a clean Windows (online
+matches, hits in 2- to 4-player games, relay, rooms, spectating, first run, start-up, updates). On Dream Land 1v1, 1,171 of
 1,172 recorded console matches play out exactly as they did on the console. The recordings and the test rig are not part
 of this repository.
 
@@ -51,9 +51,8 @@ of this repository.
 - The replay page in other browsers than Chrome.
 - The Linux version on a real PC, with a screen, sound and a controller. So far it ran on a server with a virtual screen.
 - Two players on two different home networks. Online tests so far ran two copies on one PC.
-- A clean PC with no developer tools installed.
-- The Smash Remix team's patch downloaded from GitHub at the first start. The tests used a stand-in server on the same PC.
-- An update downloaded from GitHub. The tests used a stand-in server on the same PC, and no clean PC's antivirus.
+- The download and the update on a PC with somebody else's antivirus, with sound, a real controller and a real graphics card. Both were
+  tested in a clean Windows with none of these.
 - A real raphnet adapter with the latest R button fix (tested with simulated input only).
 - Stages other than Dream Land, and modes other than 1v1, compared with the console.
 
@@ -61,6 +60,26 @@ of this repository.
 - Playing against people on RMG-K or another emulator. You can't do that in this version. Play against RMG-K is planned for later, with no
   date and no promise.
 - Watching matches on the website.
+
+<!-- decomp progress: start -->
+## Smash Remix decompilation
+
+We are rewriting the code of Smash Remix 2.0.1 in C that people can read, checking it against the original, and building it into Sloppi64.
+It is counted in routines: Remix's own, and those of the original game that Remix changes.
+
+| Step | Routines | |
+| --- | ---: | ---: |
+| 1. Written in C | 2,687 of 2,687 | all |
+| 2. Compared with the original while it runs, one routine at a time, no fault left that we know of | 2,627 of 2,687 | 97 % |
+| 3. **Also built into Sloppi64 and tested there** (beta6) | **1,203 of 2,687** | **44 %** |
+
+- **Dream Land, 1 against 1, four stocks, no items,** was our first goal: 92 % of the checked Remix code that runs there is built into beta6.
+- **The rest of Smash Remix is in the game too.** Where our C is not built in yet, Sloppi64 uses BattleShip-Remix's own C version.
+- **The last round of tests for step 2 is still running,** so the numbers can go down as well as up. The comparisons run in an emulator, not yet on a real N64.
+- It is C that behaves the same. It does not compile to the same bytes.
+
+These numbers are updated with each version of the game.
+<!-- decomp progress: end -->
 
 ## Play
 Download the game from the [Releases page](https://github.com/james3927/Sloppi64/releases), or build it yourself. Then follow
