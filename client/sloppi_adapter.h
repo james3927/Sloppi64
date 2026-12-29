@@ -33,6 +33,8 @@ enum SloppiTransportState {
 int  sloppi_adapter_begin(const char *udp_host, uint16_t udp_port, uint64_t session_token, int local_slot);
 int  sloppi_adapter_begin_room(const char *udp_host, uint16_t udp_port, uint64_t session_token,
                                int local_slot, int player_count, uint64_t slot_key);
+/** The secret shared with each other player of a room, by slot; 0 where there is none. Right after begin_room. */
+void sloppi_adapter_peer_keys(const uint64_t *keys, int count);
 const char *sloppi_adapter_address(int slot);
 
 /** Pumps rendezvous / hole-punch packets (call every frame while connecting). */

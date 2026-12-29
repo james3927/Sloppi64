@@ -29,4 +29,4 @@ For the real game a match is `{data, progress}`: the bytes of the file, and a fu
 
 Step 0 is the state before the first input; a match with N inputs per player has steps 0 to N. `label` is `exact` only when every checkpoint of the original was compared and equal, and `unproven` when one
 differs. `uncompared` means that there is nothing to compare with: the page then shows no label. `why` holds the reason.
-The engine reads the match, the views and the speed. It has no clock, no timers and no random numbers of its own.
+The engine reads the match, the views and the speed. What it calculates depends on nothing else: no clock and no random numbers of its own. `game.mjs` looks at the time only to work in short pieces, so that the page stays quick.

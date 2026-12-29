@@ -466,6 +466,31 @@ def test_start_names_what_is_missing_and_nobody(tmp_path, ldd, tool, says):
         assert done.returncode == 1 and says in said and "install \n" not in said and "'()" not in said
 
 
+@pytest.mark.skipif(not build.LINUX, reason="start.sh runs on Linux only")
+@pytest.mark.parametrize("there, chmod_works, says", [
+    (("torch",), True, "The file Sloppi64 is missing"),
+    (("Sloppi64",), True, "The file torch is missing"),
+    (("Sloppi64", "torch"), False, "The file Sloppi64 may not run"),
+])
+def test_start_says_so_when_a_program_is_missing_or_may_not_run(tmp_path, there, chmod_works, says):
+    game, tools = tmp_path / "me/games/Sloppi64", tmp_path / "bin"
+    game.mkdir(parents=True)
+    tools.mkdir()
+    shutil.copyfile(build.GAME / "linux/start.sh", game / "start.sh")
+    for name in there:
+        (game / name).write_text("#!/bin/sh\n")
+        (game / name).chmod(0o644)
+    for name in ("bash", "uname", "readlink", "dirname"):
+        (tools / name).symlink_to(shutil.which(name))
+    # Started from the file manager: no terminal, so a window has to say it.
+    for name, text in (("chmod", "" if chmod_works else "exit 1"), ("zenity", 'echo "WINDOW $*"')):
+        (tools / name).write_text(f"#!/bin/sh\n{text}\n")
+        (tools / name).chmod(0o755)
+    done = subprocess.run(["bash", "start.sh"], cwd=game, env={"PATH": str(tools), "HOME": str(tmp_path / "me"), "DISPLAY": ":1"}, capture_output=True, text=True)
+    assert done.returncode == 1 and says in done.stderr and "WINDOW" in done.stdout and says in done.stdout
+    assert str(tmp_path) not in done.stdout + done.stderr
+
+
 # Each in two parts, or the check of the public copy would find them here.
 SOMEBODY, WEB_USER = b"/home" + b"/somebody/s64/x.c", b'mkdir("/home' + b'/web_user")},f(){/'
 

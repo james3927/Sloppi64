@@ -1,0 +1,25 @@
+diff --git a/src/mn/mnplayers/mnplayers1ptraining.c b/src/mn/mnplayers/mnplayers1ptraining.c
+--- a/src/mn/mnplayers/mnplayers1ptraining.c
++++ b/src/mn/mnplayers/mnplayers1ptraining.c
+@@ -3725,6 +3725,11 @@
+ 	sMNPlayers1PTrainingSlots[player].pkind = nFTPlayerKindMan;
+ 	sMNPlayers1PTrainingSlots[player].holder_player = player;
+ 	sMNPlayers1PTrainingSlots[player].held_player = player;
++#ifdef PORT
++	/* The console loads this screen's memory anew each time; here the last visit's TRUE stays, when this port was the CPU's. A C
++	 * button then changed the costume of a fighter that is not there. */
++	sMNPlayers1PTrainingSlots[player].is_fighter_selected = FALSE;
++#endif
+ }
+ 
+ // 0x80137960
+@@ -3744,6 +3749,9 @@
+ 	sMNPlayers1PTrainingSlots[player].pkind = nFTPlayerKindNot;
+ 	sMNPlayers1PTrainingSlots[player].holder_player = GMCOMMON_PLAYERS_MAX;
+ 	sMNPlayers1PTrainingSlots[player].held_player = -1;
++#ifdef PORT
++	sMNPlayers1PTrainingSlots[player].is_fighter_selected = FALSE;
++#endif
+ }
+ 
+ #ifdef REGION_REMIX

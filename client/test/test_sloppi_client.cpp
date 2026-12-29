@@ -132,6 +132,7 @@ int sloppi_adapter_is_relayed(void) { return 0; }
 int sloppi_adapter_state(void) { return 0; }
 const char *sloppi_adapter_address(int) { return ""; }
 int sloppi_adapter_begin_room(const char *, uint16_t, uint64_t, int, int, uint64_t) { return 0; }
+void sloppi_adapter_peer_keys(const uint64_t *, int) {}
 void sloppi_adapter_check_start(int) {}
 void sloppi_adapter_check_stop(void) {}
 int sloppi_adapter_check(int *, int *, int *) { return 0; }

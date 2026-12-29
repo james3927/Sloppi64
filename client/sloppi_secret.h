@@ -1,6 +1,7 @@
 #pragma once
-// Keeps the sign-in token out of plain text on this PC. Windows does the encryption (DPAPI): only the same Windows user on the same
-// PC can open the result. Programs that run as that user can, too, so this protects copies of the file, not a PC with malware.
+// On Windows, keeps the sign-in token out of plain text on this PC. Windows does the encryption (DPAPI): only the same Windows user on the
+// same PC can open the result. Programs that run as that user can, too, so this protects copies of the file, not a PC with malware.
+// The Linux build encrypts nothing: it marks the token as not encrypted, and only the player's own account may read the file.
 
 #include <string>
 

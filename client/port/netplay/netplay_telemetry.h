@@ -14,6 +14,9 @@ namespace netplay::telemetry {
 void Begin(GekkoSession *session, uint32_t build, int players, int slot, int rollback,
            bool relayed, bool record);
 void SamplePing(uint32_t ms);
+// About once a second in a battle: how many frames this PC is ahead of the others (negative: behind), and the frames its own game has shown so far.
+// Both players' ticks advance together, so only these two tell which of the PCs is the slow one.
+void SampleSpeed(float ahead, int shown);
 // delay: the input delay in force at the end; it follows the ping.
 void Finish(GekkoSession *session, uint32_t tick, int delay, uint64_t sent, uint64_t dropped);
 // The same report from counts, for a match the legacy session did not run (RMG-K core: no Gekko recording, so no

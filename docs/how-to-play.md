@@ -84,7 +84,8 @@ the beginning of a match to its end. Once the server has heard that you turned t
 stays for up to 31 days. If the game is open more than once, only one window uploads them and saves your sign-in. The switches in the others
 show OFF HERE: close all windows and start the game again to use them.
 
-**Let others watch.** Other signed-in players can watch your online matches while you play them. To stop that, turn off
+**Let others watch.** Other signed-in players can watch your online matches while you play them, but not those in ROOMS or by Direct IP.
+To stop that, turn off
 **OPTIONS > ONLINE & PRIVACY > LET OTHERS WATCH**, or the same switch under My account on the website. A match is hidden if
 any player in it has turned it off. Sets of a start.gg tournament can always be watched.
 
@@ -92,7 +93,7 @@ The switches don't change what online play itself sends to the server. In matche
 result, a checksum, connection figures and, while you play, what others need to watch: the button inputs and the numbers that the match
 started from. In rematches from the character select it is only what others need to watch. In ROOMS and Direct IP matches it is none of this.
 
-The game saves your sign-in encrypted by Windows, and never your password. More:
+The game saves your sign-in, and never your password. On Windows the sign-in is encrypted; on Linux it is not. More:
 <https://github.com/james3927/Sloppi64/blob/main/PRIVACY.md>
 
 ## Known limits

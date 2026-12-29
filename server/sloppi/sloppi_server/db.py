@@ -31,12 +31,14 @@ TAG_RE = re.compile(r"^[A-Za-z0-9]{2,8}$")
 # Tags a player could pass off as staff.
 RESERVED_TAGS = frozenset({"ADMIN", "ADMINS", "SLOPPI", "SLOPPI64", "MOD", "MODS", "STAFF", "SUPPORT", "OFFICIAL",
                            "DELETED", "SYSTEM"})
-RECOVERY_GROUPS = 3  # recovery code: three groups of four from PAIR_ALPHABET, e.g. K7QM-2XPA-R9TW
+RECOVERY_GROUPS = 3  # recovery code: three groups of four from RECOVERY_ALPHABET, e.g. K7QM-2XPA-R9TW
 # Early test builds registered every account with one shared password. A server that still has such accounts names
 # it in SLOPPI_REFUSED_PASSWORD, so it is refused from now on and reset_leaderboard can find them.
 SHARED_GAME_PASSWORD = os.getenv("SLOPPI_REFUSED_PASSWORD", "").strip() or "shared-test-password"
-# Device sign-in codes: no 0/O/1/I/L, read aloud or typed from a TV without mistakes.
-PAIR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O/1/I/L
+# Device sign-in codes are read off the game's screen and typed elsewhere, so also none of the pairs that look alike in the
+# game's font: 8/B, 5/S, 2/Z, 6/G, U/V. Nor Q, which reads as O. 20 characters: 64 million codes.
+PAIR_ALPHABET = "ACDEFHJKMNPRTWXY3479"
 PAIR_TTL_SECONDS = 600
 # Quick Play regions: separate queues and separate rating ladders.
 REGIONS = ("global", "us", "au")
@@ -56,6 +58,12 @@ def rating_key(mode: str, region: str) -> str:
 
 def normalize_pair_code(code: str) -> str:
     return "".join(ch for ch in code.upper() if ch.isalnum())
+
+
+def clean_pair_code(code: str) -> str:
+    """A device sign-in code as the game shows it ("ABC-DEF"), or "" for anything else."""
+    text = normalize_pair_code(code[:16])
+    return f"{text[:3]}-{text[3:]}" if len(text) == 6 and all(ch in PAIR_ALPHABET for ch in text) else ""
 
 
 def hash_password(password: str) -> str:
@@ -582,7 +590,7 @@ class Database:
     # -- Recovery codes (a lost password without email) -------------------------
     def new_recovery_code(self, user_id: str) -> str:
         """A fresh one-time recovery code for the account; the old one stops working. Shown once, stored hashed."""
-        code = "-".join("".join(secrets.choice(PAIR_ALPHABET) for _ in range(4)) for _ in range(RECOVERY_GROUPS))
+        code = "-".join("".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(4)) for _ in range(RECOVERY_GROUPS))
         with self.conn:
             self.conn.execute("UPDATE users SET recovery_hash = ? WHERE id = ? AND deleted_at IS NULL",
                               (hash_password(normalize_recovery_code(code)), user_id))

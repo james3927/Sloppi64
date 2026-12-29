@@ -88,6 +88,7 @@ _APP_MESSAGES = (
     ("Discord leaderboard summary failed", "ERROR", "sloppi.discord"),
     ("udp socket error", "WARNING", "sloppi.udp"),
     ("udp hello from", "WARNING", "sloppi.udp"),
+    ("pairing the waiting players failed", "ERROR", "sloppi_server.app"),
 )
 # A file, a logger and an exception class are read out of the line, so any other word there could be somebody's text.
 # Only known ones are repeated. test_log_report.py fails when a file of the server is missing here.

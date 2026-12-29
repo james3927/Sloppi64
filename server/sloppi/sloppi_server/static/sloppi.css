@@ -1,92 +1,130 @@
 * { box-sizing: border-box }
+/* Jost by the Jost Project Authors, SIL Open Font License 1.1 (jost-OFL.txt). Cut down to Latin letters and weights 700 to 900. */
+@font-face { font-family: Jost; src: url(jost-latin.woff2) format("woff2"); font-weight: 700 900; font-display: swap }
 :root {
   color-scheme: dark;
-  /* Sloppi64 brand (see brand/): yellow, orange, red, cream on near-black */
-  --ink: #141212;
-  --mint: #fbe67c;      /* brand yellow: links, highlights */
-  --lavender: #f5960f;  /* brand orange: kickers, table heads */
-  --red: #f50f18;
-  --cream: #fcedc9;
-  --muted: #c9beb1;
-  --line: #3b3431;
-  --danger: #ff6a5c;
+  /* The look of the game's Mode Select screen: black wall of words, slanted blue band, red words beside round icons,
+     lilac and red buttons. The logo keeps the Sloppi64 brand (see brand/). Everything here is drawn by us. */
+  --ink: #000;
+  --mint: #f6c401;      /* menu yellow: links, highlights */
+  --lavender: #f6c401;  /* kickers, table heads */
+  --red: #dc0224;       /* the picked button */
+  --lilac: #9c9dc6;     /* the other buttons */
+  --blue: #386ba8;
+  --band: #072548;
+  --panel: #0b1024;
+  --cream: #f0ecf2;
+  --muted: #c0c2dc;
+  --line: #34385a;
+  --danger: #ff7a6e;
+  --display: Jost, "Century Gothic", Futura, "Trebuchet MS", system-ui, sans-serif;
   font: 100%/1.55 system-ui, sans-serif;
   background: var(--ink);
-  color: #fffaf0;
+  color: #fff;
 }
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(ellipse at 75% 20%, #3a1a0c, transparent 55rem);
+  background: #000 url(wall.svg) center top / max(80rem, 100vw) auto;
+  overflow-x: clip;     /* the blue band runs off the left edge */
   overflow-wrap: anywhere;
 }
+h1, h2, h3, th, summary, button, .button, .kicker, nav a, .tabs a, .modes a { font-family: var(--display) }
 main, nav { width: min(67rem, 91%); margin: auto }
 main { padding: clamp(2rem, 6vw, 4.5rem) 0 }
-header { background: #1b1919; border-bottom: 1px solid var(--line) }
+header { background: #071124; border-bottom: 3px solid var(--blue) }
 nav, .row, .actions, .tabs, .record { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap }
 nav { padding: 1rem 0; gap: .75rem clamp(1rem, 3vw, 2rem) }
 a { color: var(--mint); font-weight: 700; text-underline-offset: .22em }
-nav a, .tabs a { color: var(--muted); text-decoration: none; font-size: .94rem }
-nav a:last-child { color: var(--mint); border: 1px solid; padding: .55rem 1rem; border-radius: .6rem }
+nav a, .tabs a { color: var(--muted); text-decoration: none; font-size: .9rem; text-transform: uppercase }
+nav a { padding: .35rem 0 }
+nav a:last-child { color: var(--mint) }
 a:hover { color: white }
 :focus-visible { outline: 3px solid var(--cream); outline-offset: 4px }
 .logo { margin-right: auto; line-height: 0 }
 .logo img { height: 3.4rem; width: auto }
 em, .mine { color: var(--mint) }
-h1 em { background: linear-gradient(180deg, var(--mint) 15%, var(--lavender) 55%, var(--red));
-  -webkit-background-clip: text; background-clip: text; color: transparent }
 h1, h2, h3, p { margin: 0 }
-h1, h2, h3 { line-height: 1.1; letter-spacing: -.04em }
-h1 { font-size: clamp(2.15rem, 6vw, 3.7rem); font-weight: 900 }
-h2 { font-size: 1.5rem }
+h1, h2, h3 { line-height: 1.1; text-transform: uppercase }
+h1 { font-size: clamp(1.9rem, 5.4vw, 3.4rem); font-weight: 900; color: #9cc3f3 }
+h2 { font-size: 1.4rem; color: var(--mint) }
+/* The slanted band under a page's title. */
+main > h1, main > .row > h1, .hero h1 { position: relative; isolation: isolate; padding: .55rem 0 .8rem }
+main > h1::before, main > .row > h1::before, .hero h1::before { content: ""; position: absolute; z-index: -1;
+  inset: .95em auto 0 -50vw; width: calc(50vw + min(25rem, 100%)); background: var(--band);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 2.4rem) 100%, 0 100%) }
 h3 { font-size: 1.15rem }
 p, small { color: var(--muted) }
 p strong { color: white }
 .hero, .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem }
-.hero { align-items: center; margin-bottom: clamp(2rem, 6vw, 4rem) }
-.hero img { width: 100%; height: auto }
-.hero h1 { margin: .18em 0 .27em; font-size: clamp(3.8rem, 7.8vw, 6.5rem); line-height: .96; letter-spacing: -.07em }
-.hero p:not(.kicker) { max-width: 35ch; font-size: 1.15rem }
-.actions { gap: 1.75rem; margin-top: 2rem }
-.kicker { font: bold .84rem/1.6 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .09em; color: var(--lavender) }
+.hero { align-items: center; gap: 2rem; margin-bottom: clamp(2rem, 5vw, 3.5rem) }
+.hero h1 { margin: .2em 0 .35em; font-size: clamp(2.3rem, 5.4vw, 4.2rem); line-height: 1 }
+.hero h1::before { inset: 0 auto -.1em -50vw; width: calc(50vw + min(30rem, 100%)) }
+.hero p:not(.kicker) { max-width: 36ch; font-size: 1.1rem; color: var(--cream) }
+.hero .button { min-width: 11rem }
+.actions { gap: 1rem; margin-top: 1.6rem }
+/* The game's menu: round icons that step down to the left. */
+.modes { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem }
+.modes li:nth-child(1) { margin-left: 10.5rem }
+.modes li:nth-child(2) { margin-left: 7rem }
+.modes li:nth-child(3) { margin-left: 3.5rem }
+.modes a { display: flex; align-items: center; gap: 1rem; color: #ff4438; text-decoration: none; text-transform: uppercase;
+  font-size: clamp(1.15rem, 2.1vw, 1.6rem); line-height: 1.1; font-weight: 900; overflow-wrap: normal }
+.modes a:hover, .modes a:focus-visible { color: white }
+.modes svg { flex: none; width: 6rem; height: 6rem; fill: none; stroke: #b9b9b5; stroke-width: 3; stroke-linejoin: round;
+  stroke-linecap: round; background: #0a0b0c; border-radius: 50% }
+.modes a:hover svg, .modes a:focus-visible svg, .modes li:first-child svg { background: #c2c4c8; stroke: #1c1c1c }
+.kicker { font-weight: 700; font-size: .86rem; text-transform: uppercase; letter-spacing: .04em; color: var(--lavender) }
 .live::before { content: ""; display: inline-block; background: var(--mint); width: .6rem; height: .6rem;
-  border-radius: 50%; margin-right: .6rem; box-shadow: 0 0 .75rem #f5960fa0 }
+  border-radius: 50%; margin-right: .6rem; margin-bottom: .05rem }
 .row, .record { justify-content: space-between }
 form > .row { width: 100% }
 .choice { display: flex; gap: .5rem }
-.choice [aria-current=true] { outline: 2px solid var(--mint); color: var(--mint) }
-.panel { padding: clamp(1.1rem, 3vw, 2rem); background: #211e1d; border: 1px solid var(--line); border-radius: 1rem }
+.choice [aria-current=true] { background: var(--red); color: white; box-shadow: inset 0 2px #ff6d83, inset 0 -4px #a8001c }
+.panel { padding: clamp(1.1rem, 3vw, 2rem); background: var(--panel); border: 0; border-top: 3px solid var(--blue) }
 .panel > * + *, .columns, main > * + *, article > * + *, details > * + * { margin-top: 1.3rem }
 .kicker + h1 { margin-top: .35rem }
 .auth { max-width: 29rem; margin: 2vh auto }
 .auth h1 { font-size: 2.35rem }
-.record { background: linear-gradient(125deg, #4a1d0d, #211e1d) }
-.record strong { font-size: clamp(1.6rem, 5vw, 2.5rem); letter-spacing: -.045em }
+.record { background: linear-gradient(110deg, var(--band), var(--panel)) }
+.record h2 { font-size: .86rem }
+.record strong { font-size: clamp(1.6rem, 5vw, 2.5rem); color: var(--mint); font-family: var(--display) }
 .record table { flex: 0 1 25rem; margin: 0 }
-.tabs a { padding: .55rem .8rem; border-bottom: 3px solid transparent }
-.tabs [aria-current] { color: var(--mint); border-color: currentColor }
+.tabs { gap: .6rem }
+.tabs a, button, .button { border-radius: .45rem 1rem .45rem 1rem; background: var(--lilac); color: #000;
+  box-shadow: inset 0 2px #c6c7e6, inset 0 -4px #6c6d97 }
+.tabs a { padding: .6rem 1.2rem .7rem; font-weight: 700 }
+.tabs a:hover { background: var(--cream); color: #000 }
+.tabs a[aria-current] { background: var(--red); color: white; box-shadow: inset 0 2px #ff6d83, inset 0 -4px #a8001c }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums }
-th, td { text-align: left; padding: .8rem .15rem }
-thead { color: var(--lavender); font-size: .84rem }
+th, td { text-align: left; padding: .75rem .3rem }
+tr > :first-child { padding-left: .7rem } tr > :last-child { padding-right: .7rem }
+thead { color: var(--lavender); font-size: .84rem; text-transform: uppercase }
+.standings tbody tr:first-child { background: #b81b0e }
+.standings tbody .mine { background: var(--band); color: var(--mint); box-shadow: inset 5px 0 var(--mint) }
+.standings tbody .mine:first-child { background: #8f140a }
 tbody tr { border-top: 1px solid var(--line) }
 tr > :nth-last-child(-n+2) { text-align: right }
 form { display: grid; gap: 1rem; justify-items: start }
 label, .rules { width: 100%; font-weight: 600 }
 .rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem }
-input, button, .button { font: inherit; border-radius: .6rem; padding: .75rem 1rem }
-input { background: var(--ink); border: 1px solid #5c524d; display: block; width: 100%; margin-top: .35rem; color: white }
+.rules button { align-self: end; justify-self: start }
+input { font: inherit; border-radius: .3rem; padding: .75rem 1rem }
+input { background: var(--ink); border: 2px solid #7c7ea8; display: block; width: 100%; margin-top: .35rem; color: white }
 input[type=checkbox] { display: inline; width: 1.2rem; height: 1.2rem; margin: 0 .45rem 0 0; vertical-align: middle; accent-color: var(--mint) }
 small { margin-top: -.65rem; font-weight: 400 }
-button, .button { cursor: pointer; display: inline-block; font-weight: 800; color: var(--ink); text-decoration: none;
-  background: linear-gradient(180deg, var(--mint), var(--lavender)); border: 0; padding: .85rem 1.4rem;
-  box-shadow: 0 4px #830309 }
-.auth button { width: 100% }
-.secondary { background: #3a3432; color: white; box-shadow: none }
-button:hover, .button:hover { background: var(--cream); color: var(--ink) }
+button, .button { cursor: pointer; display: inline-block; border: 0; padding: .8rem 1.4rem .95rem; font-size: 1rem; line-height: 1.35;
+  font-weight: 800; text-align: center; text-decoration: none; text-transform: uppercase }
+button:not(.secondary, .danger), .button:not(.secondary) { background: var(--red); color: white;
+  box-shadow: inset 0 2px #ff6d83, inset 0 -4px #a8001c }
+.auth button, .auth .button { width: 100% }
+button:hover, .button:hover, button:not(.secondary, .danger):hover, .button:not(.secondary):hover { background: var(--cream); color: #000;
+  box-shadow: inset 0 -4px #a9a5b5 }
+summary { font-weight: 700 }
 details, article { border-top: 1px solid var(--line); padding-top: 1.25rem }
 summary { cursor: pointer; font-weight: bold; color: var(--danger) }
 details form { max-width: 26rem }
-.danger { background: var(--danger); box-shadow: none }
+.danger { background: #000; color: var(--danger); box-shadow: inset 0 0 0 2px }
 [role=status], [role=alert] { border-left: 3px solid; padding: .6rem 1rem; color: var(--mint); background: var(--ink) }
 [role=alert], li { color: var(--danger) }
 .matches .label, .games .label { display: none }
@@ -96,7 +134,7 @@ details form { max-width: 26rem }
 .round { display: grid; grid-template-rows: auto 1fr; gap: .6rem }
 .round > div { display: flex; flex-direction: column; justify-content: space-around; gap: .75rem }
 .round h3 { font-size: .8rem; color: var(--lavender); text-transform: uppercase; letter-spacing: .06em }
-.set { display: grid; gap: .1rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .6rem;
+.set { display: grid; gap: .1rem; padding: .55rem .7rem; border: 2px solid var(--blue); border-radius: .3rem .7rem .3rem .7rem;
   background: var(--ink); color: white; text-decoration: none; font-weight: 400 }
 .set:hover { border-color: var(--mint); color: white }
 .set span { display: flex; justify-content: space-between; gap: .5rem; white-space: nowrap }
@@ -104,24 +142,39 @@ details form { max-width: 26rem }
 .set i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted) }
 .set .won b, .set .won i { color: var(--mint); font-weight: 800 }
 .set small { margin: .2rem 0 0; color: var(--muted); font-size: .75rem }
-.set.live { border-color: var(--red); box-shadow: 0 0 .6rem #f50f1860 }
+.set.live { border-color: #ff4438 }
 .set.live small { color: #ff8a80; font-weight: 700 }
 .set.live::before { display: none }
 td a + a { margin-left: .9rem }
 .set.needs { border-color: var(--danger) }
-.soon { color: var(--muted); font-size: .9rem }
+/* Coming soon: what is next, and how far the C version is. */
+.soon .columns > div > * + * { margin-top: .8rem }
+.soon .columns > div { margin-top: 0; border-left: 4px solid var(--mint); padding-left: 1rem }
+.soon .columns > div > ul + h3 { margin-top: 1.5rem }
+.soon ul { list-style: none; padding: 0; margin-bottom: 0; display: grid; gap: .6rem }
+.soon li { color: var(--muted) } .soon li strong { color: white }
+.soon label { display: block; color: var(--cream); font-weight: 600 }
+progress { display: block; width: 100%; height: 1rem; margin-top: .35rem; appearance: none; border: 2px solid #7c7ea8; background: #000; color: var(--mint) }
+progress::-webkit-progress-bar { background: #000 } progress::-webkit-progress-value { background: var(--mint) }
+progress::-moz-progress-bar { background: var(--mint) }
 .matches .dl, .matches .result { white-space: nowrap }
+@media (max-width: 64rem) {
+  nav { column-gap: 1.1rem }
+  nav a { font-size: .82rem }
+  .modes svg { width: 4.4rem; height: 4.4rem }
+  .modes li:nth-child(1) { margin-left: 4.5rem }
+  .modes li:nth-child(2) { margin-left: 3rem }
+  .modes li:nth-child(3) { margin-left: 1.5rem }
+}
 @media (max-width: 44rem) {
-  nav { justify-content: space-between }
-  nav a:last-child { order: -1 }
+  nav { gap: .3rem .8rem }
+  nav a { font-size: .75rem }
+  nav a:last-child { order: -1; font-size: .9rem }
   .logo { order: -2; flex-basis: 55% }
   .logo img { height: 2.8rem }
   .hero, .columns { grid-template-columns: minmax(0, 1fr) }
-  .hero img { max-width: 22rem; justify-self: center }
-  .hero h1 { font-size: clamp(3.3rem, 14.5vw, 5rem) }
   .hero p:not(.kicker) { font-size: 1rem }
-  .tabs { gap: .2rem; justify-content: space-between }
-  .tabs a { padding-inline: .4rem }
+  .hero .button { flex: 1 }
   .rules input { padding-inline: .5rem }
   table, thead { font-size: clamp(.8rem, 3.7vw, 1rem) }
   .matches thead { display: none }
@@ -144,14 +197,18 @@ td a + a { margin-left: .9rem }
   .games .label { display: inline; color: var(--muted) }
 }
 
-.recovery strong { display: inline-block; font: bold 1.6rem/1.4 ui-monospace, monospace; letter-spacing: .12em;
-  padding: .4rem .8rem; border-radius: .5rem; background: #2a2523; color: white; user-select: all }
+.recovery strong { display: inline-block; font: bold clamp(1.1rem, 5.4vw, 1.6rem)/1.4 ui-monospace, monospace; letter-spacing: .06em;
+  padding: .4rem .8rem; background: #000; border: 2px solid var(--mint); color: white; user-select: all }
 
 /* Beta page and footer */
 .faq details:first-child { border-top: 0; padding-top: 0 }
 .faq summary { color: white }
 .faq details > p { margin-top: .6rem }
 ol { padding-left: 1.3rem } ol li { color: inherit; margin: .4rem 0 }
-footer { width: min(67rem, 91%); margin: 3rem auto 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line);
+footer { width: min(67rem, 91%); margin: 2rem auto; padding: 1rem 1.2rem; background: #071124;
   display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; font-size: .9rem }
 footer a { color: var(--muted) } footer span { color: var(--muted); margin-left: auto }
+@media (forced-colors: active) {
+  button, .button, .tabs a { border: 1px solid ButtonText }
+  .tabs a[aria-current], .choice [aria-current=true] { outline: 3px solid Highlight }
+}

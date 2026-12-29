@@ -1,0 +1,11 @@
+--- a/src/gr/grremix/grremixbowserbombs.c
++++ b/src/gr/grremix/grremixbowserbombs.c
+@@ -24,7 +24,7 @@
+ #define GRREMIX_BOWSER_BOMBS_SIDES 2
+ #define GRREMIX_BOWSER_BOMBS_RIGHT 0
+ #define GRREMIX_BOWSER_BOMBS_PLAYERS 4
+-#define GRREMIX_BOWSER_BOMBS_SPAWN_X 2988.0F
++#define GRREMIX_BOWSER_BOMBS_SPAWN_X 2990.0F /* li 0x453AE000 */
+ #define GRREMIX_BOWSER_BOMBS_SPAWN_Y 512.0F
+ /* Hazards.asm 1027-1041 (add_item_) writes the bottom ECB 0xC3D00000 (-416.0F) of the bomb item, the hover height */
+ #define GRREMIX_BOWSER_BOMBS_HOVER_ECB_BOTTOM -416.0F

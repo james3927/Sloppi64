@@ -34,7 +34,8 @@ After a release, set `SLOPPI_DOWNLOAD_URL` to its download page and `SLOPPI_CURR
 netplay build ids, comma-separated (decimal or `0x` hex). A build has a second id when its RMG-K netcode is on
 (`SSB64_NET_CORE=rmgk`), so list both. On a build mismatch, the player on any other build
 is told a newer Sloppi64 is out, with the URL. With only the URL set, both players are pointed at it.
-With both set, Quick Play also refuses any other build with the same link, instead of letting it search forever.
+With both set, Quick Play, friend codes, friend rooms and start.gg sets also refuse any other build, with the same link, instead of letting
+it wait forever.
 
 Two programs can share a build id once tests have shown that they calculate every fight the same, for example a Linux and a
 Windows version. Which program each player had is stored with every match: `matches.p1_exact_id` and `p2_exact_id`, and

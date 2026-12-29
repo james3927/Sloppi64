@@ -1,0 +1,18 @@
+--- a/src/mp/mpcollision.c
++++ b/src/mp/mpcollision.c
+@@ -4206,6 +4206,7 @@
+         unsigned int mapobj_words = (gdata->mapobj_count * 6 + 3) / 4;
+         portFixupStructU16(gMPCollisionMapObjs, 0, mapobj_words);
+     }
++#ifndef REGION_REMIX /* Remix has these stages in VS with the points and item weights of their own files */
+     if (gSCManagerSceneData.scene_curr == nSCKindVSBattle)
+     {
+         // Port-introduced VS stages override the ROM mapobj data because the
+@@ -4238,6 +4239,7 @@
+             gMPCollisionGroundData->item_weights = PORT_REGISTER(dMPCollisionPortVSItemWeights);
+         }
+     }
++#endif
+     // Fix MPLineInfo array — all u16 fields (yakumono_id + MPLineData[4] = 18 bytes each).
+     // Must happen before mpCollisionAllocLinesGetCountTotal reads line_data->line_count.
+     {

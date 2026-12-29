@@ -15,7 +15,7 @@ which old sign-ins have ended. If it once couldn't read these notes, it also not
 
 **On Linux,** which is an experiment, the sign-in is in `~/.config/Sloppi64/sloppi_auth.json`. Only your user account can read that file,
 but it is **not encrypted**. The notes are in `~/.local/state/Sloppi64`, the replays in `~/.config/Sloppi64/replays`, and the log in the
-game's own folder. The game asks GitHub for updates as described below, with the same switch. It writes no link for the Watch button. When
+game's own folder. If `XDG_CONFIG_HOME` is set on your PC, that folder takes the place of `~/.config`. The game asks GitHub for updates as described below, with the same switch. It writes no link for the Watch button. When
 you go online it sends the same as on Windows, and also a number that says which program it is, so that our server can tell the Linux
 version from the Windows one.
 
@@ -26,7 +26,8 @@ sent. OPTIONS > ONLINE & PRIVACY > WEBSITE LINKS removes it.
 **Your matches as replays.** The game keeps your last 200 online matches, up to 100 MB, on this PC, in `%APPDATA%\BattleShip-Remix\replays`.
 Keeping them sends nothing. Only REPLAY UPLOADS sends such a file (see Uploads), and the file of a match that was played while it was off is
 never sent, not even after you turn it on. What the game sends while you play is under Results and Live viewing. A file holds the rules, the
-fighters, the stage and everybody's button inputs, and its name is the date and time: no friend codes, names or internet addresses. The oldest
+fighters and their costumes, the stage, everybody's button inputs, the game's version and the numbers that the match started from, and its
+name is the date and time: no friend codes, names or internet addresses. Direct IP matches with ROLLBACK at 0 are not kept. The oldest
 go first, and you can delete them all at any time. Replays from versions before beta6 lie in the folder above it, until you delete them.
 
 The game also keeps its log, addresses you used for Direct IP, and what it made
@@ -136,7 +137,9 @@ for sets that are played here your start.gg id, even if you never linked anythin
 the event.
 
 **Your IP address.** The server sees it while you are connected, uses it to connect players and to limit repeated sign-ins, and may write it
-to its technical logs. It is not saved in the account database. When our server sets up a match (Quick Play, Friend Code, tournaments), **the
+to its technical logs. It is not saved in the account database. When a game asks for a sign-in code, the server keeps that
+game's network in memory, for 10 minutes and then until the next game asks: the page fills in the code by itself only for a browser in the same
+network. When our server sets up a match (Quick Play, Friend Code, tournaments), **the
 games of all players learn each other's internet address** from it, so that they can connect directly, also if the match then goes through the
 server. Your game also tells the server **your PC's address in the home network**. The server keeps it only in memory, and passes it on only to
 players of the match who have the same internet address as you: two PCs behind one router, but also strangers, if your mobile provider or VPN
@@ -152,7 +155,8 @@ technical log, and keeps a file of addresses that it has banned or slowed down.
 **Discord.** If the server owner sets up a Discord channel, it can post your tag when you wait in Quick Play, and friend codes with rank and
 rating in the daily ranked summary. Those posts stay when you delete your account.
 
-**Cookies.** One sign-in cookie. No adverts, no analytics.
+**Cookies.** The website sets one sign-in cookie. The replay page on your own PC sets one of its own, which only the game reads. No adverts, no
+analytics.
 
 **Deleting your account.** Use the button under My account. It removes your tag, friend code, password, ratings, sessions, start.gg link and
 any events you imported. Past matches and their results stay, without your name. The account's random id stays too, with the times when it was

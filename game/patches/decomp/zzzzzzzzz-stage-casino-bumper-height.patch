@@ -1,0 +1,11 @@
+--- a/src/gr/grremix/grremixhazards_casino.c
++++ b/src/gr/grremix/grremixhazards_casino.c
+@@ -13,7 +13,7 @@
+ #include <sys/objtypes.h>
+ 
+ #define GRREMIX_CASINO_BUMPER_POS_X 0.0F
+-#define GRREMIX_CASINO_BUMPER_POS_Y 2600.0F /* lui 0x4522 in casino_night_setup (Hazards.asm 4413) */
++#define GRREMIX_CASINO_BUMPER_POS_Y 2592.0F /* lui 0x4522 in casino_night_setup (Hazards.asm 4413) */
+ #define GRREMIX_CASINO_BUMPER_POS_Z 0.0F
+ #define GRREMIX_CASINO_BUMPER_FILE_FIELD 0x80 /* ground data word: pointer to the bumper file (asm add_item_, 0x801313F0) */
+ #define GRREMIX_CASINO_BUMPER_DL_OFFSET 0x2D0 /* bumper file offset of the casino bumper display list */

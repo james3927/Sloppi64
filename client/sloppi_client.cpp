@@ -297,6 +297,7 @@ struct ActiveMatch {
     bool slow_asked = false; /* the question was put for this game */
     bool slow_held = false;  /* not asked: the number was shown for a moment */
     uint64_t slot_key = 0;
+    uint64_t pair_keys[4] = {}; /* a room of 3 or 4: the secret shared with each other player */
     netplay::LobbyView room_view;
     std::vector<uint8_t> shared_settings;
     sloppi::Consent::Permission allowed[sloppi::kUploadKinds]; /* when its battle began: what may be uploaded of it */
@@ -861,6 +862,8 @@ struct SloppiClient {
         for (const auto &held : {also, access_token, auto_password, pair.device, pair.code, link.code, room.code})
             if (!held.empty()) out.tokens.push_back(held);
         if (match.slot_key) out.tokens.push_back(std::to_string(match.slot_key));
+        for (const uint64_t key : match.pair_keys)
+            if (key) out.tokens.push_back(std::to_string(key));
         return out;
     }
 
@@ -1575,6 +1578,10 @@ struct SloppiClient {
         game.rng_seed = msg.at("rng_seed").get<uint32_t>();
         game.session_token = std::stoull(msg.at("session_token").get<std::string>());
         game.slot_key = std::stoull(msg.at("slot_key").get<std::string>());
+        const auto pairs = msg.find("pair_keys");
+        if (pairs != msg.end() && pairs->is_array())
+            for (size_t i = 0; i < pairs->size() && i < 4; ++i)
+                game.pair_keys[i] = std::stoull((*pairs)[i].get<std::string>());
         game.shared_settings = msg.at("shared_settings").get<std::vector<uint8_t>>();
         game.room_view = next.view;
         game.mode = next.mode;
@@ -3021,6 +3028,7 @@ extern "C" void sloppi_client_poll(void) {
             c.status_text = "Couldn't open a network port. Try again.";
             return;
         }
+        sloppi_adapter_peer_keys(launch_copy.pair_keys, 4);
     }
 
     int st = 0;

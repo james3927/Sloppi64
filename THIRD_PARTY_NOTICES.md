@@ -97,6 +97,11 @@ program is what belongs to the decompiled code: its constants, start values and 
 of the game's functions, states and commands for the graphics chip, and the numbers that say where things are in the ROM. Some of its
 files carry copyright notices of Silicon Graphics, from the N64's system library.
 
+## The website
+
+`server/sloppi/sloppi_server/static/jost-latin.woff2` is the font Jost 3.710, copyright 2020 The Jost Project Authors, under the SIL Open Font
+License 1.1 (`jost-OFL.txt` beside it). We cut it down to Latin letters and the weights 700 to 900.
+
 ## The Windows download
 
 `game/build.py --package` puts the applicable licence texts, copyright notices and redistribution information for the parts below in the

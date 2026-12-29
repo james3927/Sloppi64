@@ -177,7 +177,8 @@ class Rooms:
             await self.hub.send(host, dict(type="error",
                                            message=self.hub.mismatch_message(host.build_id, client.build_id)))
 
-    async def broadcast(self, room: Room, launch: dict | None = None, keys: tuple[int, ...] = ()) -> None:
+    async def broadcast(self, room: Room, launch: dict | None = None, keys: tuple[int, ...] = (),
+                        pairs: dict[tuple[int, int], int] | None = None) -> None:
         room.revision += 1
         revision = room.revision
         state = room.snapshot()
@@ -189,8 +190,11 @@ class Rooms:
             if peer:
                 await self.hub.send(peer, dict(type="room_state", slot=i, **state))
                 if launch and room.revision == revision:
+                    own = {}
+                    if pairs:  # only the two of a pair are told its secret; "0" stands at the player's own place
+                        own["pair_keys"] = [str(pairs.get((min(i, j), max(i, j)), 0)) for j in range(len(keys))]
                     await self.hub.send(peer, dict(type="room_launch", slot=i, slot_key=str(keys[i]),
-                                                   peers=[j for j in range(len(keys)) if j != i], **launch, **state))
+                                                   peers=[j for j in range(len(keys)) if j != i], **launch, **state, **own))
 
     async def start(self, room: Room, settings: list[int]) -> None:
         players = list(room.picks)
@@ -208,6 +212,10 @@ class Rooms:
         self.hub.udp.unregister_session(room.token)  # the last game's relay, kept by quick_finished
         room.token = secrets.randbits(63) or 1
         keys = tuple(secrets.randbits(64) or 1 for _ in players)
+        # In a room of more than two everybody has the session token, so each pair also gets a secret for its own punches
+        # and direct data.
+        count = len(players)
+        pairs = {(a, b): secrets.randbits(64) or 1 for a in range(count) for b in range(a + 1, count)} if count > 2 else {}
         self.hub.udp.register_session(room.token, keys)
         # The room state carries the mode.
         launch = dict(match_id=room.match_id, session_token=str(room.token),
@@ -219,7 +227,7 @@ class Rooms:
             "picks": [{k: p.get(k) for k in ("fkind", "costume", "tap_jump_disabled")} for p in room.picks.values()]},
             always=False)
         room.started = time.monotonic()
-        await self.broadcast(room, launch, keys)
+        await self.broadcast(room, launch, keys, pairs)
 
     def reset(self, room: Room, status: str, *, keep_relay: bool = False) -> None:
         if not keep_relay:

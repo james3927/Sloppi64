@@ -12,13 +12,13 @@ The same source as `Sloppi64.exe`, compiled to WebAssembly. The page drives it t
 
 | File | Holds |
 |---|---|
-| `port.patch` | the changes to the game's source for a browser, on top of all other patches. **Players' builds never see it** |
+| `port.patch` | the changes to the game's source for a browser, on top of all other patches. **The desktop program never sees it**; the replay page in the players' download is made with it |
 | `build.py` | applies it and compiles; also changes a few declarations in our C files, because WebAssembly checks a function's type at every call |
 | `check.mjs` | plays recordings in a hidden Chrome and compares each step with what the desktop game wrote |
 
 ## How it works
 - **The page sets the pace.** The game sleeps between two steps. The page wakes it for as many steps as it wants, with or without a picture (`port/viewer_control.cpp`).
-- **Going back uses the game's own rollback snapshots** (`decomp/src/sys/viewer.c`): about 6 MB per place, 3 ms to keep, 3 ms to go back. They also hold the game's threads, so places before "GO" work too.
+- **Going back uses the game's own rollback snapshots** (`decomp/src/sys/viewer.c`): about 6 MB per place, 3 ms to keep, 3 ms to go back. They also hold the game's threads, so places before "GO" work too. Beside the snapshot, each place also keeps which text layer draws what (for the music title).
 - **The match never leaves for the results screen.** One could not come back from there.
 - **All memory lies above 0x10000000.** The drawing code knows N64 addresses by their size, and a small pointer would be taken for one.
 - No network: the online code is compiled in, because it reads a replay's rules, but it has nothing to connect with.

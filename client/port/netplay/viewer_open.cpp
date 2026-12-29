@@ -15,6 +15,7 @@
 extern char **environ;
 #endif
 
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -83,7 +84,8 @@ int viewer_open(void) {
 #ifdef _WIN32
             folders.where = "%APPDATA%\\BattleShip-Remix\\replays"; // Explorer understands this, and it doesn't show the player's Windows name
 #else
-            folders.where = "~/.config/Sloppi64/replays";
+            const char *config = std::getenv("XDG_CONFIG_HOME"); // the same choice as sloppi_client.cpp; the page shows no player's folder names
+            folders.where = config && config[0] == '/' ? "$XDG_CONFIG_HOME/Sloppi64/replays" : "~/.config/Sloppi64/replays";
 #endif
             server = std::make_unique<sloppi::viewer::Server>(std::move(folders));
         }
@@ -102,7 +104,27 @@ int viewer_open(void) {
     }
 }
 
+int viewer_can_open_web(const char *address) {
+    const std::string one = address ? address : "";
+    const bool safe_place = one.compare(0, 8, "https://") == 0 || one.compare(0, 17, "http://127.0.0.1:") == 0;
+    return safe_place && one.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/.?=-_") ==
+                             std::string::npos;
+}
+
+int viewer_open_web(const char *address) {
+    try {
+        const bool opened = viewer_can_open_web(address) && OpenBrowser(address);
+        port_log("SSB64 Sloppi: sign-in page, browser %s\n", opened ? "asked" : "not opened"); // never the address: it has the code
+        return opened ? 1 : 0;
+    } catch (const std::exception &e) {
+        port_log("SSB64 Sloppi: sign-in page: %s\n", e.what());
+        return 0;
+    }
+}
+
 #else
 int viewer_available(void) { return 0; }
 int viewer_open(void) { return 0; }
+int viewer_can_open_web(const char *) { return 0; }
+int viewer_open_web(const char *) { return 0; }
 #endif

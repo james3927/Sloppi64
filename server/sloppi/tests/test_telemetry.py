@@ -159,8 +159,8 @@ def test_room_slot_and_schema(cfg):
         ids = ["a", "b", "c", "d"]
         mid = db.create_match("friendly", *ids[:2], 1001, 6, room_id="room", players=ids)
         db.submit_result(mid, "d", **RESULT, stocks=[1, 0, 0, 0])
-        sample = dict(REPORT, mode="room", player_count=4, local_slot=3)
-        for updates in ({"local_slot": 2}, {"build_id": 0}, {"relayed": True}, {"stalls": -1},
+        sample = dict(REPORT, mode="room", player_count=4, local_slot=3, own_fps=54.8, ahead_avg=-4.25)
+        for updates in ({"own_fps": -1}, {"ahead_avg": 65}, {"ahead_avg": "4"}, {"local_slot": 2}, {"build_id": 0}, {"relayed": True}, {"stalls": -1},
                         {"mode": "unknown"}, {"ping_max": "12"}, {"checkpoint_hash": "userpath"},
                         {"ip": "127.0.0.1"}, {"extra": "x" * 8193}, {"avg_fps": float("nan")}):
             with pytest.raises(ValueError):

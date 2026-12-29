@@ -56,10 +56,15 @@ std::vector<Kept> Read(const fs::path &folder, bool &changed) {
     return list;
 }
 
-bool SameContent(const fs::path &path, uint64_t sum) {
+// A file that can't be read says nothing: another program may hold it just now.
+enum class Content { Same, Other, Unreadable };
+
+Content Compare(const fs::path &path, uint64_t sum) {
     std::ifstream in(path, std::ios::binary);
+    if (!in.is_open()) return Content::Unreadable;
     const std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    return !in.bad() && Sum(data) == sum;
+    if (in.bad()) return Content::Unreadable;
+    return Sum(data) == sum ? Content::Same : Content::Other;
 }
 
 void Trim(const fs::path &folder, const Limits &limits) {
@@ -75,7 +80,8 @@ void Trim(const fs::path &folder, const Limits &limits) {
             continue;
         }
         std::error_code error;
-        if (SameContent(folder / k.name, k.sum) && !fs::remove(folder / k.name, error) && error) {
+        const Content content = Compare(folder / k.name, k.sum);
+        if (content == Content::Unreadable || (content == Content::Same && !fs::remove(folder / k.name, error) && error)) {
             stay.push_back(k); // in use: the next match tries again
             continue;
         }

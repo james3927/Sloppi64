@@ -35,6 +35,10 @@ struct Session {
     uint32_t build, firstTick, frames;
     uint64_t pingSum;
     uint32_t pingMax, samples;
+    double aheadSum;
+    uint32_t speedSamples;       // ticks SampleSpeed saw; shown: the port's own frame counter at the first and last of them
+    int firstShown, lastShown;
+    Clock::time_point firstAt, lastAt;
     std::string replay, krec;
     nlohmann::json stats;
     bool manual;                 // inputs come from RecordInputs (RMG-K core), not a Gekko recording
@@ -165,6 +169,9 @@ extern "C" void port_netplay_telemetry_metadata(uint32_t tick) {
     // The match is timed from here: an online session opens with the character select, and a rematch follows the results.
     // They are no slow frames.
     game.start = Clock::now();
+    game.speedSamples = 0;
+    game.aheadSum = 0;
+    game.firstAt = game.lastAt = game.start;
     game.replay.clear(); // of an earlier match, if this one's session began without Begin
     game.krec.clear();
     if (!game.recording) return;
@@ -180,6 +187,14 @@ void SamplePing(uint32_t ms) {
     game.pingSum += ms;
     game.pingMax = std::max(game.pingMax, ms);
     ++game.samples;
+}
+
+void SampleSpeed(float ahead, int shown) {
+    if (!std::isfinite(ahead)) return;
+    game.lastShown = shown;
+    game.lastAt = Clock::now();
+    if (!game.speedSamples++) game.firstShown = shown, game.firstAt = game.lastAt; // not the loading before it
+    game.aheadSum += ahead;
 }
 
 void BeginManual(uint32_t build, int players, int slot, int rollback, bool relayed, bool record) {
@@ -209,6 +224,11 @@ void FinishCounts(uint32_t tick, int delay, uint64_t sent, uint64_t dropped, uin
     if (game.samples) {
         game.stats["ping_avg"] = double(game.pingSum) / game.samples;
         game.stats["ping_max"] = game.pingMax;
+    }
+    const double played = std::chrono::duration<double>(game.lastAt - game.firstAt).count();
+    if (played > 0) {
+        game.stats["own_fps"] = std::max(0, game.lastShown - game.firstShown) / played;
+        game.stats["ahead_avg"] = std::clamp(game.aheadSum / game.speedSamples, -64.0, 64.0);
     }
     if (game.manual && game.recording && game.replay.empty()) game.recording = false; // no start, no replay
     if (game.manual && game.recording) {

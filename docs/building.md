@@ -126,10 +126,12 @@ On Windows, install LLVM and the Visual Studio Build Tools (C++ workload), put L
 CMake downloads nlohmann/json at a fixed version. This builds:
 - `rmgk_core`: RMG-K's netcode with its GekkoNet fork and our adapter for it, as a library. It has no test of its own;
   the game links it;
-- `test_netplay_lobby`, `test_netplay_sanitize`, `test_sloppi_client`, `test_match_start`, `test_recording`, `test_rom_layout`, `test_remix_patch`, `test_rmgk_lobby_proto` and
-  `test_raphnet_raw`: tests for direct-IP play, what a debug log may hold, the online client (upload settings and the saved sign-in), how a
-  match starts as bytes, what is recorded of a match, how tables are read from the ROM, how the Remix ROM is made
-  from the original one, rooms messages and the raphnet adapter protocol. They use loopback, simulated devices or answers written in the test, and no server.
+- `test_netplay_lobby`, `test_netplay_sanitize`, `test_sloppi_client`, `test_match_start`, `test_recording`, `test_rom_layout`, `test_remix_patch`,
+  `test_rmgk_lobby_proto`, `test_raphnet_raw`, `test_log_peer`, `test_sloppi_ping`, `test_sloppi_link`, `test_sloppi_watch` and `test_replay_keep`:
+  tests for direct-IP play, what a debug log may hold, the online client (upload settings and the saved sign-in), how a match starts as
+  bytes, what is recorded of a match, how tables are read from the ROM, how the Remix ROM is made from the original one, rooms messages, the
+  raphnet adapter protocol, how the log names other players' addresses, the check of a slow connection, the website's Watch links, watching,
+  and which replays stay on the PC. They use loopback, simulated devices or answers written in the test, and no server.
 
 One more test runs `test_sloppi_client` together with the server's own code, on your PC only and with made-up accounts:
 ```sh

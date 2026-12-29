@@ -67,7 +67,16 @@ if [ ! -w . ]; then
     exit 1
 fi
 # Some unzip tools lose the mark that says these two may run.
-[ -x Sloppi64 ] && [ -x torch ] || chmod +x Sloppi64 torch || exit 1
+for program in Sloppi64 torch; do
+    if [ ! -f "$program" ]; then
+        say "The file $program is missing beside start.sh. Unpack the whole download again and start start.sh in the new folder."
+        exit 1
+    fi
+    if [ ! -x "$program" ] && ! chmod +x "$program" 2>/dev/null; then
+        say "The file $program may not run, and start.sh can't change that. Move the folder of start.sh to your home folder."
+        exit 1
+    fi
+done
 
 problems=$(for program in ./Sloppi64 ./torch; do ldd "$program" 2>&1; done | grep -E "not found" | sort -u)
 problems=${problems//"$PWD/"/}

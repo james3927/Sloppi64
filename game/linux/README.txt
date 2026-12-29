@@ -59,8 +59,10 @@ ONLINE PLAY
   ~/.config/Sloppi64/sloppi_auth.json. Only your user account can read that
   file, but it is NOT encrypted, unlike on Windows. Never send it to anyone.
   "Sign out" in the game ends that sign-in on the server too.
-- Your last 200 online matches are kept as replays in
+- Your last 200 online matches, up to 100 MB, are kept as replays in
   ~/.config/Sloppi64/replays. Keeping them sends nothing.
+- If XDG_CONFIG_HOME is set on your PC, that folder takes the place of
+  ~/.config here.
 
 
 NEW VERSIONS

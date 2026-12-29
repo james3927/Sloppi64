@@ -25,7 +25,9 @@
     "ad6d7f102e4a2bb51c10dc77eac1398627052f3a0bdaf95c7e97047ebf60e91b": "server/sloppi/sloppi_server/static/favicon-32.png: original logo art",
     "358278e463db58278dcffa3e0e6c7d7322c870565e82e15837b69c2b5626baf8": "server/sloppi/sloppi_server/static/logo-1040.webp: original logo art",
     "b579ba4bbac05a30e6afd6d9b25e36acfb01e55e091aa47908dd92e778dd1209": "server/sloppi/sloppi_server/static/logo-320.webp: original logo art",
+    "5ae2955fe498cda48f68671d5bff9875638610216a53eaa9fb9ec2f6e374a2a6": "server/sloppi/sloppi_server/static/jost-latin.woff2: Jost font, OFL-1.1, licence beside it",
     "7e9accfa3d48e2191c376efe480f2c7b7c073b0e6f4a769a43a3ffd6951b1486": "client/port/netplay/sloppi_brand_data.h: pixels generated from the logo art and an original bracket icon",
-    "99e02f2cfe198725fd4a557ee7eaf450be191c5189282b93e5ae8e686e84b340": "client/port/netplay/sloppi_brand_data.h: the same with an original replay icon"
+    "99e02f2cfe198725fd4a557ee7eaf450be191c5189282b93e5ae8e686e84b340": "client/port/netplay/sloppi_brand_data.h: the same with an original replay icon",
+    "52625b6c65a9e42262173d6ba7192889c955a2a1f6078c8924f38d5c2b7f064a": "client/port/netplay/sloppi_brand_data.h: the same pixels, with another first line"
   }
 }

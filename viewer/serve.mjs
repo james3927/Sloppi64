@@ -2,7 +2,7 @@
 //   node viewer/serve.mjs [port] [--game FOLDER --wasm FOLDER [--replays FOLDER]]      then open the address it prints.
 // --game is a Sloppi64 folder that has been started once with the player's ROM, --wasm the output of web/build.py (WORK/engine). Without them there are only made-up matches.
 // --replays is a folder with replay_….slrp files for the list. Players get all of this from the game itself: viewer_server.cpp.
-// It listens on 127.0.0.1, answers no other host name, and hands out only the page, the engine and the five game files below.
+// It listens on 127.0.0.1, answers no other host name, and hands out only the page, the engine, the five game files below and, with --replays, that folder's replays.
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +12,10 @@ const KIND = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
 const GAME = ['Sloppi64.o2r', 'Sloppi64.o2r.recipe', 'f3d.o2r', 'config.yml', 'gamecontrollerdb.txt'], WASM = ['sloppi64.js', 'sloppi64.wasm'], here = fileURLToPath(new URL('.', import.meta.url));
 /** @param {{game?: string, wasm?: string, replays?: string}} folders */
 export function serve(port = 0, { game, wasm, replays } = {}) {
-  const kept = () => !replays ? [] : readdirSync(replays).filter(n => /^replay_[A-Za-z0-9.-]+\.slrp$/.test(n)).map(name => { const s = statSync(join(replays, name)); return { name, size: s.size, time: Math.floor(s.mtimeMs / 1000) }; }).sort((a, b) => b.time - a.time || (a.name < b.name ? -1 : 1)).slice(0, 500);
+  // The folder, or a file in it, can be deleted while this runs.
+  const names = () => { try { return replays ? readdirSync(replays) : []; } catch { return []; } };
+  const look = name => { try { return statSync(join(replays, name)); } catch { return null; } };
+  const kept = () => names().filter(n => /^replay_[A-Za-z0-9.-]+\.slrp$/.test(n)).map(name => [name, look(name)]).filter(([, s]) => s).map(([name, s]) => ({ name, size: s.size, time: Math.floor(s.mtimeMs / 1000) })).sort((a, b) => b.time - a.time || (a.name < b.name ? -1 : 1)).slice(0, 500);
   const ready = !!game && !!wasm && GAME.every(f => existsSync(join(game, f))) && WASM.every(f => existsSync(join(wasm, f)));
   const about = JSON.stringify({ game: ready, playId: ready && existsSync(join(wasm, 'engine.json')) ? JSON.parse(readFileSync(join(wasm, 'engine.json'), 'utf8')).playId : null, folder: replays || '' });
   const find = path => {

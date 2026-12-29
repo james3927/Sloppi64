@@ -1,0 +1,48 @@
+--- a/src/mn/mnplayers/mnplayersvs.c
++++ b/src/mn/mnplayers/mnplayersvs.c
+@@ -1627,22 +1627,23 @@
+ 	mnRemixTwelveCBStockManualReset();
+ 	sMNPlayersVSStockModeFgmBuffer = 0;
+ 
++	/* In both modes: a watched match or a replay sets its own mode while this screen still runs for a frame (netgekko.c
++	 * syNetGekkoRequestStartMatch), and the other mode's update then finds what an earlier visit left. */
++	memset(sMNPlayersVSTwelveCBPortraitGObjs, 0, sizeof(sMNPlayersVSTwelveCBPortraitGObjs));
++	memset(sMNPlayersVSTwelveCBDefeatedGObjs, 0, sizeof(sMNPlayersVSTwelveCBDefeatedGObjs));
++	memset(sMNPlayersVSTwelveCBSetArrowGObjs, 0, sizeof(sMNPlayersVSTwelveCBSetArrowGObjs));
++	sMNPlayersVSTwelveCBResetGObj = NULL;
++	sMNPlayersVSTwelveCBCrownGObj = NULL;
++	sMNPlayersVSTwelveCBLegendSide[0] = -1;
++	sMNPlayersVSTwelveCBLegendSide[1] = -1;
++	mnRemixTwelveCBCustomLegendReset();
++	mnRemixCssBonusReset();
++	mnRemixCssIndicatorsReset();
++
+ 	if (gmRemixTwelveCBIsActive() != FALSE)
+ 	{
+-		for (slot = 0; slot < MNREMIX_TCB_SLOTS; slot++)
+-		{
+-			sMNPlayersVSTwelveCBPortraitGObjs[slot] = NULL;
+-		}
+-		memset(sMNPlayersVSTwelveCBDefeatedGObjs, 0, sizeof(sMNPlayersVSTwelveCBDefeatedGObjs));
+-		memset(sMNPlayersVSTwelveCBSetArrowGObjs, 0, sizeof(sMNPlayersVSTwelveCBSetArrowGObjs));
+-		sMNPlayersVSTwelveCBResetGObj = NULL;
+-		sMNPlayersVSTwelveCBCrownGObj = NULL;
+ 		sMNPlayersVSTwelveCBPortrait[0] = sMNPlayersVSTwelveCBStartPortrait[0];
+ 		sMNPlayersVSTwelveCBPortrait[1] = sMNPlayersVSTwelveCBStartPortrait[1];
+-		sMNPlayersVSTwelveCBLegendSide[0] = -1;
+-		sMNPlayersVSTwelveCBLegendSide[1] = -1;
+-		mnRemixTwelveCBCustomLegendReset();
+-		mnRemixCssIndicatorsReset();
+ 
+ 		for (slot = 0; slot < MNREMIX_TCB_SLOTS; slot++)
+ 		{
+@@ -1650,9 +1651,6 @@
+ 		}
+ 		return;
+ 	}
+-	mnRemixCssBonusReset();
+-	mnRemixCssIndicatorsReset();
+-
+ 	for (slot = 0; slot < REMIX_CSS_NUM_SLOTS; slot++)
+ 	{
+ 		mnPlayersVSMakeRemixPortrait(slot);

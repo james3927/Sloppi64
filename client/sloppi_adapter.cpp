@@ -116,10 +116,19 @@ constexpr uint8_t kPktDirectData = 6;
 Peer sPeers[kMaxPlayers];
 int sPlayerCount = 2;
 uint64_t sSlotKey = 0; // Zero for legacy pairs only.
+// The secret each other player and we share, in a room of more than two: everybody there has the session token, so only
+// this says who sent a punch or direct data. Zero: the token stands in (two players, or a server that sends none).
+uint64_t sPeerKeys[kMaxPlayers] = {};
 const char *const kAddresses[] = {"sloppi:0", "sloppi:1", "sloppi:2", "sloppi:3"};
 
 bool IsPeer(int slot) {
     return slot >= 0 && slot < sPlayerCount && slot != sLocalSlot;
+}
+
+// What a punch or direct data between that player and us carries. What goes through the server carries the session token:
+// the server knows the sender by their address.
+uint64_t PairKey(int slot) {
+    return sPeerKeys[slot] ? sPeerKeys[slot] : sToken;
 }
 
 bool SameEndpoint(const sockaddr_in &a, const sockaddr_in &b) {
@@ -170,14 +179,14 @@ void SendHello() {
     sendto(sSock, (const char *)pkt, sSlotKey ? kHelloSize + 8 : kHelloSize, 0, (const sockaddr *)&sServerAddr, sizeof(sServerAddr));
 }
 
-void SendPunch(uint8_t type, const sockaddr_in &dst) {
+void SendPunch(int slot, uint8_t type, const sockaddr_in &dst) {
     if (sSock == SLOPPI_BAD_SOCK || dst.sin_port == 0) return;
     uint8_t pkt[kRelayHdrSize];
     std::memcpy(pkt, kMagic, 4);
     pkt[4] = type;
     pkt[5] = (uint8_t)sLocalSlot;
     WriteBE16(pkt + 6, 0);
-    WriteBE64(pkt + 8, sToken);
+    WriteBE64(pkt + 8, PairKey(slot));
     sendto(sSock, (const char *)pkt, kRelayHdrSize, 0, (const sockaddr *)&dst, sizeof(dst));
 }
 
@@ -203,7 +212,7 @@ bool FromPeer(const sockaddr_in &from, const Peer &peer) {
     return SameEndpoint(from, peer.direct) || SameEndpoint(from, peer.pub) || SameEndpoint(from, peer.lan);
 }
 
-// Whether a punch with the session token, from an address the server did not name, can be this player's. Of two players only
+// Whether a punch with the right secret, from an address the server did not name, can be this player's. Of two players only
 // the other one has the token. In a room of more everybody does, so the address must also be one of the player's own: a
 // router that gives each destination a new port keeps the address.
 bool MayBePeer(const sockaddr_in &from, const Peer &peer) {
@@ -211,12 +220,12 @@ bool MayBePeer(const sockaddr_in &from, const Peer &peer) {
                                                 from.sin_addr.s_addr == peer.lan.sin_addr.s_addr));
 }
 
-// Their punch or answer, with the session token, from an address the server did not name: their data is taken from there
+// Their punch or answer, with the right secret, from an address the server did not name: their data is taken from there
 // from now on, and we punch it.
 void Hear(int slot, const sockaddr_in &from) {
     Peer &peer = sPeers[slot];
     peer.heard[peer.heardCount++ % 4] = from;
-    SendPunch(kPktPunchPing, from);
+    SendPunch(slot, kPktPunchPing, from);
 }
 
 void LogUnnamed(int slot, const sockaddr_in &from) {
@@ -241,7 +250,9 @@ void TakeDirect(int slot, const sockaddr_in &from) {
 
 // Keep answering late punch retries even after our own GekkoNet session starts.
 void ControlPacket(const uint8_t *buf, int n, const sockaddr_in &from) {
-    if (!HasMagic(buf, n) || ReadBE64(buf + 8) != sToken || !IsPeer(buf[5])) return;
+    if (!HasMagic(buf, n) || !IsPeer(buf[5])) return;
+    // The server's word about a player carries the token; the player's own packets carry the pair's secret.
+    if (ReadBE64(buf + 8) != (buf[4] == kPktPeerInfo ? sToken : PairKey(buf[5]))) return;
     Peer &peer = sPeers[buf[5]];
     if (buf[4] == kPktPeerInfo && n == kPeerInfoSize && SameEndpoint(from, sServerAddr)) {
         if (peer.known) return;
@@ -254,8 +265,8 @@ void ControlPacket(const uint8_t *buf, int n, const sockaddr_in &from) {
         peer.punchStart = NowMs();
         peer.relay = sForceRelay;
         if (!sForceRelay) {
-            SendPunch(kPktPunchPing, peer.pub);
-            SendPunch(kPktPunchPing, peer.lan);
+            SendPunch(buf[5], kPktPunchPing, peer.pub);
+            SendPunch(buf[5], kPktPunchPing, peer.lan);
         }
     } else if (n == kRelayHdrSize && !sForceRelay && !peer.relay) {
         if (buf[4] == kPktPunchPing) {
@@ -264,7 +275,7 @@ void ControlPacket(const uint8_t *buf, int n, const sockaddr_in &from) {
             // directly. And we punch back that way, since the port the server named for them is the wrong one for us.
             const bool unnamed = !FromPeer(from, peer);
             if (unnamed && !MayBePeer(from, peer)) return;
-            SendPunch(kPktPunchPong, from);
+            SendPunch(buf[5], kPktPunchPong, from);
             if (unnamed) Hear(buf[5], from);
         } else if (buf[4] == kPktPunchPong && peer.known && !peer.direct.sin_port && !sNoPong) {
             // An answer from an address we have not punched: our router may use another port towards it than any they
@@ -294,18 +305,31 @@ void SendTo(int slot, const char *data, int length) {
     buf[4] = peer.relay ? kPktRelayData : kPktDirectData;
     buf[5] = (uint8_t)sLocalSlot;
     WriteBE16(buf.data() + 6, sSlotKey ? (uint16_t)slot : 0);
-    WriteBE64(buf.data() + 8, sToken);
+    WriteBE64(buf.data() + 8, peer.relay ? sToken : PairKey(slot));
     std::memcpy(buf.data() + kRelayHdrSize, data, (size_t)length);
     sendto(sSock, (const char *)buf.data(), (int)buf.size(), 0, (const sockaddr *)&dst, sizeof(dst));
+}
+
+// One datagram from the socket. Above 0: its length. 0: one to step over, and read on: an empty one, or on Windows one too
+// long for the buffer or the report that an earlier send reached a closed port. Below 0: none is waiting.
+int ReadDatagram(uint8_t *buf, int size, sockaddr_in *from) {
+    socklen_t from_len = sizeof(*from);
+    const int n = recvfrom(sSock, (char *)buf, size, 0, (sockaddr *)from, &from_len);
+    if (n >= 0) return n;
+#ifdef _WIN32
+    const int error = WSAGetLastError();
+    if (error == WSAEMSGSIZE || error == WSAECONNRESET) return 0;
+#endif
+    return -1;
 }
 
 // Reads one datagram; false when there is none. *slot is -1 when it holds nothing from a player, else the payload is theirs.
 bool NextData(uint8_t *raw, int size, int *slot, const uint8_t **payload, int *length) {
     sockaddr_in from = {};
-    socklen_t from_len = sizeof(from);
-    const int n = recvfrom(sSock, (char *)raw, size, 0, (sockaddr *)&from, &from_len);
-    if (n <= 0) return false;
+    const int n = ReadDatagram(raw, size, &from);
+    if (n < 0) return false;
     *slot = -1;
+    if (n == 0) return true;
     int who = 1 - sLocalSlot, skip = 0;
     if (HasMagic(raw, n)) {
         if (raw[4] != kPktRelayData && raw[4] != kPktDirectData) {
@@ -313,7 +337,8 @@ bool NextData(uint8_t *raw, int size, int *slot, const uint8_t **payload, int *l
             return true;
         }
         who = raw[5];
-        if (n <= kRelayHdrSize || ReadBE64(raw + 8) != sToken || !IsPeer(who)) return true;
+        if (n <= kRelayHdrSize || !IsPeer(who) || ReadBE64(raw + 8) != (raw[4] == kPktRelayData ? sToken : PairKey(who)))
+            return true;
         if (sSlotKey && ReadBE16(raw + 6) != sLocalSlot) return true;
         if (raw[4] == kPktRelayData) {
             if (!SameEndpoint(from, sServerAddr)) return true;
@@ -493,6 +518,12 @@ int sloppi_adapter_begin_room(const char *udp_host, uint16_t udp_port, uint64_t 
 #ifdef _WIN32
     u_long nb = 1;
     ioctlsocket(sSock, FIONBIO, &nb);
+    // Windows turns an ICMP "port unreachable" (a punch sent before the other side listens) into an error on the next
+    // read. Switch that off, as the lobby does; ReadDatagram steps over one that comes all the same.
+    constexpr DWORD kSioUdpConnreset = 0x9800000C; // _WSAIOW(IOC_VENDOR, 12)
+    BOOL report = FALSE;
+    DWORD returned = 0;
+    WSAIoctl(sSock, kSioUdpConnreset, &report, sizeof(report), nullptr, 0, &returned, nullptr, nullptr);
 #else
     fcntl(sSock, F_SETFL, O_NONBLOCK);
 #endif
@@ -539,10 +570,9 @@ void sloppi_adapter_poll(void) {
     uint8_t buf[4096];
     for (int i = 0; i < 64; ++i) {
         sockaddr_in from = {};
-        socklen_t flen = sizeof(from);
-        int n = recvfrom(sSock, (char *)buf, sizeof(buf), 0, (sockaddr *)&from, &flen);
-        if (n <= 0) break;
-        ControlPacket(buf, n, from);
+        const int n = ReadDatagram(buf, sizeof(buf), &from);
+        if (n < 0) break;
+        if (n > 0) ControlPacket(buf, n, from);
     }
 
     const uint64_t now = NowMs();
@@ -562,9 +592,9 @@ void sloppi_adapter_poll(void) {
         } else {
             punching = true;
             if (retry) {
-                SendPunch(kPktPunchPing, peer.pub);
-                SendPunch(kPktPunchPing, peer.lan);
-                for (const auto &heard : peer.heard) SendPunch(kPktPunchPing, heard);
+                SendPunch(i, kPktPunchPing, peer.pub);
+                SendPunch(i, kPktPunchPing, peer.lan);
+                for (const auto &heard : peer.heard) SendPunch(i, kPktPunchPing, heard);
             }
         }
     }
@@ -580,6 +610,10 @@ void sloppi_adapter_poll(void) {
     } else {
         sState = relayed ? SLOPPI_TRANS_CONNECTED_RELAY : SLOPPI_TRANS_CONNECTED_DIRECT;
     }
+}
+
+void sloppi_adapter_peer_keys(const uint64_t *keys, int count) {
+    for (int i = 0; i < kMaxPlayers; ++i) sPeerKeys[i] = keys && i < count ? keys[i] : 0;
 }
 
 int sloppi_adapter_state(void) { return sState; }
@@ -629,6 +663,7 @@ void sloppi_adapter_close(void) {
     sState = SLOPPI_TRANS_IDLE;
     sSlotKey = 0;
     sToken = 0;
+    sloppi_adapter_peer_keys(nullptr, 0);
 }
 
 #ifdef SRD_NETPLAY

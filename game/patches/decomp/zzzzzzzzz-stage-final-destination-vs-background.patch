@@ -1,0 +1,13 @@
+--- a/src/gr/grwallpaper.c
++++ b/src/gr/grwallpaper.c
+@@ -406,6 +406,10 @@
+         break;
+ 
+     case nGRKindLast:
++#ifdef REGION_REMIX
++        /* FD.asm fix_: the boss background belongs to the 1P fight. In VS its random draws would shift the whole match. */
++        if (gSCManagerSceneData.scene_curr == nSCKind1PGame)
++#endif
+         sc1PGameBossInitWallpaper();
+         grWallpaperMakeCommon();
+         break;

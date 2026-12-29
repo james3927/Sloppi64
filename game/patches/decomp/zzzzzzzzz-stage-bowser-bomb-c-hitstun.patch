@@ -1,0 +1,33 @@
+--- a/src/gr/grremix/grremixbowserbombs.c
++++ b/src/gr/grremix/grremixbowserbombs.c
+@@ -279,14 +279,28 @@
+     sBowserBombs.hit_by[player] = attacker_gobj;
+ }
+ 
+-/** True when the last object that hit this player is one of the bowser bombs on BOWSERB. */
++/**
++ * True when the last object that hit this player is a bowser bomb that still exists: the asm looks for it in the item list.
++ * A throw doesn't change the remembered object, so without that a bomb gone long ago lengthened the hitstun of throws.
++ */
+ static sb32 grRemixBowserBombsIsHitByBomb(u8 player)
+ {
++    GObj *item_gobj;
++
+     if (!grRemixBowserBombsIsStage() || (player >= GRREMIX_BOWSER_BOMBS_PLAYERS) || (sBowserBombs.hit_by[player] == NULL))
+     {
+         return FALSE;
+     }
+-    return grRemixBowserBombsFindSlot(sBowserBombs.hit_by[player]) != NULL;
++    for (item_gobj = gGCCommonLinks[nGCCommonLinkIDItem]; item_gobj != NULL; item_gobj = item_gobj->link_next)
++    {
++        if (item_gobj == sBowserBombs.hit_by[player])
++        {
++            s32 kind = itGetStruct(item_gobj)->kind;
++
++            return (kind == nITKindTaruBomb) || (kind == GRREMIX_BOWSER_BOMBS_RESPAWNED_KIND);
++        }
++    }
++    return FALSE;
+ }
+ 
+ f32 grRemixBowserBombsHitstunTics(FTStruct *fp, f32 hitstun_tics)

@@ -1,0 +1,12 @@
+--- a/src/gr/grremix/grremixpiratecannonball.c
++++ b/src/gr/grremix/grremixpiratecannonball.c
+@@ -121,7 +121,8 @@
+ /** Writes the explosion hit record values the asm stores before the Samus bomb setup (cannonball_explosion_). */
+ static void grRemixPirateCannonballSetExplosionHitbox(WPStruct *wp)
+ {
+-    wp->attack_coll.attack_state = 1;
++    /* The asm's 1 goes to 0x10C, the element. The attack state (0x100) stays as the flying ball left it, so the first tick
++     * of the explosion also hits between the ball's last two places. */
+     wp->attack_coll.size = GRREMIX_PIRATE_CANNONBALL_SIZE;
+     wp->attack_coll.damage = GRREMIX_PIRATE_CANNONBALL_DAMAGE;
+     wp->attack_coll.element = GRREMIX_PIRATE_CANNONBALL_ELEMENT_FIRE;

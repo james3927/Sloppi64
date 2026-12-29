@@ -1,5 +1,21 @@
 # Changelog
 
+## beta6.1
+It can't play online against beta6 or older: every player needs the same version. REPLAYS can't play matches from beta6 any more. The
+update doesn't delete them, but the game keeps your last 200 matches at most, so new ones replace them over time.
+
+- Eight stages play much closer to Smash Remix on the N64: Meta Crystal, Duel Zone, Final Destination, Bowser's Stadium, Jungle Japes, Pirate
+  Land, Casino Night and Spawned Fear. You respawn lower on the first three. Final Destination has no items, and its background no longer changes
+  during a match, as in Smash Remix. Items on Meta Crystal and Duel Zone now come as often as in Smash Remix. Spawned Fear's Cacodemon can be seen.
+- Signing in: press A on SIGN IN, then A again, and the game opens the page in your browser. The code no longer has letters and
+  numbers that look alike, and it isn't lost when you sign in or make an account first.
+- Training no longer crashes when you open it again with another controller and press a C button.
+- REPLAYS: the music title now shows at the start of a match, and the page no longer needs more and more memory when you jump back and forth.
+- The match report also says how fast each PC ran and how far it was ahead of the other.
+- Linux: `start.sh` says so when a file of the game is missing or may not run, and REPLAYS names the right folder if you moved your settings folder.
+- The privacy page and the guide say more exactly what a kept replay holds, which matches others can watch, and that the sign-in is not encrypted
+  on Linux.
+
 ## beta6
 It can't play online against beta5.1 or beta5: every player needs the same version. Both ask whether you want the update, unless you turned
 CHECK FOR UPDATES off. The download grows from about 10 to 13 MB, because of REPLAYS.
@@ -83,8 +99,8 @@ CHECK FOR UPDATES off. The download grows from about 10 to 13 MB, because of REP
 - ROOMS: beta6 and older versions can't get into the same room any more. Whoever tries reads "both need the newest Sloppi64". Before, both could
   start, and the match never connected. The server can't tell the versions before beta6 apart, so for them nothing changes among themselves.
 - ROOMS: if a match doesn't start because the other player has a different version, beta6 goes back to the room by itself and says why.
-- The server already stored the version number of each match. It now stores one for each player too. In beta6 these are always the same
-  number.
+- The server already stored the version number of each match. It now stores one for each player too. On Windows these are always the same
+  number in beta6; the Linux version has a number of its own.
 
 **For people who run a server**
 - Two read-only reports: `python -m sloppi_server.day_report` counts accounts, matches and uploads, and `log_report.py` counts errors in the

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import ipaddress
 import re
 import secrets
 import time
@@ -16,7 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from . import live
 from .config import WEB_COOKIE
-from .db import normalize_region, verify_password
+from .db import PAIR_TTL_SECONDS, clean_pair_code, normalize_region, verify_password
 from .bracket import pool_rounds, pools, set_detail
 from .replays import event_replays, my_replay_file, my_replays, replay_file
 from .startgg import StartGGError, event_slug
@@ -25,12 +26,13 @@ from .startgg_sets import BETA_MINUTES, BETA_STOCKS
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 STATIC = Path(__file__).with_name("static")
-ASSETS = {"sloppi.css": "text/css", "versus.svg": "image/svg+xml", "logo-320.webp": "image/webp",
-          "logo-1040.webp": "image/webp", "favicon-32.png": "image/png", "icon-256.png": "image/png"}
+ASSETS = {"sloppi.css": "text/css", "versus.svg": "image/svg+xml", "wall.svg": "image/svg+xml", "logo-320.webp": "image/webp",
+          "logo-1040.webp": "image/webp", "favicon-32.png": "image/png", "icon-256.png": "image/png",
+          "jost-latin.woff2": "font/woff2", "jost-OFL.txt": "text/plain; charset=utf-8"}
 CSS_VERSION = int((STATIC / "sloppi.css").stat().st_mtime)  # busts the hour-long cache when the stylesheet changes
 HEADERS = {
     **OAUTH_HEADERS,
-    "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
                                "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
 }
@@ -78,7 +80,7 @@ def page(title, content, user=None, status=200):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(title)} · Sloppi64</title><link rel="stylesheet" href="/static/sloppi.css?v={CSS_VERSION}">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
-<link rel="apple-touch-icon" href="/static/icon-256.png"><meta name="theme-color" content="#1b1919"></head>
+<link rel="apple-touch-icon" href="/static/icon-256.png"><meta name="theme-color" content="#071124"></head>
 <body><header><nav aria-label="Main">
 <a class="logo" href="/"><img src="/static/logo-320.webp" width="160" height="77" alt="Sloppi64 home"></a>
 <a href="/leaderboard">Leaderboard</a><a href="/to">Tournament desk</a>{account}
@@ -92,7 +94,8 @@ def not_found_page(user=None):
 
 
 ROM_NOTE = ("You need your own ROM: the original Super Smash Bros. for the N64 (US version) or Smash Remix 2.0.1. The download "
-            "includes no game files. The game asks for your ROM the first time it runs.")
+            "includes no game files. The game asks for your ROM the first time it runs. With the original one it also needs the Smash "
+            "Remix team's patch, and offers to download it from their page on GitHub (63 MB).")
 
 
 def beta_page(user, contact=""):
@@ -109,7 +112,8 @@ def beta_page(user, contact=""):
                '<a class="button secondary" href="/register">Create account</a>')
     faq = (
         ("What do I need?", "A Windows 10 or 11 PC, a controller, and your own ROM: the original Super Smash Bros. for the N64 "
-         "(US version) or Smash Remix 2.0.1. The download includes no game files. Plug the controller in before you start the game."),
+         "(US version) or Smash Remix 2.0.1. The download includes no game files. Plug the controller in before you start the game. "
+         'There is also an <a href="https://github.com/james3927/Sloppi64/releases/tag/beta6-linux">experimental Linux version</a>.'),
         ("How do I get the game?", f'Download the newest zip from <a href="{RELEASES}">our releases page on GitHub</a> and '
          "unzip it anywhere."),
         ("Windows says it is an unknown app.", "Choose More info, then Run anyway. The beta build is not signed yet."),
@@ -126,7 +130,8 @@ def beta_page(user, contact=""):
          'Ranked Quick Play games count. Each region has its own rating, so the <a href="/leaderboard">leaderboard</a> '
          "has Global, US and AU tabs. The leaderboard may be reset during the beta."),
         ("Where are my replays?",
-         'Replays are uploaded only if you turn on <strong>Replay uploads</strong> in <a href="/account">My account</a> '
+         'The game keeps your last 200 online matches on your PC: pick REPLAYS in the online menu to watch them in your browser. '
+         'They are uploaded only if you turn on <strong>Replay uploads</strong> in <a href="/account">My account</a> '
          'or in the game\'s OPTIONS. Your Quick Play, Friend Code and tournament matches then show up under <a href="/matches">My matches</a>. '
          "Rematches on the character select and matches in ROOMS or by Direct IP are not uploaded. Uploads are deleted after 30 days."),
         ("Can I run a tournament?",
@@ -165,17 +170,33 @@ def notice(message, *, error=False):
     return f'<p role="{role}">{escape(message)}</p>'
 
 
-def auth_form(csrf, *, register=False, organizer=False, pair=False, error="", status=200, name="", next_url=""):
+def network(ip):
+    """What tells one home or venue from another: an IPv4 address, or the first half of an IPv6 one."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    address = getattr(address, "ipv4_mapped", None) or address
+    return str(address) if address.version == 4 else str(ipaddress.ip_network((address, 64), strict=False))
+
+
+def pair_url(code):
+    return f"/pair?code={code}" if code else "/pair"
+
+
+def auth_form(csrf, *, register=False, organizer=False, pair=False, error="", status=200, name="", next_url="", code=""):
     title = "Create account" if register else "Sign in"
     if organizer:
         intro = '<p class="kicker">Tournament desk</p><p>Sign in to manage events under My imports.</p>'
     elif pair:
-        intro = ('<p class="kicker">Sign in your game</p><p>Sign in or create an account, then enter the code '
-                 'Sloppi64 shows.</p>')
+        intro = ('<p class="kicker">Sign in your game</p><p>Sign in or create an account, then '
+                 f'{"confirm" if code else "enter"} the code Sloppi64 shows.</p>')
     else:
         intro = '<p class="kicker">Player account</p>'
     next_url = "/to" if organizer else "/pair" if pair else next_url if next_url in RETURN_TO else ""
+    code = clean_pair_code(code) if next_url == "/pair" else ""  # only a code goes along, nothing else from the address
     query = f"?next={next_url}" if next_url else ""
+    query += f"&amp;code={code}" if code else ""
     if register:
         field = f"""<label>Player tag<input name="tag" value="{escape(name)}" autocomplete="username"
             minlength="2" maxlength="8" pattern="[A-Za-z0-9]{{2,8}}" required></label>
@@ -187,6 +208,7 @@ def auth_form(csrf, *, register=False, organizer=False, pair=False, error="", st
             <small>If someone shares your tag, enter the full friend code.</small>"""
         alternate = f'New player? <a href="/register{query}">Create account</a>'
     next_to = f'<input type="hidden" name="next" value="{next_url}">' if next_url else ""
+    next_to += f'<input type="hidden" name="code" value="{code}">' if code else ""
     return page(title, f"""<section class="panel auth">{intro}<h1>{title}</h1>{notice(error, error=True)}
         <form method="post" action="/{'register' if register else 'login'}">{csrf}{next_to}{field}
         <label>Password<input type="password" name="password" required maxlength="128"
@@ -230,6 +252,38 @@ def recover_form(csrf, *, error="", status=200, name=""):
         <p>No recovery code? Ask an admin on the Sloppi Discord.</p></section>""", status=status)
 
 
+# The front page's menu, like the game's Mode Select. The icons are our own drawings.
+MODES = (
+    ("/beta", "Get the game", '<path d="M50 24v32M37 45l13 13 13-13M28 64v10h44V64"/>'),
+    ("/leaderboard", "Leaderboard", '<path d="M36 26h28v18q0 14-14 14t-14-14zM36 31H25q0 16 13 17M64 31h11q0 16-13 17M50 58v11M37 75h26v-6H37z"/>'),
+    ("/to", "Tournaments", '<path d="M24 30h18v16H24M24 62h18v16H24M42 38h14v32H42M56 54h20"/>'),
+    ("/live", "Live matches", '<circle cx="50" cy="50" r="8"/><path d="M36 36q-12 14 0 28M64 36q12 14 0 28M27 27q-20 23 0 46M73 27q20 23 0 46"/>'),
+)
+MENU = '<ul class="modes">' + "".join(
+    f'<li><a href="{href}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" stroke-width="5"/>{icon}</svg>{name}</a></li>'
+    for href, name, icon in MODES) + "</ul>"
+
+# What is planned, and how far Smash Remix in C is (counted for beta6; the numbers in README.md are the same).
+COMING_SOON = """<section class="panel soon"><h2>Coming soon</h2><p>Plans, not promises: things move when testing says so.</p>
+    <div class="columns"><div><h3>Next big release: beta7</h3><ul>
+    <li><strong>More of Smash Remix in C</strong> inside Sloppi64, once its tests are passed.</li>
+    <li><strong>Smoother match-ups.</strong> Clearer reasons when a match can't start or ends early, and better handling of slow connections.</li></ul>
+    <p>Small repairs from your reports come in between, in small updates.</p>
+    <h3>Other systems</h3><ul>
+    <li><strong>Linux:</strong> a first experimental version is out.
+    <a href="https://github.com/james3927/Sloppi64/releases/tag/beta6-linux">Try it</a> and tell us how it goes.</li>
+    <li><strong>Android:</strong> we are looking into whether it can work. If it does, it is further away.</li></ul></div>
+    <div><h3>Smash Remix, rewritten in C</h3>
+    <p>We are rewriting the code that Smash Remix 2.0.1 adds or changes in C that people can read, and testing that it plays the same.</p>
+    <label>Written: all 2,687 routines<progress value="2687" max="2687"></progress></label>
+    <label>Checked against the original, no known faults left: 2,627 of 2,687<progress value="2627" max="2687"></progress></label>
+    <label>Also built into Sloppi64 and tested there: 1,203 of 2,687<progress value="1203" max="2687"></progress></label>
+    <p>The rest of Smash Remix is in the game too, through BattleShip-Remix's own code. We are replacing it step by step.</p>
+    <ul><li><strong>Now:</strong> the last round of tests is still running.</li>
+    <li><strong>Then:</strong> more of it built into Sloppi64.</li>
+    <li><strong>After that:</strong> a first run on a real N64. So far the comparisons ran only in an emulator.</li></ul></div></div></section>"""
+
+
 def standings(rows, user):
     body = ""
     for rank, row in enumerate(rows, 1):
@@ -239,7 +293,7 @@ def standings(rows, user):
                  f'<td>{row["rating"]:.0f}</td><td>{row["wins"]}–{row["losses"]}</td></tr>')
     if not body:
         return '<p>No players on this board yet.</p>'
-    return f"""<table><thead><tr><th>#</th><th>Friend code</th><th>Rating</th><th>W–L</th>
+    return f"""<table class="standings"><thead><tr><th>#</th><th>Friend code</th><th>Rating</th><th>W–L</th>
         </tr></thead><tbody>{body}</tbody></table>"""
 
 
@@ -383,10 +437,10 @@ def replays_page(event, rows, user, player="", round_text=""):
     for r in rows:
         game = f'{escape(r["round_text"])} · {escape(r["tag1"])} vs {escape(r["tag2"])} · game {r["game_number"] or "?"}'
         when = time.strftime("%Y-%m-%d %H:%M", time.gmtime(r["created_at"]))
-        body += (f'<tr><td>{game}</td><td>{escape(r["uploader"])}</td><td>{when} UTC</td>'
-                 f'<td>{r["size_bytes"] // 1024} KB</td>'
-                 f'<td><a href="/to/replays/{escape(r["upload_id"])}" download>Download</a></td></tr>')
-    table = (f"""<table><thead><tr><th>Game</th><th>Uploaded by</th><th>When</th><th>Size</th><th></th></tr></thead>
+        body += (f'<tr><td class="game">{game}</td><td class="winner"><span class="label">by </span>{escape(r["uploader"])}</td>'
+                 f'<td class="stage">{when} UTC</td><td class="state">{r["size_bytes"] // 1024} KB</td>'
+                 f'<td class="files"><a href="/to/replays/{escape(r["upload_id"])}" download>Download</a></td></tr>')
+    table = (f"""<table class="games"><thead><tr><th>Game</th><th>Uploaded by</th><th>When</th><th>Size</th><th></th></tr></thead>
         <tbody>{body}</tbody></table>""" if rows else "<p>No replays match. Players upload replays only if they opt in.</p>")
     return page("Replays", f"""<h1>Replays · {escape(event["name"])}</h1>
         <p><a href="/to">Back to the tournament desk</a></p>
@@ -613,17 +667,19 @@ def install_web(app: FastAPI):
     async def home(request: Request):
         user = viewer(request)
         action = ('<a class="button" href="/account">My account</a>' if user else
-                  '<a class="button" href="/beta">Get the game</a><a href="/register">Create account</a>')
+                  '<a class="button" href="/beta">Get the game</a>'
+                  '<a class="button secondary" href="/register">Create account</a>')
         message = "Account deleted." if request.query_params.get("deleted") == "1" else ""
         return page("Home", f"""{notice(message)}
             <section class="hero"><div>
             <p class="kicker live">{len(hub.online)} online &nbsp; / &nbsp; {hub.queued_players} in queue</p>
-            <h1>Find your<br><em>next rival.</em></h1>
+            <h1>Find your<br><em>next rival</em></h1>
             <p>Play Sloppi64 online with a friend code, jump into Quick Play or compete in a start.gg bracket.</p>
             <div class="actions">{action}</div></div>
-            <img class="brand" src="/static/logo-1040.webp" width="520" height="251" alt="Sloppi64"></section>
+            {MENU}</section>
             <section class="panel"><div class="row"><h2>Top players</h2><a href="/leaderboard">Full leaderboard →</a></div>
-            {standings(db.get_leaderboard(limit=5), user)}</section>""", user)
+            {standings(db.get_leaderboard(limit=5), user)}</section>
+            {COMING_SOON}""", user)
 
     @app.get("/leaderboard", response_class=HTMLResponse)
     async def leaderboard_html(request: Request, mode: str = "ranked", region: str = "global"):
@@ -659,8 +715,10 @@ def install_web(app: FastAPI):
         if viewer(request):
             return RedirectResponse("/account", status_code=303)
         back = request.query_params.get("next", "")
+        game = request.query_params.get("code", "")
         ended = "You were signed out, so nothing was changed. Sign in and do it again." if request.query_params.get("ended") == "1" else ""
-        return guest_form(request, register=request.url.path == "/register", pair=back == "/pair", next_url=back, error=ended)
+        return guest_form(request, register=request.url.path == "/register", pair=back == "/pair", next_url=back, error=ended,
+                          code=game)
 
     @router.post("/register")
     async def register(request: Request, form=Depends(checked_form)):
@@ -668,9 +726,10 @@ def install_web(app: FastAPI):
         back = form.get("next", "")
         back = back if back in RETURN_TO else ""
         pair = back == "/pair"
+        game = clean_pair_code(form.get("code", "")) if pair else ""
         signups = app.state.signups
         if signups is not None and not signups.allow(request.client.host if request.client else ""):
-            return guest_form(request, register=True, pair=pair, name=tag[:8], next_url=back,
+            return guest_form(request, register=True, pair=pair, name=tag[:8], next_url=back, code=game,
                               error="Too many sign-ups. Try again in a minute.", status=429)
         try:
             if len(tag) > 8 or len(password) > 128:
@@ -680,9 +739,9 @@ def install_web(app: FastAPI):
             user = await asyncio.to_thread(db.create_user, tag, password)
         except ValueError as exc:
             return guest_form(request, register=True, pair=pair, name=tag[:8], next_url=back, error=str(exc),
-                              status=400)
+                              status=400, code=game)
         code = await asyncio.to_thread(db.new_recovery_code, user["id"])
-        return signed_in_page(request, user["id"], recovery_page(user, code, back or "/account"))
+        return signed_in_page(request, user["id"], recovery_page(user, code, pair_url(game) if pair else back or "/account"))
 
     @router.get("/recover")
     async def recover_get(request: Request):
@@ -723,21 +782,33 @@ def install_web(app: FastAPI):
         back = form.get("next", "")
         back = back if back in RETURN_TO else ""
         organizer, pair = back == "/to", back == "/pair"
+        game = clean_pair_code(form.get("code", "")) if pair else ""
         uid, status = await check_password(request, code, password)
         if status == 429:
-            return guest_form(request, organizer=organizer, pair=pair, next_url=back,
+            return guest_form(request, organizer=organizer, pair=pair, next_url=back, code=game,
                               error="Too many attempts. Try again in a minute.", status=429)
         if not uid:
-            return guest_form(request, organizer=organizer, pair=pair, name=code[:12], next_url=back,
+            return guest_form(request, organizer=organizer, pair=pair, name=code[:12], next_url=back, code=game,
                               error="Invalid friend code or password.", status=401)
-        return sign_in(request, uid, back or "/account")
+        return sign_in(request, uid, pair_url(game) if pair else back or "/account")
 
-    def pair_page(request, user, message="", status=200, *, done=False, code=""):
+    wrong = {}  # user id -> (wrong game codes in a row, when the first was)
+
+    def pair_page(request, user, message="", status=200, *, done=False, code="", linked=False, hint=False):
         if done:
             body = f"""<p class="kicker">Sign in your game</p><h1>Game signed in</h1>
                 <p>Sloppi64 is now signed in as <strong>{escape(user["friend_code"])}</strong>. You can close this page.</p>"""
         else:
-            body = f"""<p class="kicker">Sign in your game</p><h1>Enter your game code</h1>{notice(message, error=status >= 400)}
+            # A link can put a code in the box; only the person who sees it on their own screen should press the button.
+            title = "Check your game code" if linked else "Enter your game code"
+            check = ("<p>This code came with the link. Press the button only if your own game is showing exactly this "
+                     "code now. If somebody sent you the link, close this page: the button would let their game use your "
+                     "account.</p>") if linked else ""
+            if hint:
+                check += ("<p>Compare it with your game's screen one character at a time. These codes never have 0, O, Q, "
+                          "1, I, L, 2, Z, 5, S, 6, G, 8, B, U or V in them. If your game says the code expired, press A "
+                          "there for a new one.</p>")
+            body = f"""<p class="kicker">Sign in your game</p><h1>{title}</h1>{notice(message, error=status >= 400)}{check}
                 <form method="post" action="/pair">{csrf_field(session(request))}
                 <label>Code shown in Sloppi64<input name="code" value="{escape(code[:9])}" placeholder="ABC-DEF"
                     maxlength="9" autocomplete="off" autocapitalize="characters" required></label>
@@ -750,9 +821,14 @@ def install_web(app: FastAPI):
     @router.get("/PAIR")
     async def pair(request: Request):
         user = viewer(request)
+        code = clean_pair_code(request.query_params.get("code", ""))
         if not user:
-            return RedirectResponse("/login?next=/pair", status_code=303, headers=HEADERS)
-        return pair_page(request, user, code=request.query_params.get("code", ""))
+            return RedirectResponse("/login?next=/pair" + (f"&code={code}" if code else ""), status_code=303, headers=HEADERS)
+        # A code from the address is filled in only for somebody on the same network as the game that asked for it, as
+        # when the game opens this page itself. A link from a stranger elsewhere fills in nothing.
+        asked = app.state.pair_from.get(code.replace("-", ""))
+        here = bool(asked and asked[0] == network(request.client.host if request.client else ""))
+        return pair_page(request, user, code=code if here else "", linked=here)
 
     @router.post("/pair")
     async def pair_submit(request: Request, user=Depends(signed_in), form=Depends(checked_form)):
@@ -760,8 +836,14 @@ def install_web(app: FastAPI):
         if not attempts.allow(request.client.host if request.client else "", "pair:" + user["id"]):
             return pair_page(request, user, "Too many attempts. Try again in a minute.", 429, code=code)
         if not await asyncio.to_thread(db.approve_pairing, code, user["id"]):
+            now = time.monotonic()
+            for uid in [u for u, (_, since) in wrong.items() if now - since > PAIR_TTL_SECONDS]:
+                del wrong[uid]
+            count, since = wrong.get(user["id"], (0, now))
+            wrong[user["id"]] = (count + 1, since)
             return pair_page(request, user, "That code is wrong or has expired. Check the game for a new one.", 400,
-                             code=code)
+                             code=code, hint=count >= 1)
+        wrong.pop(user["id"], None)
         return pair_page(request, user, done=True)
 
     @router.post("/logout")

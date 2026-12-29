@@ -1,4 +1,5 @@
 """Quick Play and Friend Code over the public WebSocket and HTTP endpoints."""
+import sqlite3
 from contextlib import ExitStack
 
 import pytest
@@ -207,6 +208,30 @@ def test_two_who_passed_on_a_slow_connection_meet_again_when_the_time_is_over_an
         hub.apart = {couple: 0.0 for couple in hub.apart}  # ten minutes later, and nobody else has searched
         paired(client, a, b, "ranked", 6)
         assert client.get("/health").json()["queued_players"] == 0
+
+
+def test_two_whose_pairing_fails_are_told_and_can_search_again(client, monkeypatch):
+    hub, create = client.app.state.hub, client.app.state.db.create_match
+    with ExitStack() as stack:
+        a, _, _ = connect(stack, client, "FAILA")
+        b, _, _ = connect(stack, client, "FAILB")
+        hub.keep_apart(*list(hub.online))
+        wait(a, ranked=True)
+        b.send_json(dict(type="queue_join", ranked=True))
+        assert b.receive_json() == {"type": "queued", "position": 2}
+
+        def broken(*args, **kwargs):
+            raise sqlite3.OperationalError("database is locked")
+
+        monkeypatch.setattr(client.app.state.db, "create_match", broken)
+        hub.apart = {couple: 0.0 for couple in hub.apart}  # the server pairs them by itself, and can't
+        for ws in (a, b):
+            assert ws.receive_json() == {"type": "error", "message": "Something went wrong on the server. Please search again."}
+        assert client.get("/health").json()["queued_players"] == 0
+        monkeypatch.setattr(client.app.state.db, "create_match", create)
+        wait(a, ranked=True)
+        b.send_json(dict(type="queue_join", ranked=True))
+        paired(client, a, b, "ranked", 6)
 
 
 def test_two_who_passed_on_a_slow_connection_are_not_paired_again_straight_away(client):

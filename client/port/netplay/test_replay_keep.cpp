@@ -7,6 +7,11 @@
 #include <random>
 #include <set>
 
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace fs = std::filesystem;
 using netplay::keep::Limits;
 using netplay::keep::Save;
@@ -99,26 +104,50 @@ static void AStrangeList() {
     const fs::path outside = folder.parent_path() / "replay_2026-12-26-120000.slrp";
     Write(outside, "aaaa");
     Write(folder / "sloppi_auth.json", "aaaa");
-    fs::create_directories(folder / "replay_2026-12-26-130000.slrp");
+    // Not the day of kNoon: the game names its files by local time, so in some time zone a match would have the same name.
+    fs::create_directories(folder / "replay_2020-01-01-130000.slrp");
     std::ofstream list(folder / "kept.txt", std::ios::app | std::ios::binary);
     const std::string sum = Read(folder / "kept.txt").substr(Read(folder / "kept.txt").rfind(' ') + 1, 16);
-    for (const std::string name : {"../replay_2026-12-26-120000.slrp", "sloppi_auth.json", "replay_2026-12-26-130000.slrp", "replay_/../../x.slrp", "replay_"})
+    for (const std::string name : {"../replay_2026-12-26-120000.slrp", "sloppi_auth.json", "replay_2020-01-01-130000.slrp", "replay_/../../x.slrp", "replay_"})
         list << name << " 4 " << sum << "\n";
     list << "\n\n4\nreplay_2026-12-26-120000.slrp\n" << std::string(5000, 'x') << "\n";
     list.close();
     std::error_code ec;
 #ifndef _WIN32
-    fs::create_symlink(outside, folder / "replay_2026-12-26-140000.slrp", ec);
-    std::ofstream(folder / "kept.txt", std::ios::app | std::ios::binary) << "replay_2026-12-26-140000.slrp 4 " << sum << "\n";
+    fs::create_symlink(outside, folder / "replay_2020-01-01-140000.slrp", ec);
+    std::ofstream(folder / "kept.txt", std::ios::app | std::ios::binary) << "replay_2020-01-01-140000.slrp 4 " << sum << "\n";
 #endif
     const auto b = Save(folder, "bbbb", kNoon + 1, one), c = Save(folder, "cccc", kNoon + 2, one);
-    Expect(Read(outside) == "aaaa" && Read(folder / "sloppi_auth.json") == "aaaa" && fs::is_directory(folder / "replay_2026-12-26-130000.slrp"), "the list led to another file");
+    Expect(Read(outside) == "aaaa" && Read(folder / "sloppi_auth.json") == "aaaa" && fs::is_directory(folder / "replay_2020-01-01-130000.slrp"), "the list led to another file");
 #ifndef _WIN32
-    Expect(fs::is_symlink(folder / "replay_2026-12-26-140000.slrp"), "a link went");
+    Expect(fs::is_symlink(folder / "replay_2020-01-01-140000.slrp"), "a link went");
 #endif
     Expect(!fs::exists(b) && Read(c) == "cccc", "the limit doesn't hold after a strange list");
     const std::string now = Read(folder / "kept.txt");
     Expect(now.find("..") == std::string::npos && now.find("sloppi_auth") == std::string::npos && now.size() < 400, "strange lines stay");
+}
+
+// Another program holds an old replay just when it should go: it stays in the list, and goes later.
+static void HeldByAnother() {
+    const auto folder = Empty();
+    const Limits one{1, 1000000};
+    const auto a = Save(folder, "aaaa", kNoon, one);
+#ifdef _WIN32
+    const HANDLE held = CreateFileW(a.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Expect(held != INVALID_HANDLE_VALUE, "the test can't hold the file");
+#else
+    fs::permissions(a, fs::perms::none);
+    if (std::ifstream(a).is_open()) return; // root reads everything
+#endif
+    const auto b = Save(folder, "bbbb", kNoon + 1, one);
+    Expect(fs::exists(a) && fs::exists(b), "a file that is held, or the newest, went");
+#ifdef _WIN32
+    CloseHandle(held);
+#else
+    fs::permissions(a, fs::perms::owner_all);
+#endif
+    const auto c = Save(folder, "cccc", kNoon + 2, one);
+    Expect(!fs::exists(a) && !fs::exists(b) && Read(c) == "cccc", "a file that was held once stays for ever");
 }
 
 int main() {
@@ -129,6 +158,7 @@ int main() {
     OldestGo();
     PlayersFiles();
     AStrangeList();
+    HeldByAnother();
     std::error_code ec;
     fs::remove_all(base, ec);
     if (!failures) std::printf("replay keep tests passed\n");

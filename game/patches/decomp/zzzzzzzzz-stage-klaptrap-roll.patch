@@ -1,0 +1,11 @@
+--- a/src/it/itremix/itremixklaptrap.c
++++ b/src/it/itremix/itremixklaptrap.c
+@@ -21,7 +21,7 @@
+ #define ITREMIX_KLAPTRAP_RESPAWN_WAIT 484 /* asm slti 0x1E4: frames before the first roll */
+ #define ITREMIX_KLAPTRAP_RESPAWN_FORCED 600 /* asm 0x258: timer value that forces a spawn */
+ #define ITREMIX_KLAPTRAP_RESPAWN_ROLLS 160 /* asm Global.get_random_int_(0xA0) */
+-#define ITREMIX_KLAPTRAP_RESPAWN_ROLL_HIT 50 /* asm 0x50: roll that spawns the KlapTrap */
++#define ITREMIX_KLAPTRAP_RESPAWN_ROLL_HIT 80 /* asm 0x50: roll that spawns the KlapTrap */
+ #define ITREMIX_KLAPTRAP_HITBOX_DAMAGE 20 /* asm 0x14 */
+ #define ITREMIX_KLAPTRAP_HITBOX_ANGLE 0x270 /* asm spike angle */
+ #define ITREMIX_KLAPTRAP_HITBOX_ELEMENT 0x3 /* asm slash effect id */

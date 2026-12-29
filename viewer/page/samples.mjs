@@ -1,4 +1,4 @@
-// Made-up matches for the made-up engine, until the page plays real replay files.
+// Made-up matches for the made-up engine. The page shows them only when there is no game behind it.
 import { makeMatch, createEngine } from '../engine/made-up.mjs';
 const cut = (m, a, b) => m.inputs.map(p => p.slice(a, b));
 async function whole(seed) {

@@ -42,6 +42,9 @@ class Netcode(BaseModel):
     desyncs: Counter
     ping_avg: Average | None = None
     ping_max: Counter | None = None
+    # From beta6.1 on, per side: the frames this PC itself managed per second, and how far it was ahead of the other (negative: behind).
+    own_fps: Average | None = None
+    ahead_avg: Annotated[float, Field(ge=-64, le=64)] | None = None
     sim_sent: Counter
     sim_dropped: Counter
     checkpoint_frame: Counter

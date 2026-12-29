@@ -491,7 +491,7 @@ std::string CleanWith(std::string_view text, const Prepared &secrets) {
 //   @  a match id        0b0f4c1e-1111-4222-8333-944445555666, and .g2 for a rematch
 //   {a|b}  one of these words
 // A line with a name, an address, a path or any other text has no place here. Every format here is written by the game's netcode
-// (netplay_gekko.cpp, rmgk_core_shim.cpp, sloppi_client.cpp and the patches to the game's own files).
+// (netplay_gekko.cpp, rmgk_core_shim.cpp, sloppi_client.cpp, sloppi_adapter.cpp and the patches to the game's own files).
 constexpr const char *kFormats[] = {
     "SSB64 NetGekko: H # in=% full=% rng=% bat=% ft=% it=% wp=% gr=% om=% inp=% jt=% cam=% var=% tr=# tp=# gs=#",
     "SSB64 NetGekko: VS session start local_player=# tick=#",

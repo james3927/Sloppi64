@@ -370,7 +370,7 @@ new file mode 100644
 index 0000000..1ddff88
 --- /dev/null
 +++ b/decomp/src/sys/viewer.c
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,182 @@
 +/* Replay page: places in a match, and what the page reads of it. Only a build with SLOPPI_VIEWER has this; see port/viewer_control.cpp.
 + *
 + * The page calls these while the program sleeps between two frames, so no part of the game is in the middle of anything. */
@@ -390,6 +390,9 @@ index 0000000..1ddff88
 +/* Ebisumaru's food depends on the sound clock, unless the match was online (mnRemixRandomIntSafe). Rollbacks leave that clock alone. */
 +static u32 sSYNetViewerPlaceTic[SYNETRB_KEPT];
 +extern s32 dSYAudioCurrentTic;
++/* port/remix/remix_hud_text.cpp: which text layer draws which label, for the music title. Drawing only, so rollbacks leave it alone. */
++extern void remix_hud_layers_keep(s32 place);
++extern void remix_hud_layers_back(s32 place);
 +
 +/* From the forced-rollback driver at the top of every tick: the match has begun. */
 +void syNetViewerStarted(void)
@@ -480,6 +483,7 @@ index 0000000..1ddff88
 +	}
 +	sSYNetViewerPlaceTick[place] = (s32)syNetInputGetTick();
 +	sSYNetViewerPlaceTic[place] = (u32)dSYAudioCurrentTic;
++	remix_hud_layers_keep(place);
 +	return syNetRollbackKeep(place);
 +}
 +
@@ -491,6 +495,7 @@ index 0000000..1ddff88
 +		return -1;
 +	}
 +	dSYAudioCurrentTic = (s32)sSYNetViewerPlaceTic[place];
++	remix_hud_layers_back(place);
 +	rb_audio_oneshot_rollback((u32)sSYNetViewerPlaceTick[place]);
 +	g_rb_resim = TRUE; /* sounds from after this place stop with the next picture, also when no silent frame lies between */
 +	return sSYNetViewerPlaceTick[place];
@@ -1154,7 +1159,7 @@ new file mode 100644
 index 0000000..76fde2c
 --- /dev/null
 +++ b/port/coroutine_emscripten.cpp
-@@ -0,0 +1,303 @@
+@@ -0,0 +1,354 @@
 +/**
 + * coroutine_emscripten.cpp — Emscripten Fiber (Asyncify) coroutine backend.
 + *
@@ -1203,6 +1208,7 @@ index 0000000..76fde2c
 +	PortCoroutine *next;
 +	int is_kept;
 +	int is_back;
++	int is_over; /* the match no longer has it: only a kept place can bring it back */
 +};
 +
 +/* The fiber representing the main thread's original context. */
@@ -1312,7 +1318,8 @@ index 0000000..76fde2c
 +		abort();
 +	}
 +	if (co->is_kept) {
-+		return; /* a jump can bring it back, so its memory stays; it runs no more, because nobody resumes it */
++		co->is_over = 1; /* a jump can bring it back, so its memory stays until no place holds it; nobody resumes it before that */
++		return;
 +	}
 +	for (PortCoroutine **at = &sGameThreads; *at != NULL; at = &(*at)->next) {
 +		if (*at == co) {
@@ -1340,7 +1347,11 @@ index 0000000..76fde2c
 +
 +struct KeptThreads {
 +	size_t count, size;
++	KeptThreads *next;
 +};
++
++/* Every place that holds threads. */
++static KeptThreads *sPlaces = NULL;
 +
 +static char *stack_from(const PortCoroutine *co) { return (char *)co->fiber.stack_ptr; }
 +static size_t stack_used(const PortCoroutine *co) { return (size_t)((char *)co->fiber.stack_base - stack_from(co)); }
@@ -1352,12 +1363,51 @@ index 0000000..76fde2c
 +	sGameThreads = co;
 +}
 +
++static bool is_held(const PortCoroutine *co)
++{
++	for (const KeptThreads *all = sPlaces; all != NULL; all = all->next) {
++		const char *from = (const char *)(all + 1);
++
++		for (size_t i = 0; i < all->count; i++) {
++			KeptThread one;
++
++			memcpy(&one, from, sizeof(one));
++			if (one.co == co) {
++				return true;
++			}
++			from += sizeof(one) + one.c_size + one.asyncify_size;
++		}
++	}
++	return false;
++}
++
++/* Threads that are over and that no place holds any more. Without this every jump to before GO would leave some behind for good. */
++static void free_the_forgotten(void)
++{
++	for (PortCoroutine *co = sGameThreads, *next; co != NULL; co = next) {
++		next = co->next;
++		if (co->is_over && !is_held(co)) {
++			co->is_kept = 0;
++			port_coroutine_destroy(co);
++		}
++	}
++}
++
 +extern "C" void *port_coroutine_keep(void *old)
 +{
 +	size_t size = sizeof(KeptThreads), count = 0;
 +
++	for (KeptThreads **at = &sPlaces; *at != NULL; at = &(*at)->next) {
++		if (*at == old) {
++			*at = (*at)->next;
++			break;
++		}
++	}
 +	free(old);
 +	for (PortCoroutine *co = sGameThreads; co != NULL; co = co->next) {
++		if (co->is_over) {
++			continue;
++		}
 +		size += sizeof(KeptThread) + stack_used(co) + unwound(co);
 +		count++;
 +	}
@@ -1371,6 +1421,9 @@ index 0000000..76fde2c
 +	for (PortCoroutine *co = sGameThreads; co != NULL; co = co->next) {
 +		KeptThread one;
 +
++		if (co->is_over) {
++			continue;
++		}
 +		co->is_kept = 1;
 +		one.co = co;
 +		one.c_size = stack_used(co);
@@ -1381,6 +1434,9 @@ index 0000000..76fde2c
 +		memcpy(to + sizeof(one) + one.c_size, co->asyncify_stack, one.asyncify_size);
 +		to += sizeof(one) + one.c_size + one.asyncify_size;
 +	}
++	all->next = sPlaces;
++	sPlaces = all;
++	free_the_forgotten();
 +	return all;
 +}
 +
@@ -1402,10 +1458,10 @@ index 0000000..76fde2c
 +		one.co->is_back = 1;
 +		from += sizeof(one) + one.c_size + one.asyncify_size;
 +	}
-+	/* Threads that began after this place: the match no longer knows them. */
++	/* The others began after this place or had ended before it: the match no longer knows them. */
 +	for (PortCoroutine *co = sGameThreads, *next; co != NULL; co = next) {
 +		next = co->next;
-+		if (co->is_back || co->is_kept) {
++		if (co->is_back) {
 +			co->is_back = 0;
 +		} else {
 +			port_coroutine_destroy(co);
@@ -1769,6 +1825,30 @@ index 42a7edc..07883b8 100644
  #endif
 +
 +#endif /* __EMSCRIPTEN__ */
+diff --git a/port/remix/remix_hud_text.cpp b/port/remix/remix_hud_text.cpp
+--- a/port/remix/remix_hud_text.cpp
++++ b/port/remix/remix_hud_text.cpp
+@@ -195,6 +195,20 @@
+     remix_hud_routes_clear(&sRoutes);
+ }
+ 
++#ifdef SLOPPI_VIEWER
++/* Replay page (decomp/src/sys/viewer.c): a jump back also brings back which layers were open and what each one draws. Otherwise a layer that the
++ * match opens again gets no slots, and its text is not drawn. */
++static RemixHudRoutes sKeptRoutes[256]; /* SYNETRB_KEPT */
++
++extern "C" void remix_hud_layers_keep(int32_t place) {
++    sKeptRoutes[place] = sRoutes;
++}
++
++extern "C" void remix_hud_layers_back(int32_t place) {
++    sRoutes = sKeptRoutes[place];
++}
++#endif
++
+ extern "C" int remix_hud_layer_open(void) {
+     if (!RemixFont::EnsureMetrics()) {
+         spdlog::warn("remix_hud_layer: Remix RAM image has no glyph widths; the text is not drawn");
 diff --git a/port/srd_rom_layout.h b/port/srd_rom_layout.h
 index f20fd4f..abd7498 100644
 --- a/port/srd_rom_layout.h

@@ -1,7 +1,10 @@
 // node --test viewer/test/test_logic.mjs       (the page's thinking, without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { readScan, findMoments, about, matchNumbers, clock } from '../page/match.mjs';
 import { fromMadeUp, padAt, word, history, inputNumbers } from '../page/inputs.mjs';
 import { OFF, SETS, toolsFor, toggle, clean, same, search, toViews } from '../page/tools.mjs';
@@ -95,4 +98,9 @@ test('the server gives out the page and nothing else', async () => {
     for (const p of ['/serve.mjs', '/page/../serve.mjs', '/page/..%2fserve.mjs', '/engine/README.md', '/page/nothing.mjs', '/../../README.md']) assert.equal(await ask(p), 404, p);
     assert.equal(await ask('/page/index.html', 'evil.example'), 403, 'another name for this computer'); assert.equal(await ask('/page/index.html', undefined, 'POST'), 404);
   } finally { s.close(); }
+});
+test('a replay folder that is deleted meanwhile does not stop the server', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sloppi-replays-')); writeFileSync(join(folder, 'replay_2020-01-01-000000.slrp'), 'x');
+  const s = await serve(0, { replays: folder }), list = async () => (await fetch(new URL('/replays.json', s.url))).json();
+  try { assert.equal((await list()).length, 1); rmSync(folder, { recursive: true }); assert.deepEqual(await list(), []); } finally { s.close(); }
 });

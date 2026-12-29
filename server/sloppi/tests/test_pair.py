@@ -14,7 +14,7 @@ def start(client):
     body = r.json()
     assert body["verify_url"].endswith("/pair") and body["interval"] == 3 and body["expires_in"] == 600
     code = body["user_code"]
-    assert len(code) == 7 and code[3] == "-" and not set(code) & set("01OIL")
+    assert len(code) == 7 and code[3] == "-" and not set(code) & set("0OQ1IL2Z5S6G8BUV")
     return body["device_code"], code
 
 
@@ -64,6 +64,65 @@ def test_pair_expiry_unknown_and_rate_limit(server):  # noqa: F811
     assert r.status_code == 400
     statuses = [submit(client, client.get("/pair"), "/pair", code="AAA-AAA").status_code for _ in range(6)]
     assert statuses[-1] == 429
+
+
+def test_the_code_goes_along_through_sign_up_and_sign_in(server):  # noqa: F811
+    client, _ = server
+    device, code = start(client)
+    link = f"/pair?code={code}"
+    r = client.get(link + "&next=/to&x=1", follow_redirects=False)
+    assert r.headers["location"] == f"/login?next=/pair&code={code}"  # the code, and nothing else of the address
+    for door in ("/login", "/register"):
+        page = client.get(f"{door}?next=/pair&code={code}")
+        assert f'name="code" value="{code}"' in page.text and f"next=/pair&amp;code={code}" in page.text
+    page = client.get(f"/register?next=/pair&code={code}")
+    done = submit(client, page, "/register", tag="Linky", password=PASSWORD, confirm=PASSWORD, next="/pair", code=code)
+    assert f'href="{link}"' in done.text
+    page = client.get(link)
+    assert f'value="{code}"' in page.text and "This code came with the link" in page.text
+    assert poll(client, device).status_code == 428  # opening the address signs nobody in
+    assert "Game signed in" in submit(client, page, "/pair", code=code).text
+    assert poll(client, device).status_code == 200
+
+    # The same for a player who has an account already, after a wrong password too.
+    device, code = start(client)
+    client.cookies.clear()
+    page = client.get(f"/login?next=/pair&code={code}")
+    r = submit(client, page, "/login", friend_code="Linky", password="not the password", next="/pair", code=code)
+    assert f'name="code" value="{code}"' in r.text
+    r = submit(client, r, "/login", friend_code="Linky", password=PASSWORD, next="/pair", code=code)
+    assert r.headers["location"] == f"/pair?code={code}"
+
+
+def test_junk_in_place_of_a_code_is_dropped(server):  # noqa: F811
+    client, _ = server
+    for junk in ('"><b>', "ABC-DEF&next=//elsewhere", "//elsewhere", "ABCDEFG", "BBBBBB"):
+        r = client.get("/pair", params={"code": junk}, follow_redirects=False)
+        assert r.headers["location"] == "/login?next=/pair"
+        page = client.get("/login", params={"next": "/pair", "code": junk})
+        assert 'name="code"' not in page.text and "elsewhere" not in page.text
+
+
+def test_a_link_from_elsewhere_fills_in_nothing(server):  # noqa: F811
+    client, _ = server
+    _, code = start(client)
+    register(client, "Other")
+    asked = client.app.state.pair_from
+    asked[code.replace("-", "")] = ("203.0.113.9", asked[code.replace("-", "")][1])  # the game is somewhere else
+    page = client.get(f"/pair?code={code}")
+    assert code not in page.text and "came with the link" not in page.text and "Enter your game code" in page.text
+
+
+def test_two_wrong_codes_bring_a_hint(server):  # noqa: F811
+    client, _ = server
+    register(client, "Typo")
+    first = submit(client, client.get("/pair"), "/pair", code="AAA-AAA")
+    second = submit(client, client.get("/pair"), "/pair", code="AAA-AAA")
+    assert "one character at a time" not in first.text and "one character at a time" in second.text
+    _, code = start(client)
+    assert "Game signed in" in submit(client, client.get("/pair"), "/pair", code=code).text
+    again = submit(client, client.get("/pair"), "/pair", code="AAA-AAA")
+    assert "one character at a time" not in again.text
 
 
 def test_shared_game_password_refused(server):  # noqa: F811

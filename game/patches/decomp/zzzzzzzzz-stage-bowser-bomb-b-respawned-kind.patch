@@ -1,0 +1,18 @@
+--- a/src/gr/grremix/grremixbowserbombs.c
++++ b/src/gr/grremix/grremixbowserbombs.c
+@@ -28,6 +28,7 @@
+ #define GRREMIX_BOWSER_BOMBS_SPAWN_Y 512.0F
+ /* Hazards.asm 1027-1041 (add_item_) writes the bottom ECB 0xC3D00000 (-416.0F) of the bomb item, the hover height */
+ #define GRREMIX_BOWSER_BOMBS_HOVER_ECB_BOTTOM -416.0F
++#define GRREMIX_BOWSER_BOMBS_RESPAWNED_KIND 0x11A /* the asm gives it to a respawned bomb only (Hazards.asm 1380) */
+ #define GRREMIX_BOWSER_BOMBS_HEADER_FILE_ID 0x09B2 /* File.BOWSER_BOMB_HEADER: the RTTF bomb header with the Bowser hitbox */
+ 
+ typedef struct GRRemixBowserBombSlot
+@@ -145,6 +146,7 @@
+ 
+     itMainSetStatus(bomb_gobj, sGRRemixBowserBombStatusDescs, 0);
+     itGetStruct(bomb_gobj)->attack_coll.attack_state = nGMAttackStateOff;
++    itGetStruct(bomb_gobj)->kind = GRREMIX_BOWSER_BOMBS_RESPAWNED_KIND; /* Marina's absorb and enable_flash ask for it */
+ }
+ 
+ /** bowser_bomb_flash_main: blinks the bomb, then enables its hitbox and plays the landing FGM. */

@@ -1,0 +1,97 @@
+--- a/src/gr/grremix/grremixbowserbombs.c
++++ b/src/gr/grremix/grremixbowserbombs.c
+@@ -48,6 +48,8 @@
+ static GRRemixBowserBombsState sBowserBombs;
+ 
+ static sb32 grRemixBowserBombsFlashProcUpdate(GObj *item_gobj);
++static void grRemixBowserBombsRunRight(GObj *respawn_gobj);
++static void grRemixBowserBombsRunLeft(GObj *respawn_gobj);
+ 
+ /* Status 0 of the RTTF bomb (dITTaruBombStatusDescs) with the fall update replaced by the flash update, as the asm does. */
+ static ITStatusDesc sGRRemixBowserBombStatusDescs[] =
+@@ -100,8 +102,9 @@
+ }
+ 
+ /**
+- * Creates the bomb of one side (asm add_item_). The bomb keeps the RTTF fall status and its hitbox, as the two bombs of
+- * the match start do. A failed spawn retries after the respawn time.
++ * Creates the bomb of one side (asm add_item_), after the object whose run function brings the next one (asm _create_object).
++ * The order matters: objects are reused, and a hit is remembered by the bomb's object (hit_by).
++ * The bomb keeps the RTTF fall status and its hitbox, as the two bombs of the match start do. A failed spawn retries after the respawn time.
+  *
+  * @param side GRREMIX_BOWSER_BOMBS_RIGHT or the left side.
+  * @return The bomb, or NULL when the spawn failed.
+@@ -118,6 +121,8 @@
+     vel.y = 0.0F;
+     vel.z = 0.0F;
+ 
++    gcMakeGObjSPAfter(nGCCommonKindGround, (side == GRREMIX_BOWSER_BOMBS_RIGHT) ? grRemixBowserBombsRunRight : grRemixBowserBombsRunLeft,
++                      nGCCommonLinkIDGround, GOBJ_PRIORITY_DEFAULT);
+     bomb_gobj = itManagerMakeItemSetupCommon(NULL, nITKindTaruBomb, &pos, &vel, ITEM_FLAG_PARENT_GROUND);
+     if (bomb_gobj == NULL)
+     {
+@@ -173,8 +178,11 @@
+     return FALSE;
+ }
+ 
+-/** Respawn countdown of one side: a live bomb keeps the timer full, an exploded one counts down and is replaced. */
+-static void grRemixBowserBombsUpdateRespawn(s32 side)
++/**
++ * replenish_bowser_bombs_ for one side: a live bomb keeps the timer full, an exploded one counts down and is replaced. The
++ * object of the old bomb then stops running and stays, as in the asm.
++ */
++static void grRemixBowserBombsUpdateRespawn(GObj *respawn_gobj, s32 side)
+ {
+     GRRemixBowserBombSlot *slot = &sBowserBombs.slots[side];
+     GObj *bomb_gobj;
+@@ -190,6 +198,7 @@
+     {
+         return;
+     }
++    respawn_gobj->func_run = NULL;
+     bomb_gobj = grRemixBowserBombsSpawn(side);
+ 
+     if (bomb_gobj != NULL)
+@@ -198,15 +207,16 @@
+     }
+ }
+ 
+-/** replenish_bowser_bombs_: per-frame respawn process of both sides. */
+-static void grRemixBowserBombsRespawnProcUpdate(GObj *respawn_gobj)
+-{
+-    s32 side;
+-
+-    for (side = 0; side < GRREMIX_BOWSER_BOMBS_SIDES; side++)
+-    {
+-        grRemixBowserBombsUpdateRespawn(side);
+-    }
++/** Run function of the right bomb's object. */
++static void grRemixBowserBombsRunRight(GObj *respawn_gobj)
++{
++    grRemixBowserBombsUpdateRespawn(respawn_gobj, GRREMIX_BOWSER_BOMBS_RIGHT);
++}
++
++/** Run function of the left bomb's object. */
++static void grRemixBowserBombsRunLeft(GObj *respawn_gobj)
++{
++    grRemixBowserBombsUpdateRespawn(respawn_gobj, GRREMIX_BOWSER_BOMBS_RIGHT + 1);
+ }
+ 
+ /** Loads BOWSER_BOMB_HEADER as the item file of the RTTF bomb (asm add_item_ stores it at 0x801313F4). */
+@@ -221,7 +231,6 @@
+ 
+ void grRemixBowserBombsStart(void)
+ {
+-    GObj *respawn_gobj;
+     s32 side;
+     s32 player;
+ 
+@@ -239,8 +248,6 @@
+     {
+         sBowserBombs.hit_by[player] = NULL;
+     }
+-    respawn_gobj = gcMakeGObjSPAfter(nGCCommonKindGround, NULL, nGCCommonLinkIDGround, GOBJ_PRIORITY_DEFAULT);
+-    gcAddGObjProcess(respawn_gobj, grRemixBowserBombsRespawnProcUpdate, nGCProcessKindFunc, 4);
+ }
+ 
+ sb32 grRemixBowserBombsExplodeOnHit(GObj *item_gobj)

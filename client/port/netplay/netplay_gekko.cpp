@@ -805,6 +805,7 @@ void RestoreLocalCVars(); /* below, with the lobby providers */
 
 #ifdef SRD_RMGK_CORE
 extern "C" uint32_t port_netplay_build_id(void);
+extern "C" int port_get_frame_count(void); /* gameloop.cpp */
 
 static int sRmgkRollback = 0;
 
@@ -1258,6 +1259,7 @@ extern "C" void port_netplay_note_tick(uint32_t tick, uint32_t full_hash) {
         long long wait_ms = 0;
         port_rmgk_core_stats(&ping, &avg, &jitter, &ahead, &rbs, &max_rb, &desyncs, &delay, &stalls, &wait_ms);
         if (sUsingSloppiAdapter && ping > 0) netplay::telemetry::SamplePing((uint32_t)ping);
+        netplay::telemetry::SampleSpeed(ahead, port_get_frame_count());
         if (tick - sLastLoggedTick < 300 && tick != 0) return;
         sLastLoggedTick = tick;
         port_log("SSB64 Netplay: tick %u full=%08x ping=%dms avg=%.1fms jitter=%.1f ahead=%.2f delay=%d core=rmgk\n",

@@ -29,7 +29,7 @@ from .startgg_routes import install_routes
 from .startgg_sets import BracketSet, needs_to
 from .tournaments import TournamentManager
 from .udp_rendezvous import SloppiUDPProtocol, open_udp_socket
-from .web import LoginAttempts, install_web
+from .web import LoginAttempts, install_web, network
 
 
 MAX_FRIEND_CODE = 12  # TAG#NNN with a tag of at most 8 characters
@@ -57,18 +57,19 @@ class StartLimiter:
         return True
 
 
-_TOKEN_IN_URL = re.compile(r"token=[^&\s\"]+")
+_SECRET_IN_URL = re.compile(r"\b(token|code)=[^&\s\"]+")
 
 
 class _RedactTokens(logging.Filter):
-    """The game passes its access token in the WebSocket URL; keep it out of uvicorn's access log."""
+    """The game passes its access token in the WebSocket URL, and the page for signing in a game has its code in the address:
+    keep both out of uvicorn's access log."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         if record.args:
-            record.args = tuple(_TOKEN_IN_URL.sub("token=<redacted>", a) if isinstance(a, str) else a
+            record.args = tuple(_SECRET_IN_URL.sub(r"\1=<redacted>", a) if isinstance(a, str) else a
                                 for a in record.args)
         if isinstance(record.msg, str):
-            record.msg = _TOKEN_IN_URL.sub("token=<redacted>", record.msg)
+            record.msg = _SECRET_IN_URL.sub(r"\1=<redacted>", record.msg)
         return True
 
 
@@ -176,6 +177,9 @@ class QueueEntry:
     tap_jump_disabled: int = 0
     stage_id: int | None = None
     lobby: bool = False  # The game can stay in a Quick Play lobby between games.
+
+
+PAIRING_FAILED = "Something went wrong on the server. Please search again."
 
 
 class MatchHub:
@@ -497,7 +501,14 @@ class MatchHub:
                     break
                 for entry in found:
                     queue.remove(entry)
-                await self._meet(mode, *found)
+                try:
+                    await self._meet(mode, *found)
+                except Exception:
+                    # They are out of the queue now: tell both games, or they search for ever. Whoever got into a lobby all the same stays there.
+                    for entry in found:
+                        if entry.user_id not in self.rooms.members:
+                            await self.send_to(entry.user_id, {"type": "error", "message": PAIRING_FAILED})
+                    raise
 
     async def watch_queues(self) -> None:
         while True:
@@ -623,6 +634,7 @@ def create_app(
     # Shared by the website and the API: sign-ups per IP, and password tries per IP and per account.
     app.state.signups = StartLimiter(per_ip=cfg.signups_per_minute, total=max(1, cfg.signups_per_minute) * 60)         if cfg.signups_per_minute > 0 else None
     app.state.login_attempts = LoginAttempts()
+    app.state.pair_from = {}  # sign-in code -> (network of the game that asked for it, until when): see web.py, /pair
 
     def client_ip(request: Request) -> str:
         return request.client.host if request.client else ""
@@ -696,6 +708,10 @@ def create_app(
         if not start_limiter.allow(request.client.host if request.client else ""):
             raise HTTPException(status_code=429, detail="Too many sign-in codes. Try again in a minute.")
         device, code = db.start_pairing()
+        now = time.monotonic()
+        for old in [c for c, (_, until) in list(app.state.pair_from.items()) if until <= now]:  # several requests can be here at once
+            app.state.pair_from.pop(old, None)
+        app.state.pair_from[code] = (network(client_ip(request)), now + PAIR_TTL_SECONDS)
         base = cfg.public_base_url or str(request.base_url).rstrip("/")
         return {"device_code": device, "user_code": f"{code[:3]}-{code[3:]}", "verify_url": f"{base}/pair",
                 "expires_in": PAIR_TTL_SECONDS, "interval": 3}

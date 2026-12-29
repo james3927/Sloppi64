@@ -1,0 +1,120 @@
+--- a/src/ft/ftremix/ftremixhooks.h
++++ b/src/ft/ftremix/ftremixhooks.h
+@@ -371,6 +371,7 @@
+ void ftRemixPoisonUpdate(GObj *fighter_gobj);
+ void ftRemixPoisonSet(s32 port, s32 duration, s32 damage, s32 type);
+ void ftRemixPoisonAdvanceTimer(void);
++void ftRemixPoisonSetEffectScript(FTStruct *fp);
+ void ftRemixPoisonClear(void);
+ 
+ /* F7 leftovers, ftremix/ftremixleftovers.c: Piano extra_part_visibility_ (ftMainSetStatus) and Marina
+--- a/src/ft/ftremix/ftremixpoison.c
++++ b/src/ft/ftremix/ftremixpoison.c
+@@ -7,6 +7,7 @@
+ #if defined(PORT) && defined(REGION_REMIX)
+ 
+ #include <ft/fighter.h>
++#include <ft/ftcommondata.h>
+ #include <ft/ftparam.h>
+ #include <gm/gmremixcolscripts.h>
+ #include <gm/gmremixpanel.h>
+@@ -82,6 +83,18 @@
+     entry->type = type;
+ }
+ 
++/**
++ * asm `sw DOOM_ACID, 0x0A28(fp)`: puts the acid's script into the fighter's colour animation and changes nothing else of it.
++ * Starting the animation anew instead ends one that draws random numbers for its sparks, and the match goes another way.
++ */
++void ftRemixPoisonSetEffectScript(FTStruct *fp)
++{
++    if (gmRemixColScriptsEnsureLoaded() != FALSE)
++    {
++        fp->colanim.cs[0].p_script = dGMColScriptsDescs[FTREMIX_POISON_DOOM_ACID_COLANIM].p_script;
++    }
++}
++
+ /** Advances the 16-bit poison timer once per frame (asm: the halfword at 0x801313F8, written by the acid hazard). */
+ void ftRemixPoisonAdvanceTimer(void)
+ {
+@@ -183,7 +196,7 @@
+     if (gmRemixColScriptsGetOverride(fp->player) == 0)
+     {
+         gmRemixColScriptsSetOverride(fp->player, FTREMIX_POISON_DOOM_ACID_COLANIM);
+-        ftParamCheckSetFighterColAnimID(fighter_gobj, FTREMIX_POISON_DOOM_ACID_COLANIM, 0);
++        ftRemixPoisonSetEffectScript(fp);
+     }
+     func_800269C0_275C0(FTREMIX_POISON_DAMAGE_SFX);
+ }
+--- a/src/gr/grremix/grremixspawnedfear.c
++++ b/src/gr/grremix/grremixspawnedfear.c
+@@ -27,7 +27,6 @@
+ #define GRREMIX_SPAWNED_FEAR_THUNDERBALL_TOKEN 0x130 /* stage header: pointer to the Thunderball hitbox file */
+ #define GRREMIX_SPAWNED_FEAR_DOOM_ACID_CLIP 0x23 /* asm: clipping id of the doom acid surface, the byte at FTStruct 0xF7 */
+ #define GRREMIX_SPAWNED_FEAR_KILL_PERCENT 666 /* asm: percent at which a grounded fighter on the acid is KO'd */
+-#define GRREMIX_SPAWNED_FEAR_DOOM_ACID_COLANIM 0x79 /* asm: GFXRoutine.DOOM_ACID, the same colanim id as ftremixpoison.c */
+ 
+ /* asm: Hazards.asm ACID_DURATION, ACID_DAMAGE and the poison type 0 (doom acid) */
+ #define GRREMIX_SPAWNED_FEAR_POISON_DURATION 60
+@@ -35,29 +34,28 @@
+ #define GRREMIX_SPAWNED_FEAR_POISON_TYPE 0
+ 
+ /**
+- * Starts the doom acid colanim when no colour animation override is active (asm 0x0A28 is zero), then refreshes the
+- * doom acid poison. The damage and the rest of the GFX run in ftremixpoison.c.
++ * Starts the doom acid script when no colour animation runs (asm 0x0A28, colanim.cs[0].p_script, is zero), then refreshes
++ * the doom acid poison. The damage and the rest of the GFX run in ftremixpoison.c.
+  */
+-static void grRemixSpawnedFearPoison(GObj *fighter_gobj, FTStruct *fp)
++static void grRemixSpawnedFearPoison(FTStruct *fp)
+ {
+-    if (gmRemixColScriptsGetOverride(fp->player) == 0)
++    if (fp->colanim.cs[0].p_script == NULL)
+     {
+-        gmRemixColScriptsSetOverride(fp->player, GRREMIX_SPAWNED_FEAR_DOOM_ACID_COLANIM);
+-        ftParamCheckSetFighterColAnimID(fighter_gobj, GRREMIX_SPAWNED_FEAR_DOOM_ACID_COLANIM, 0);
++        ftRemixPoisonSetEffectScript(fp);
+     }
+     ftRemixPoisonSet(fp->player, GRREMIX_SPAWNED_FEAR_POISON_DURATION, GRREMIX_SPAWNED_FEAR_POISON_DAMAGE, GRREMIX_SPAWNED_FEAR_POISON_TYPE);
+ }
+ 
+ /**
+  * Clears the words the asm calls the Practice overlay routine, flag and current overlay (Hazards.asm 8554..8558). They
+- * are vanilla FTStruct fields: 0x0A20 p_loop_sfx, 0x0A24 loop_sfx_id, 0x0A30 colanim.cs[0].p_subroutine[0] and the word at
+- * 0x0A88 with the colanim use-flags and skeleton id (struct_offsets.txt). 0x0A28, the gfx routine, is cleared separately
+- * through gmRemixColScriptsSetOverride. The overlay colour of ftremixoverlay.c is the colanim colour 1 use-flag.
++ * are vanilla FTStruct fields: 0x0A20 p_loop_sfx, 0x0A24 loop_sfx_id, 0x0A28 colanim.cs[0].p_script, 0x0A30 colanim.cs[0].p_subroutine[0] and the word at
++ * 0x0A88 with the colanim use-flags and skeleton id (struct_offsets.txt). The overlay colour of ftremixoverlay.c is the colanim colour 1 use-flag.
+  */
+ static void grRemixSpawnedFearClearOverlay(FTStruct *fp)
+ {
+     fp->p_loop_sfx = NULL;
+     fp->loop_sfx_id = 0;
++    fp->colanim.cs[0].p_script = NULL;
+     fp->colanim.cs[0].p_subroutine[0] = NULL;
+     fp->colanim.is_use_color1 = FALSE;
+     fp->colanim.is_use_light = FALSE;
+@@ -66,13 +64,11 @@
+ }
+ 
+ /**
+- * KO part of spawned_fear_acid_main_: the overlay words and the gfx routine (colanim override) are cleared, then the
+- * fighter is KO'd.
++ * KO part of spawned_fear_acid_main_: the overlay words and the gfx routine are cleared, then the fighter is KO'd.
+  */
+ static void grRemixSpawnedFearKnockOut(GObj *fighter_gobj, FTStruct *fp)
+ {
+     grRemixSpawnedFearClearOverlay(fp);
+-    gmRemixColScriptsSetOverride(fp->player, 0);
+     ftCommonDeadDownSetStatus(fighter_gobj);
+ }
+ 
+@@ -91,7 +87,7 @@
+     }
+     if (fp->percent_damage < GRREMIX_SPAWNED_FEAR_KILL_PERCENT)
+     {
+-        grRemixSpawnedFearPoison(fighter_gobj, fp);
++        grRemixSpawnedFearPoison(fp);
+         return;
+     }
+     if (fp->star_invincible_tics != 0)

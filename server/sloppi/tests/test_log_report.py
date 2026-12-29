@@ -261,6 +261,17 @@ class TestLogReport(unittest.TestCase):
         self.assertEqual((report.warnings_total, report.errors_total, report.tracebacks_total), (2, 1, 1))
         self.assertEqual({e.logger for e in report.log_events}, {"sloppi.discord", "sloppi.udp"})
 
+    def test_a_pairing_that_failed_is_counted_as_an_error(self):
+        report = analyze_lines([
+            "pairing the waiting players failed\n",
+            "Traceback (most recent call last):\n",
+            '  File "/app/sloppi_server/app.py", line 506, in watch_queues\n',
+            "    await self.pair_waiting()\n",
+            "sqlite3.OperationalError: database is locked\n",
+        ])
+        self.assertEqual((report.errors_total, report.tracebacks_total, report.exit_code), (1, 1, 1))
+        self.assertEqual({e.logger for e in report.log_events}, {"sloppi_server.app"})
+
     def test_every_warning_of_the_server_is_known(self):
         starts = tuple(start for start, _, _ in _APP_MESSAGES)
         found = 0
@@ -268,11 +279,12 @@ class TestLogReport(unittest.TestCase):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                         and node.func.attr in ("warning", "error", "exception", "critical")
-                        and isinstance(node.func.value, ast.Name) and node.func.value.id in ("log", "_log", "logger")):
+                        and (isinstance(node.func.value, ast.Name) and node.func.value.id in ("log", "_log", "logger")
+                             or isinstance(node.func.value, ast.Call) and ast.unparse(node.func.value.func) in ("logging.getLogger", "getLogger"))):
                     found += 1
                     message = node.args[0].value
                     self.assertTrue(message.startswith(starts), f"{path.name}: add this message to log_report._APP_MESSAGES")
-        self.assertGreaterEqual(found, 5)
+        self.assertGreaterEqual(found, 6)
 
     def test_a_word_where_a_logger_name_goes_is_not_repeated(self):
         report = analyze_lines(["ERROR:PlayerName: went wrong\n", "SomeTag - WARNING - x\n"])

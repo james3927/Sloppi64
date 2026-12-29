@@ -1,0 +1,19 @@
+--- a/src/gr/grremix/grremixthunderball.c
++++ b/src/gr/grremix/grremixthunderball.c
+@@ -110,10 +110,15 @@
+     vars->target_x_diff = x_diff;
+ }
+ 
+-/** Runs the target check over every fighter; the target is kept between shots as in the asm. */
++/**
++ * Runs the target check over every fighter, from no target. The asm keeps the target at 0x1C0 of the item, but that word is
++ * also attack_pos[0].unk_0x5C, which itProcessUpdateHitPositions clears every tick, so no shot sees the target of the last.
++ */
+ static void grRemixThunderballFindTarget(ITRemixCacodemonVars *vars, Vec3f *spawn_pos)
+ {
+     GObj *fighter_gobj = gGCCommonLinks[nGCCommonLinkIDFighter];
++
++    vars->target_gobj = NULL;
+ 
+     while (fighter_gobj != NULL)
+     {

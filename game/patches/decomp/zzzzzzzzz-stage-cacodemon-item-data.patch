@@ -1,0 +1,114 @@
+--- a/src/gr/grremix/grremixspawnedfear.c
++++ b/src/gr/grremix/grremixspawnedfear.c
+@@ -24,9 +24,7 @@
+ #include "sys/objtypes.h"
+ 
+ #define GRREMIX_SPAWNED_FEAR_HEADER_BIAS 0x14 /* asm: the ground data pointer is the stage header + 0x14 */
+-#define GRREMIX_SPAWNED_FEAR_CACODEMON_TOKEN 0xE0 /* stage header: pointer to the Cacodemon file */
+ #define GRREMIX_SPAWNED_FEAR_THUNDERBALL_TOKEN 0x130 /* stage header: pointer to the Thunderball hitbox file */
+-#define GRREMIX_SPAWNED_FEAR_CACODEMON_TOP_BIAS 0x7F8 /* asm: the Cacodemon file top is the pointer - 0x7F8 */
+ #define GRREMIX_SPAWNED_FEAR_DOOM_ACID_CLIP 0x23 /* asm: clipping id of the doom acid surface, the byte at FTStruct 0xF7 */
+ #define GRREMIX_SPAWNED_FEAR_KILL_PERCENT 666 /* asm: percent at which a grounded fighter on the acid is KO'd */
+ #define GRREMIX_SPAWNED_FEAR_DOOM_ACID_COLANIM 0x79 /* asm: GFXRoutine.DOOM_ACID, the same colanim id as ftremixpoison.c */
+@@ -125,16 +123,15 @@
+ }
+ 
+ /**
+- * Hands the Cacodemon and Thunderball file pointers of the stage header to their ports.
+- * The pointers are relocation tokens; PORT_RESOLVE turns them into real addresses.
++ * Hands the stage header to the Cacodemon and the Thunderball file in it to its port.
++ * The pointer is a relocation token; PORT_RESOLVE turns it into a real address.
+  */
+ static void grRemixSpawnedFearSetupFiles(void)
+ {
+     void *header = (void *) ((uintptr_t) gMPCollisionGroundData - GRREMIX_SPAWNED_FEAR_HEADER_BIAS);
+-    u32 cacodemon_token = *(u32 *) ((uintptr_t) header + GRREMIX_SPAWNED_FEAR_CACODEMON_TOKEN);
+     u32 thunderball_token = *(u32 *) ((uintptr_t) header + GRREMIX_SPAWNED_FEAR_THUNDERBALL_TOKEN);
+ 
+-    itRemixCacodemonSetFileTop((void *) ((uintptr_t) PORT_RESOLVE(cacodemon_token) - GRREMIX_SPAWNED_FEAR_CACODEMON_TOP_BIAS));
++    itRemixCacodemonSetStageFile(header);
+     grRemixThunderballSetFile(PORT_RESOLVE(thunderball_token));
+ }
+ 
+--- a/src/it/itremix/itremixcacodemon.c
++++ b/src/it/itremix/itremixcacodemon.c
+@@ -22,7 +22,8 @@
+  * (syNetSyncHashVars) masks them to a non-null bit; terminated by 0xFFFF. */
+ const u16 gSYNetSyncRemixCacodemonPtrOffsets[] = { (u16)offsetof(ITRemixCacodemonVars, target_gobj), 0xFFFF };
+ 
+-#define ITREMIX_CACODEMON_FILE_OFFSET 0xE0 /* asm FILE_OFFSET: item footer in the Cacodemon file */
++#define ITREMIX_CACODEMON_FILE_OFFSET 0xE0 /* asm FILE_OFFSET: item footer in the stage file */
++#define ITREMIX_CACODEMON_FILE_BIAS 0x7F8 /* asm spawned_fear_acid_setup_: the footer's first pointer minus this is the Cacodemon file */
+ #define ITREMIX_CACODEMON_HIT_FGM 0x26 /* asm 0x156 hitbox sound (medium kick) */
+ #define ITREMIX_CACODEMON_SHOOT_FGM 0x55D
+ #define ITREMIX_CACODEMON_DEATH_FGM 0x55E
+@@ -54,14 +55,15 @@
+ 
+ extern void* func_800269C0_275C0(u16 id);
+ 
+-/* Base of the Cacodemon file. The item attributes and display lists are read from here. */
++/* Header of the stage file (asm 0x801313F4), which holds the item attributes. The Cacodemon file (0x801313F0) with the
++ * animations and display lists comes from the pointer in it. */
+ static void *sITRemixCacodemonFileTop;
+ 
+ static sb32 itRemixCacodemonProcMain(GObj *item_gobj);
+ static sb32 itRemixCacodemonProcDead(GObj *item_gobj);
+ static sb32 itRemixCacodemonDestroy(GObj *item_gobj);
+ 
+-/* asm item_info_array, p_file is the Cacodemon file top. */
++/* asm item_info_array, p_file is 0x801313F4, the stage header. */
+ static ITDesc sITRemixCacodemonDesc =
+ {
+     ITREMIX_CACODEMON_KIND,
+@@ -135,16 +137,24 @@
+     return TRUE;
+ }
+ 
+-/** Sets the Cacodemon file top used by the item attributes and display lists. */
+-void itRemixCacodemonSetFileTop(void *file_top)
+-{
+-    sITRemixCacodemonFileTop = file_top;
++/** Sets the stage file that holds the item attributes and the pointer to the Cacodemon file. */
++void itRemixCacodemonSetStageFile(void *stage_header)
++{
++    sITRemixCacodemonFileTop = stage_header;
++}
++
++/** Base of the Cacodemon file: animations and display lists. */
++static u8* itRemixCacodemonGetFile(void)
++{
++    u32 token = *(u32*) ((uintptr_t) sITRemixCacodemonFileTop + ITREMIX_CACODEMON_FILE_OFFSET);
++
++    return (u8*) PORT_RESOLVE(token) - ITREMIX_CACODEMON_FILE_BIAS;
+ }
+ 
+ void itRemixCacodemonStartAnimation(GObj *item_gobj)
+ {
+     DObj *dobj = DObjGetStruct(item_gobj);
+-    u8 *file = (u8*) sITRemixCacodemonFileTop;
++    u8 *file = itRemixCacodemonGetFile();
+ 
+     gcAddDObjAnimJoint(dobj, (AObjEvent32*) (file + ITREMIX_CACODEMON_ANIM_JOINT_OFFSET), 0.0F);
+     if (dobj->mobj != NULL)
+@@ -207,7 +217,7 @@
+ /** Points the display list of the Cacodemon at its facing: asm writes the position struct display list. */
+ static void itRemixCacodemonSetFacing(GObj *item_gobj, u32 dl_offset)
+ {
+-    DObjGetStruct(item_gobj)->dl = lbRelocGetFileData(Gfx*, sITRemixCacodemonFileTop, dl_offset);
++    DObjGetStruct(item_gobj)->dl = lbRelocGetFileData(Gfx*, itRemixCacodemonGetFile(), dl_offset);
+ }
+ 
+ /** Clears the four attack-record slots that the asm resets on each loop turn. */
+--- a/src/it/itremix/itremixcacodemon.h
++++ b/src/it/itremix/itremixcacodemon.h
+@@ -23,8 +23,8 @@
+ 
+ #define ITREMIX_CACODEMON_VARS(ip) ((ITRemixCacodemonVars *) &(ip)->item_vars)
+ 
+-/** Sets the Cacodemon file top: the base its item attributes and display lists are read from. */
+-void itRemixCacodemonSetFileTop(void *file_top);
++/** Sets the stage file: the item attributes are in it, and so is the pointer to the Cacodemon file. */
++void itRemixCacodemonSetStageFile(void *stage_header);
+ 
+ /** Starts the joint and material animation tracks of a freshly spawned Cacodemon (asm 0x8000BD1C and 0x8000BD54). */
+ void itRemixCacodemonStartAnimation(GObj *item_gobj);

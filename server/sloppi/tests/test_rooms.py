@@ -58,6 +58,26 @@ class RoomTests(unittest.TestCase):
             self.command(uid, "pick", fkind=i, costume=i, ready=True, tap_jump_disabled=i % 2)
         return self.command("a", "start", shared_settings=[1, 2])
 
+    def test_each_pair_of_a_bigger_room_gets_a_secret_of_its_own(self):
+        for n in (2, 3, 4):
+            self.setUp()
+            self.launch(n)
+            told = {}
+            for i, uid in enumerate("abcd"[:n]):
+                launch = next(m for m in self.clients[uid].inbox if m["type"] == "room_launch")
+                if n == 2:  # only the other one has the session token, so it says who sent a packet
+                    self.assertNotIn("pair_keys", launch)
+                    continue
+                told[i] = launch["pair_keys"]
+                self.assertEqual((len(told[i]), told[i][i]), (n, "0"))
+                self.assertNotIn(launch["session_token"], told[i])
+            shared = []
+            for i in told:
+                for j in range(i + 1, n):
+                    self.assertEqual(told[i][j], told[j][i])
+                    shared.append(told[i][j])
+            self.assertEqual((len(set(shared)), "0" in shared), (len(shared), False))
+
     def test_admission_compaction_and_close(self):
         for cap in (1, 5, "3"):
             self.assertEqual(self.command("a", "host", max_players=cap)["type"], "error")

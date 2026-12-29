@@ -1,0 +1,15 @@
+--- a/src/gr/grremix/grremixspawnedfear.c
++++ b/src/gr/grremix/grremixspawnedfear.c
+@@ -117,9 +117,9 @@
+ /** Creates the per-frame acid routine object. */
+ static void grRemixSpawnedFearMakeAcidRoutine(void)
+ {
+-    GObj *gobj = gcMakeGObjSPAfter(nGCCommonKindGround, NULL, nGCCommonLinkIDGround, GOBJ_PRIORITY_DEFAULT);
+-
+-    gcAddGObjProcess(gobj, grRemixSpawnedFearAcidProcUpdate, nGCProcessKindFunc, 3);
++    /* Render.register_routine makes it the object's run function: before every fighter process, so the damage every 32
++     * ticks comes on the tick where the timer reaches it. */
++    gcMakeGObjSPAfter(nGCCommonKindGround, grRemixSpawnedFearAcidProcUpdate, nGCCommonLinkIDGround, GOBJ_PRIORITY_DEFAULT);
+ }
+ 
+ /**

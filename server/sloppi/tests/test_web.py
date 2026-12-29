@@ -69,6 +69,19 @@ def test_forms_privacy_session_and_logout(server):
         assert "/static/sloppi.css" in page.text and "<script" not in page.text
     assert client.get("/static/sloppi.css").headers["content-type"].startswith("text/css")
     assert client.get("/static/versus.svg").status_code == 200
+    # The stylesheet asks for nothing outside our own server, and every file it names is served.
+    css = client.get("/static/sloppi.css").text
+    files = re.findall(r"url\(([^)]*)\)", css)
+    assert {"wall.svg", "jost-latin.woff2"} <= set(files) and "@import" not in css
+    for name in files:
+        assert re.fullmatch(r"[\w.-]+", name) and client.get(f"/static/{name}").status_code == 200
+    assert "SIL OPEN FONT LICENSE" in client.get("/static/jost-OFL.txt").text
+    assert client.get("/").headers["content-security-policy"] == (
+        "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+    home = client.get("/").text
+    assert re.findall(r"<h3>([^<]*)</h3>", home) == [
+        "Next big release: beta7", "Other systems", "Smash Remix, rewritten in C"]  # Coming soon: these only
     for asset, kind in (("logo-320.webp", "image/webp"), ("favicon-32.png", "image/png"), ("icon-256.png", "image/png")):
         response = client.get(f"/static/{asset}")
         assert response.status_code == 200 and response.headers["content-type"] == kind

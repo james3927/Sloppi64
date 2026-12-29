@@ -10,6 +10,7 @@ export async function browser(width = 1920, height = 1080) {
   const profile = mkdtempSync(join(tmpdir(), 'sloppi-page-')), child = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
   const file = join(profile, 'DevToolsActivePort'); let port = 0;
   for (let i = 0; i < 150 && !port; i++) { await nap(100); if (existsSync(file)) port = +readFileSync(file, 'utf8').split('\n')[0]; }
+  if (!port) { child.kill(); await nap(500); try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* still held */ } throw new Error('Chrome opened no port within 15 seconds'); }
   const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'), socket = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = no; });
   let id = 0; const open = new Map(), errors = [], asked = [];

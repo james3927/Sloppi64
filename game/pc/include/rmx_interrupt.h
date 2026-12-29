@@ -162,7 +162,7 @@ static inline u32 srdIPHitFlags(FTStruct *fp)
 #define RMX_IP_ROW() ((s32 *)srd_home_rmxPoisonPoisonedPlayers() + fp->player * 3)
 #define RMX_IP_CLOAK() itRemixCloakingDeviceIsCloaked(fp->player)
 #define RMX_IP_OVERRIDE() ((u32 *)srd_home_rmxGfxOverrideTable())[fp->player]
-#define RMX_IP_ACID() ftParamCheckSetFighterColAnimID(fp->fighter_gobj, 121, 0)
+#define RMX_IP_ACID() ftRemixPoisonSetEffectScript(fp) /* the script only, as the N64's store below does */
 #define RMX_IP_CONTROLLER() controller = srdIPSample(this_fp, this_fp->input.controller)
 #define RMX_IP_BUTTONS() button_hold = srdIPButtons(this_fp, controller)
 #define RMX_IP_R_MODE() srdIPPanel(REMIX_PANEL_DPAD_CONTROL, this_fp->player)
