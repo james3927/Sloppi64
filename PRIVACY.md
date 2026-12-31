@@ -1,8 +1,8 @@
 # Privacy
 
-What the Sloppi64 online service at `sloppi64.analogueone.com` stores, based on the code in this repository. Contact: admin@analogueone.com.
+What the Sloppi64 online service at `sloppi64.com` (earlier address: `sloppi64.analogueone.com`) stores, based on the code in this repository. Contact: admin@analogueone.com.
 
-**Your account.** Your player tag, friend code and ratings, when you made the account, your two upload settings, whether others may watch your matches, and hashes of your password
+**Your account.** Your player tag, friend code and ratings, when you made the account, your two upload settings, whether and since when you let the server's owner browse your replays, whether others may watch your matches, and hashes of your password
 and recovery code. The server doesn't keep the password or the code as text, and we don't ask for an email address. Signing in stores a hash
 of a session token, with when it ends or when you signed out. These hashes stay until you delete your account.
 
@@ -92,6 +92,14 @@ Direct IP.
   fighters, costumes, stage, rules, the settings that affect play, scores, the random seed, the build number and other numbers that the
   match started from. It is numbers only, with no field for a name, an address or an account. The server stores it with the match. The
   players in it, and the organiser if it was a tournament set, can see and download it, with your friend code.
+
+  The owner of the server can also browse, watch and download it, to find faults and also just to see how people play. What counts is the
+  player who uploaded it: they must have turned replays on under My account on the website while the page there said this, and it is only about
+  uploads from then on. **So if another player in your match agreed, the owner can watch that match too, with your inputs, even if you have
+  uploads off.** The page names you only if you agreed as well. In a tournament match it shows the event and the
+  round, so the owner could still work out who you are. Matches of anyone who has *Let others watch my matches*
+  turned off, or who has deleted their account, are left out. When the uploader turns replays off, the owner can't open them there any more;
+  copies already downloaded stay. The owner opens other replays only to look into a problem.
 - *Debug logs:* after a match that went out of sync, if this was on from its beginning to its end, the game sends the last part of its log:
   at most 256 KB, and nothing from before you turned this on. It sends only lines of known kinds: match and connection events with numbers,
   checksums and match ids. No known kind has a place for a name, a folder, an address or anything typed. Only the server owner can read
@@ -128,7 +136,7 @@ can't do those last two things, and the switch may be back to an older state: lo
 write to us.
 
 **How long uploads stay.** The server deletes uploads and connection figures older than 30 days (a setting of the server) when it starts and
-then once a day, so they can stay up to a day longer. Its owner can download both to look into a problem. Those copies, and any backups the
+then once a day, so they can stay up to a day longer. Its owner can download both to look into a problem, and replays also as described above. Those copies, and any backups the
 owner makes by hand, are not deleted automatically.
 
 **start.gg.** If you link it, the server stores your start.gg user id and tag, and encrypted access tokens. Unlinking, or deleting your

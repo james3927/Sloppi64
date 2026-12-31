@@ -42,10 +42,10 @@ applies our changes and builds the game. It needs no ROM: you choose yours the f
 - On Windows the game can update itself: it asks first, and refuses updates that aren't signed with one of our keys. On Linux it only says
   that a newer version is out.
 
-How it was checked: beta6 passed all 42 checks of the project's own test run, 20 of them in a clean Windows (online
+How it was checked: beta6.1 passed all 42 checks of the project's own test run, 20 of them in a clean Windows (online
 matches, hits in 2- to 4-player games, relay, rooms, spectating, first run, start-up, updates). On Dream Land 1v1, 1,171 of
-1,172 recorded console matches play out exactly as they did on the console. The recordings and the test rig are not part
-of this repository.
+1,172 recorded matches play out exactly as they do in the N64 emulator core of RMG-K. The recordings and the test rig are not
+part of this repository.
 
 ### Not tested yet
 - The replay page in other browsers than Chrome.
@@ -54,7 +54,7 @@ of this repository.
 - The download and the update on a PC with somebody else's antivirus, with sound, a real controller and a real graphics card. Both were
   tested in a clean Windows with none of these.
 - A real raphnet adapter with the latest R button fix (tested with simulated input only).
-- Stages other than Dream Land, and modes other than 1v1, compared with the console.
+- Stages other than Dream Land, and modes other than 1v1, compared with the original in an emulator.
 
 ### Not in this build
 - Playing against people on RMG-K or another emulator. You can't do that in this version. Play against RMG-K is planned for later, with no
@@ -69,14 +69,15 @@ It is counted in routines: Remix's own, and those of the original game that Remi
 
 | Step | Routines | |
 | --- | ---: | ---: |
-| 1. Written in C | 2,687 of 2,687 | all |
-| 2. Compared with the original while it runs, one routine at a time, no fault left that we know of | 2,627 of 2,687 | 97 % |
-| 3. **Also built into Sloppi64 and tested there** (beta6) | **1,203 of 2,687** | **44 %** |
+| 1. Written in C | 2,698 of 2,698 | all |
+| 2. Compared with the original while it runs, one routine at a time, no known difference that matters | 2,616 of 2,698 | 96 % |
+| 3. **Also built into Sloppi64** (beta6.1) | **1,155 of 2,698** | **42 %** |
 
-- **Dream Land, 1 against 1, four stocks, no items,** was our first goal: 92 % of the checked Remix code that runs there is built into beta6.
+- **Dream Land, 1 against 1, four stocks, no items,** was our first goal: 92 % of the checked Remix code that runs there is built into beta6.1.
 - **The rest of Smash Remix is in the game too.** Where our C is not built in yet, Sloppi64 uses BattleShip-Remix's own C version.
-- **The last round of tests for step 2 is still running,** so the numbers can go down as well as up. The comparisons run in an emulator, not yet on a real N64.
-- It is C that behaves the same. It does not compile to the same bytes.
+- **Step 3 counts what is built in, not what is proven there.** A routine is left out when our notes name a difference in Sloppi64's copy, even a harmless one. But some copies are changed for the PC, and not every copy has been checked. We also compare the game with recorded matches, so far only on Dream Land, 1 against 1.
+- **The last round of tests for step 2 is finished.** The numbers can still go down as well as up. The comparisons run in an emulator, not yet on a real N64.
+- The goal is C that behaves the same. It does not compile to the same bytes.
 
 These numbers are updated with each version of the game.
 <!-- decomp progress: end -->

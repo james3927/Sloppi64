@@ -13,7 +13,8 @@ Set at least these in `.env`:
 
 | Setting | Example | Why |
 | --- | --- | --- |
-| `SLOPPI_DOMAIN` | `sloppi.example.com` | Caddy gets the HTTPS certificate for it |
+| `SLOPPI_DOMAIN` | `sloppi.example.com` | Caddy gets the HTTPS certificate for it. One name only |
+| `SLOPPI_OLD_DOMAIN`, `SLOPPI_WWW_DOMAIN` | `old.example.com` | Optional. Web pages move to `SLOPPI_DOMAIN`; games that use the old address keep working |
 | `SLOPPI_PUBLIC_UDP_HOST` | `sloppi.example.com` | Where games send UDP |
 | `SLOPPI_PUBLIC_BASE_URL` | `https://sloppi.example.com` | Turns on secure cookies |
 | `FORWARDED_ALLOW_IPS` | `*` | Per-player rate limits behind Caddy. Safe only while port 8080 is bound to 127.0.0.1, the default |
@@ -27,7 +28,7 @@ Optional: start.gg, Discord posts, download link and build ids. See [server/slop
 See [server/rooms/README.md](../server/rooms/README.md). Start the main server first; the rooms server joins its network.
 
 ## 3. Your own name on the site
-The website's text names `sloppi64.analogueone.com`, its contact address and our download page on GitHub. Change `CONTACT`,
+The website's text names `sloppi64.com`, its contact address and our download page on GitHub. Change `CONTACT`,
 `RELEASES` and the `/pair` links in `server/sloppi/sloppi_server/web.py`. `SLOPPI_BETA_INVITE` in `.env` says who answers questions: a name on
 Discord, or an `https://` link.
 

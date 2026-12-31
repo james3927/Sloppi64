@@ -4,6 +4,7 @@ Organizers list, filter and download replays from the events they imported; othe
 Players list and download replays of matches they played in ("My matches"), whoever in the match uploaded them.
 Either way, only replays whose uploader is opted in to replay uploads *now* are listed or served (opting out hides
 earlier ones), and debug uploads never appear.
+The server owner (SLOPPI_OWNER_ID) lists and downloads replays of players who turned uploads on with a text that says so, from then on.
 """
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
+
+from .db import OWNER_MAY_WATCH
 
 _SELECT = """
     SELECT up.id AS upload_id, up.size_bytes, up.created_at, up.storage_key,
@@ -103,6 +106,47 @@ def my_replay_file(conn: sqlite3.Connection, upload_dir: Path, user_id: str, upl
     when = time.strftime("%Y%m%d-%H%M", time.gmtime(row["played_at"])) if row else ""
     parts = [row["event_name"] or row["mode"], row["round_text"], when, row["uploader"]] if row else []
     return _serve(row, upload_dir, parts)
+
+
+# Only the uploader has to agree for a match to be listed. Anybody else in it is named, and found by the filter, only if they agreed too: the
+# same condition for the same upload. The order is that of what is shown, so that it says nothing about a hidden name.
+# "Let others watch my matches" off promises that nobody can watch, so one player with it off hides the match here too, tournaments included.
+# Deleting an account sets that switch back to on (Database.remove_user), so a match with a deleted account is left out as well.
+_AGREED = f"{OWNER_MAY_WATCH} AND up.created_at >= u.owner_view_since"
+_IN_MATCH = "(u.id IN (m.p1_user_id, m.p2_user_id) OR u.id IN (SELECT user_id FROM match_players WHERE match_id = m.id))"
+_OWNER = f"""
+    SELECT up.id AS upload_id, up.size_bytes, up.created_at, up.storage_key,
+           m.id AS match_id, m.mode, m.game_number, m.stage_kind, m.status AS match_status, m.build_id, m.created_at AS played_at,
+           s.round_text, e.name AS event_name,
+           (SELECT GROUP_CONCAT(name, ', ') FROM (
+                SELECT CASE WHEN {_AGREED} THEN u.tag || '#' || u.discr ELSE 'another player' END AS name
+                FROM users u WHERE {_IN_MATCH} ORDER BY name = 'another player', name)) AS players,
+           u.tag || '#' || u.discr AS uploader
+    FROM uploads up
+    JOIN users u ON u.id = up.user_id AND {_AGREED}
+    JOIN matches m ON m.id = up.match_id
+    LEFT JOIN startgg_sets s ON s.set_id = m.set_id
+    LEFT JOIN startgg_events e ON e.id = s.event_id
+    WHERE up.kind = 'replay'
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE {_IN_MATCH} AND (u.allow_watching = 0 OR u.deleted_at IS NOT NULL))
+"""
+
+
+def owner_replays(conn: sqlite3.Connection, player: str = "") -> list[dict[str, Any]]:
+    """The replays that the server owner may watch, newest first. `player` filters by the tag of those who are named."""
+    sql, args = _OWNER, {}
+    if player.strip():
+        sql += f" AND EXISTS (SELECT 1 FROM users u WHERE {_IN_MATCH} AND {_AGREED} AND LOWER(u.tag || '#' || u.discr) LIKE :player)"
+        args["player"] = f"%{player.strip().lower()}%"
+    rows = conn.execute(sql + " ORDER BY m.created_at DESC, up.created_at DESC LIMIT 500", args).fetchall()
+    return [{k: row[k] for k in row.keys() if k != "storage_key"} for row in rows]
+
+
+def owner_replay_file(conn: sqlite3.Connection, upload_dir: Path, upload_id: str) -> tuple[Path, str]:
+    """(path, download name) of a replay that the server owner may watch, else 404."""
+    row = conn.execute(_OWNER + " AND up.id = :id", {"id": upload_id}).fetchone()
+    when = time.strftime("%Y%m%d-%H%M", time.gmtime(row["played_at"])) if row else ""
+    return _serve(row, upload_dir, [row["event_name"] or row["mode"], row["round_text"], when, row["uploader"]] if row else [])
 
 
 def install_routes(app: FastAPI, require_user) -> None:

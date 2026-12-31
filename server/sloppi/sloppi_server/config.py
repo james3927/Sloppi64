@@ -60,6 +60,8 @@ class Settings:
     discord_digest_tz: str = "Europe/London"
     # New accounts per client IP per minute (website and API together); 0 = no limit (tests). Live default: 5.
     signups_per_minute: int = 0
+    # users.id of the server owner, who sees /recordings: the replays of players who agreed to that. "" = nobody does, and nobody is asked.
+    owner_id: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -100,4 +102,5 @@ class Settings:
             discord_digest_time=os.getenv("SLOPPI_DISCORD_DIGEST_TIME", "20:00").strip(),
             discord_digest_tz=os.getenv("SLOPPI_DISCORD_DIGEST_TZ", "Europe/London").strip(),
             signups_per_minute=max(0, int(os.getenv("SLOPPI_SIGNUPS_PER_MINUTE", "5"))),
+            owner_id=os.getenv("SLOPPI_OWNER_ID", "").strip(),
         )

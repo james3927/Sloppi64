@@ -81,6 +81,6 @@ def _row(row: dict[str, Any]) -> str:
 def content(rows: list[dict[str, Any]]) -> str:
     body = "".join(map(_row, rows)) or '<p>No match is being played right now.</p>'
     return f"""<div class="row"><h1>Live matches</h1><a href="/live">Refresh</a></div>
-        <p>Watch opens Sloppi64 on Windows (beta6 or newer), and the game asks you before it starts. Nothing opens? Get beta6
-        or newer, start it and sign in, turn on OPTIONS &gt; ONLINE &amp; PRIVACY &gt; WEBSITE LINKS, then click Watch again.</p>
+        <p>Watch opens Sloppi64 on Windows, and the game asks you before it starts. Nothing opens? Get the newest
+        version, start it and sign in, turn on OPTIONS &gt; ONLINE &amp; PRIVACY &gt; WEBSITE LINKS, then click Watch again.</p>
         <p>You can also watch from inside the game: ONLINE, then Quick Play, press R for WHO'S ONLINE, and A on a player.</p>{body}"""

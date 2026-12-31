@@ -13,7 +13,7 @@ Everything needed to turn the public PC port of Smash Remix into Sloppi64. Build
 | `port` | Fills those tables from the player's ROM when the game starts |
 | `test_build.py` | Tests of what the build refuses |
 | `licenses` | Licence texts for the download that its parts don't bring themselves |
-| `pc/twins` | "Twins": 1,037 C versions of game routines that were matched against the console game. Each replaces the port's own version |
+| `pc/twins` | "Twins": 1,037 C versions of game routines, meant to behave like the original. Most were compared with it in an emulator, not all. Each replaces the port's own version |
 | `twins.csv` | Which port functions each twin replaces |
 | `pc/bind`, `pc/include` | How the twins find the port's functions and data |
 | `src/remix`, `pc/bulk-*` | Headers three groups of twins share |

@@ -28,6 +28,8 @@ except ImportError:
 
 
 TAG_RE = re.compile(r"^[A-Za-z0-9]{2,8}$")
+# The account u lets the server owner watch the replays that it has uploaded since u.owner_view_since (Database.update_privacy).
+OWNER_MAY_WATCH = "u.deleted_at IS NULL AND u.opt_in_replays = 1 AND u.owner_view_id = u.opt_in_replays_id AND u.owner_view_id != ''"
 # Tags a player could pass off as staff.
 RESERVED_TAGS = frozenset({"ADMIN", "ADMINS", "SLOPPI", "SLOPPI64", "MOD", "MODS", "STAFF", "SUPPORT", "OFFICIAL",
                            "DELETED", "SYSTEM"})
@@ -331,6 +333,11 @@ class Database:
             self.conn.execute("ALTER TABLE users ADD COLUMN recovery_hash TEXT")
         if "allow_watching" not in user_columns:
             self.conn.execute("ALTER TABLE users ADD COLUMN allow_watching INTEGER NOT NULL DEFAULT 1")
+        # That the server owner may watch this player's replays (update_privacy): under which id of the replay setting, and since when.
+        if "owner_view_id" not in user_columns:
+            self.conn.execute("ALTER TABLE users ADD COLUMN owner_view_id TEXT NOT NULL DEFAULT ''")
+        if "owner_view_since" not in user_columns:
+            self.conn.execute("ALTER TABLE users ADD COLUMN owner_view_since REAL")
         # Accounts that were deleted before still have the number of their friend code, which is one of 100 to 999.
         self.conn.execute("UPDATE users SET discr = CAST(substr(friend_code, 5) AS INTEGER) WHERE deleted_at IS NOT NULL AND friend_code LIKE 'DEL#%' "
                           "AND discr < 1000")
@@ -539,15 +546,22 @@ class Database:
         return ("approved", row["user_id"]) if cur.rowcount == 1 else ("expired", None)
 
     def update_privacy(self, user_id: str, opt_in_replays: bool | None, opt_in_debug: bool | None,
-                       replays_id: str | None = None, debug_id: str | None = None) -> bool:
+                       replays_id: str | None = None, debug_id: str | None = None, owner_may_watch: bool = False) -> bool:
         """Turn uploads on or off. False if something was not turned on, because the player had not seen the latest state.
 
         A request can arrive long after the player made it, and after a newer one. So each setting has an id, 128 random bits, and gets a new
         one with every change and with every "off", also a repeated one (_init_schema). "On" has to name the id that belongs to what the player
         saw, and is refused if that is not the current one; where it is on already it changes nothing, and that is no conflict. "Off" always
-        counts. The id that an "on" leads to is the permission: every upload has to name it (record_upload). All of it is one transaction."""
-        stored = True
+        counts. The id that an "on" leads to is the permission: every upload has to name it (record_upload). All of it is one transaction.
+
+        `owner_may_watch`: the player was told that the server owner can watch the replays too. That counts only where this turns replays on,
+        for the uploads from then on, and as long as the setting keeps the id that it gets here. So any "off" ends it, and turning replays on
+        without that text (in the game, or on a page from before) does not bring it back."""
+        stored, now = True, time.time()
         with self.conn:
+            if opt_in_replays and owner_may_watch:
+                self.conn.execute("UPDATE users SET owner_view_since = ? WHERE id = ? AND deleted_at IS NULL AND opt_in_replays = 0 "
+                                  "AND opt_in_replays_id = ? AND opt_in_replays_id != ''", (now, user_id, replays_id))
             for name, on, seen in (("opt_in_replays", opt_in_replays, replays_id), ("opt_in_debug", opt_in_debug, debug_id)):
                 if on:
                     stored &= self.conn.execute(
@@ -555,7 +569,13 @@ class Database:
                         f"AND ({name} = 1 OR ({name}_id = ? AND {name}_id != ''))", (user_id, seen)).rowcount == 1
                 elif on is not None:
                     self.conn.execute(f"UPDATE users SET {name} = 0 WHERE id = ?", (user_id,))
+            if opt_in_replays and owner_may_watch:
+                self.conn.execute("UPDATE users SET owner_view_id = opt_in_replays_id WHERE id = ? AND opt_in_replays = 1 "
+                                  "AND owner_view_since = ?", (user_id, now))
         return stored
+
+    def owner_may_watch(self, user_id: str) -> bool:
+        return self.conn.execute(f"SELECT 1 FROM users u WHERE u.id = ? AND {OWNER_MAY_WATCH}", (user_id,)).fetchone() is not None
 
     def set_allow_watching(self, user_id: str, allow_watching: bool) -> None:
         """Set whether others may watch this player's matches."""
@@ -642,7 +662,8 @@ class Database:
         self.conn.execute("DELETE FROM ratings WHERE user_id = ?", (user_id,))
         self.conn.execute(
             "UPDATE users SET tag = 'DELETED', discr = ?, email = NULL, password_hash = '', recovery_hash = NULL, "
-            "friend_code = ?, opt_in_replays = 0, opt_in_debug = 0, allow_watching = 1, deleted_at = ? WHERE id = ?",
+            "friend_code = ?, opt_in_replays = 0, opt_in_debug = 0, owner_view_id = '', owner_view_since = NULL, allow_watching = 1, "
+            "deleted_at = ? WHERE id = ?",
             (number, anon_code, now, user_id),
         )
 

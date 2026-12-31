@@ -19,7 +19,7 @@ from . import live
 from .config import WEB_COOKIE
 from .db import PAIR_TTL_SECONDS, clean_pair_code, normalize_region, verify_password
 from .bracket import pool_rounds, pools, set_detail
-from .replays import event_replays, my_replay_file, my_replays, replay_file
+from .replays import event_replays, my_replay_file, my_replays, owner_replay_file, owner_replays, replay_file
 from .startgg import StartGGError, event_slug
 from .startgg_routes import ImportEvent, OAUTH_HEADERS
 from .startgg_sets import BETA_MINUTES, BETA_STOCKS
@@ -113,12 +113,12 @@ def beta_page(user, contact=""):
     faq = (
         ("What do I need?", "A Windows 10 or 11 PC, a controller, and your own ROM: the original Super Smash Bros. for the N64 "
          "(US version) or Smash Remix 2.0.1. The download includes no game files. Plug the controller in before you start the game. "
-         'There is also an <a href="https://github.com/james3927/Sloppi64/releases/tag/beta6-linux">experimental Linux version</a>.'),
+         'There is also an <a href="https://github.com/james3927/Sloppi64/releases/tag/beta6.1-linux">experimental Linux version</a>.'),
         ("How do I get the game?", f'Download the newest zip from <a href="{RELEASES}">our releases page on GitHub</a> and '
          "unzip it anywhere."),
         ("Windows says it is an unknown app.", "Choose More info, then Run anyway. The beta build is not signed yet."),
         ("How do I sign in from the game?",
-         'Pick Sloppi, then ONLINE. The game shows a short code. Open <a href="/pair">sloppi64.analogueone.com/pair</a> on '
+         'Pick Sloppi, then ONLINE. The game shows a short code. Open <a href="/pair">sloppi64.com/pair</a> on '
          "your phone or PC, sign in, and type the code. You never type a password on the controller."),
         ("How do I play a friend?", "Both pick ONLINE. One of you reads out your friend code (it looks like TAG#123) and "
          "the other types it in under Friend Code. Or both pick Quick Play to be matched with whoever is waiting."),
@@ -133,7 +133,7 @@ def beta_page(user, contact=""):
          'The game keeps your last 200 online matches on your PC: pick REPLAYS in the online menu to watch them in your browser. '
          'They are uploaded only if you turn on <strong>Replay uploads</strong> in <a href="/account">My account</a> '
          'or in the game\'s OPTIONS. Your Quick Play, Friend Code and tournament matches then show up under <a href="/matches">My matches</a>. '
-         "Rematches on the character select and matches in ROOMS or by Direct IP are not uploaded. Uploads are deleted after 30 days."),
+         "Rematches on the character select and matches in ROOMS or by Direct IP are not uploaded. The server deletes uploads after 30 days. Copies that someone has downloaded stay."),
         ("Can I run a tournament?",
          'Yes. Link start.gg on <a href="/account">My account</a>, then import your event at the '
          '<a href="/to">Tournament desk</a>. You can follow the bracket and download replays of finished games. '
@@ -158,7 +158,7 @@ def beta_page(user, contact=""):
         <p>{account}</p></section></div>
         <section class="panel"><h2>3. Sign in and play</h2><ol>
         <li>Run <strong>Sloppi64.exe</strong> and pick Sloppi, then ONLINE.</li>
-        <li>The game shows a code. Enter it at <a href="/pair">sloppi64.analogueone.com/pair</a>.</li>
+        <li>The game shows a code. Enter it at <a href="/pair">sloppi64.com/pair</a>.</li>
         <li>Play a friend by friend code, or join Quick Play.</li></ol></section>
         <h2 id="faq">FAQ</h2><section class="panel faq">{items}</section>""", user)
 
@@ -263,7 +263,7 @@ MENU = '<ul class="modes">' + "".join(
     f'<li><a href="{href}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" stroke-width="5"/>{icon}</svg>{name}</a></li>'
     for href, name, icon in MODES) + "</ul>"
 
-# What is planned, and how far Smash Remix in C is (counted for beta6; the numbers in README.md are the same).
+# What is planned, and how far Smash Remix in C is (counted for beta6.1; the numbers in README.md are the same).
 COMING_SOON = """<section class="panel soon"><h2>Coming soon</h2><p>Plans, not promises: things move when testing says so.</p>
     <div class="columns"><div><h3>Next big release: beta7</h3><ul>
     <li><strong>More of Smash Remix in C</strong> inside Sloppi64, once its tests are passed.</li>
@@ -271,17 +271,16 @@ COMING_SOON = """<section class="panel soon"><h2>Coming soon</h2><p>Plans, not p
     <p>Small repairs from your reports come in between, in small updates.</p>
     <h3>Other systems</h3><ul>
     <li><strong>Linux:</strong> a first experimental version is out.
-    <a href="https://github.com/james3927/Sloppi64/releases/tag/beta6-linux">Try it</a> and tell us how it goes.</li>
+    <a href="https://github.com/james3927/Sloppi64/releases/tag/beta6.1-linux">Try it</a> and tell us how it goes.</li>
     <li><strong>Android:</strong> we are looking into whether it can work. If it does, it is further away.</li></ul></div>
     <div><h3>Smash Remix, rewritten in C</h3>
     <p>We are rewriting the code that Smash Remix 2.0.1 adds or changes in C that people can read, and testing that it plays the same.</p>
-    <label>Written: all 2,687 routines<progress value="2687" max="2687"></progress></label>
-    <label>Checked against the original, no known faults left: 2,627 of 2,687<progress value="2627" max="2687"></progress></label>
-    <label>Also built into Sloppi64 and tested there: 1,203 of 2,687<progress value="1203" max="2687"></progress></label>
+    <label>Written: all 2,698 routines<progress value="2698" max="2698"></progress></label>
+    <label>Compared with the original, no known difference that matters: 2,616 of 2,698<progress value="2616" max="2698"></progress></label>
+    <label>Also built into Sloppi64: 1,155 of 2,698<progress value="1155" max="2698"></progress></label>
     <p>The rest of Smash Remix is in the game too, through BattleShip-Remix's own code. We are replacing it step by step.</p>
-    <ul><li><strong>Now:</strong> the last round of tests is still running.</li>
-    <li><strong>Then:</strong> more of it built into Sloppi64.</li>
-    <li><strong>After that:</strong> a first run on a real N64. So far the comparisons ran only in an emulator.</li></ul></div></div></section>"""
+    <ul><li><strong>Now:</strong> more of it is being built into Sloppi64.</li>
+    <li><strong>Then:</strong> a first run on a real N64. So far the comparisons ran only in an emulator.</li></ul></div></div></section>"""
 
 
 def standings(rows, user):
@@ -313,6 +312,13 @@ UPLOADS = {  # by the name in the address of its question
 }
 
 
+# Added to the question about replays when the server has an owner page. Whoever turns replays on with this text on the page lets the owner
+# watch them (db.py, update_privacy). A change of what the owner may do needs a new word in the button's value too, not only a new text here.
+OWNER_TEXT = ("The owner of this server can watch and download it too, with your friend code: to find faults, and also just to see how people play. "
+              "That is only about matches from now on. When you turn replay uploads off, the owner can't open them there any more, but copies "
+              "already downloaded stay.")
+
+
 def upload_switch(user, what):
     # "Off" acts at once, on any page, however old it is. "On" only opens a page that asks (upload_question). So whatever a second click, a page
     # that is loaded again or an old tab does here, it can't turn anything on. Both are always there, in the same place.
@@ -323,18 +329,23 @@ def upload_switch(user, what):
             f'<a class="button secondary" href="/account/uploads/{what}" aria-label="{name}: turn on"{now[1]}>On</a></div></div>')
 
 
-def upload_question(user, csrf, what):
+def upload_question(user, csrf, what, has_owner=False, owner_may_watch=False):
     # The button is the only thing here that turns anything on, and only this one setting. It names the id of what the player sees on this page
     # (db.py, update_privacy): after any newer "off" it is worth nothing, however often and whenever it is sent.
     kind, name, text = UPLOADS[what]
+    asks_owner = has_owner and what == "replays"
     if user[kind]:
-        return page(name, f"""<section class="panel auth"><h1>{name} are on</h1><p>They were on already.</p>
+        owner = ("" if not asks_owner else "<p>The owner of this server can browse the replays that you upload.</p>" if owner_may_watch else
+                 "<p>The owner of this server can&#x27;t browse the replays that you upload, and opens one only to look into a problem. If another "
+                 "player in a match agreed, the owner can watch that player&#x27;s upload of it, without your name. To let the owner browse yours too, "
+                 "turn replay uploads off and on again here.</p>")
+        return page(name, f"""<section class="panel auth"><h1>{name} are on</h1><p>They were on already.</p>{owner}
             <a class="button" href="/account">Back to My account</a></section>""", user)
-    return page(name, f"""<section class="panel auth"><h1>Turn on {name.lower()}?</h1><p>{text}</p>
+    return page(name, f"""<section class="panel auth"><h1>Turn on {name.lower()}?</h1><p>{text}</p>{f"<p>{OWNER_TEXT}</p>" if asks_owner else ""}
         <p>You can turn them off again under My account or in the game's OPTIONS, at any time.</p>
         <p><a href="/account">No, leave them off</a></p>
         <form action="/account/privacy" method="post">{csrf}
-        <button name="{kind}" value="on-{user[kind + '_id']}">Yes, turn on {name.lower()}</button></form></section>""", user)
+        <button name="{kind}" value="on-{user[kind + '_id']}{'-owner' if asks_owner else ''}">Yes, turn on {name.lower()}</button></form></section>""", user)
 
 
 def watching_switch(user, csrf):
@@ -348,7 +359,7 @@ def watching_switch(user, csrf):
 
 
 def account_page(user, ratings, link, csrf, message="", status=200, *, deleting=False, has_recovery=False,
-                 uploads="", watching=""):
+                 uploads="", watching="", owner=False):
     rows = "".join(
         f'<tr><th scope="row">{escape(ladder_label(row["mode"]))}</th><td>{row["rating"]:.0f}</td>'
         f'<td>{row["wins"]}–{row["losses"]}</td></tr>' for row in ratings
@@ -365,6 +376,7 @@ def account_page(user, ratings, link, csrf, message="", status=200, *, deleting=
         <div class="row"><h1>My account</h1>
         <form action="/logout" method="post">{csrf}<button class="secondary">Sign out</button></form></div>
         {notice(message, error=status >= 400)}
+        {'<p><a class="button secondary" href="/recordings">Recordings</a></p>' if owner else ''}
         <section class="panel record"><div><h2 class="kicker">Friend code</h2>
         <strong>{escape(user["friend_code"])}</strong></div>
         <table><thead><tr><th>Mode</th><th>Rating</th><th>W–L</th></tr></thead><tbody>{rows}</tbody></table></section>
@@ -487,6 +499,31 @@ def matches_page(rows, user, opponent=""):
         <section class="panel">{table}</section>
         <p>Replays from your matches, uploaded by you or your opponent. Only players who opted in to replay uploads
         share them.</p>""", user)
+
+
+def recordings_page(rows, user, player=""):
+    body = ""
+    for r in rows:
+        when = time.strftime("%Y-%m-%d %H:%M", time.gmtime(r["played_at"]))
+        what = escape(r["mode"].title())
+        if r["event_name"]:
+            what = f'{escape(r["event_name"])} · {escape(r["round_text"] or "")} · game {r["game_number"] or "?"}'
+        body += (f'<tr><td class="when">{when} UTC</td><td class="what">{what}</td><td class="opp">{escape(r["players"] or "—")}</td>'
+                 f'<td class="stage">{escape(STAGES.get(r["stage_kind"], f"Stage {r['stage_kind']}"))}</td>'
+                 f'<td class="result">{escape(r["match_status"])}</td><td class="by"><span class="label">by </span>{escape(r["uploader"])}</td>'
+                 f'<td class="dl"><a href="/recordings/{escape(r["upload_id"])}" download>Download</a></td></tr>')
+    table = (f"""<table class="matches"><thead><tr><th>When</th><th>Match</th><th>Players</th><th>Stage</th><th>State</th><th>Uploader</th>
+        <th></th></tr></thead><tbody>{body}</tbody></table>""" if rows else "<p>No recordings.</p>")
+    return page("Recordings", f"""<h1>Recordings</h1>
+        <form method="get" class="rules">
+        <label>Player<input name="player" maxlength="64" value="{escape(player)}"></label>
+        <button class="secondary">Filter</button></form>
+        <section class="panel">{table}</section>
+        <p>To watch one, download it, open REPLAYS in the game's online menu and choose the file there. It needs the version of the game that
+        the match was played on.</p>
+        <p>These were uploaded by players who agreed that you can watch, from then on. The others in a match may not have agreed: they are
+        "another player" here. A match is left out if anyone in it has "Let others watch my matches" off or has deleted their account. When the uploader turns replay uploads off, the match is gone from here at once. Uploads are deleted after 30
+        days. Delete your own copies when you no longer need them.</p>""", user)
 
 
 def set_card(event_id, s):
@@ -857,7 +894,7 @@ def install_web(app: FastAPI):
             message = "Your start.gg account is linked."
         return account_page(user, db.player_ratings(user["id"]), link, csrf_field(session(request)),
                             message, status, deleting=deleting, has_recovery=db.has_recovery_code(user["id"]), uploads=uploads,
-                            watching=watching)
+                            watching=watching, owner=bool(cfg.owner_id) and user["id"] == cfg.owner_id)
 
     @router.get("/account")
     async def account(request: Request, user=Depends(signed_in)):
@@ -869,16 +906,17 @@ def install_web(app: FastAPI):
     async def ask_uploads(what: str, request: Request, user=Depends(signed_in)):
         if what not in UPLOADS:
             raise HTTPException(404)
-        return upload_question(user, csrf_field(session(request)), what)
+        return upload_question(user, csrf_field(session(request)), what, bool(cfg.owner_id), db.owner_may_watch(user["id"]))
 
     @router.post("/account/privacy")
     async def privacy(request: Request, form=Depends(checked_form), user=Depends(signed_in)):
         kinds = ("opt_in_replays", "opt_in_debug")
-        pressed = [re.fullmatch(r"off|on-([0-9a-f]{32})", form.get(kind, "")) for kind in kinds]
+        pressed = [re.fullmatch(r"off|on-([0-9a-f]{32})(-owner)?", form.get(kind, "")) for kind in kinds]
         choices = [m and m[0] != "off" for m in pressed]
         ids = [m and m[1] for m in pressed]
         # One button, one setting: a browser never sends anything else.
-        if len(form) != 1 or not any(pressed) or not db.update_privacy(user["id"], *choices, *ids):
+        if len(form) != 1 or not any(pressed) or not db.update_privacy(
+                user["id"], *choices, *ids, owner_may_watch=bool(cfg.owner_id and pressed[0] and pressed[0][2])):
             return account_view(request, db.get_user_by_id(user["id"]), status=409, uploads="Nothing was turned on: "
                                 "these settings had changed since you opened the page. This is how they are now.")
         return RedirectResponse("/account?saved=1", status_code=303)
@@ -995,6 +1033,20 @@ def install_web(app: FastAPI):
     @router.get("/matches/{upload_id}")
     async def download_my_replay(request: Request, upload_id: str, user=Depends(signed_in)):
         path, name = my_replay_file(db.conn, cfg.upload_dir, user["id"], upload_id)
+        return FileResponse(path, media_type="application/octet-stream", filename=name, headers=HEADERS)
+
+    def owner(user=Depends(signed_in)):
+        if not cfg.owner_id or user["id"] != cfg.owner_id:
+            raise HTTPException(404)
+        return user
+
+    @router.get("/recordings", response_class=HTMLResponse)
+    async def recordings(player: str = "", user=Depends(owner)):
+        return recordings_page(owner_replays(db.conn, player[:64]), user, player[:64])
+
+    @router.get("/recordings/{upload_id}")
+    async def download_recording(upload_id: str, user=Depends(owner)):
+        path, name = owner_replay_file(db.conn, cfg.upload_dir, upload_id)
         return FileResponse(path, media_type="application/octet-stream", filename=name, headers=HEADERS)
 
     @app.get("/to/replays/{upload_id}")

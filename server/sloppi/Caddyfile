@@ -1,4 +1,4 @@
-{$SLOPPI_DOMAIN:localhost} {
+(sloppi) {
     # Hosted ROOMS lobby (server/rooms): wss://<site>/lobby/ws -> rmgk-lobby:8082/ws.
     # Without the lobby container this path answers 502; the site is unaffected.
     handle_path /lobby/* {
@@ -7,4 +7,26 @@
     handle {
         reverse_proxy sloppi-server:8080
     }
+}
+
+# The main address. One name only: the redirects below use it.
+{$SLOPPI_DOMAIN:localhost} {
+    import sloppi
+}
+
+# An earlier address, if there is one. Web pages move to the main address; games that were built with the earlier one
+# keep working on it, because their live connections (/v1/ws, /lobby/ws) never follow a redirect. Don't switch it off.
+# The redirect is a temporary one, so that browsers forget it if the move is undone.
+{$SLOPPI_OLD_DOMAIN:http://no-old-address.invalid} {
+    @page {
+        method GET HEAD
+        not path /v1/* /lobby/* /health
+    }
+    redir @page https://{$SLOPPI_DOMAIN:localhost}{uri} temporary
+    import sloppi
+}
+
+# www, if it is wanted.
+{$SLOPPI_WWW_DOMAIN:http://no-www-address.invalid} {
+    redir https://{$SLOPPI_DOMAIN:localhost}{uri} temporary
 }

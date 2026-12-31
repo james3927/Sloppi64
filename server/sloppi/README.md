@@ -43,6 +43,24 @@ Windows version. Which program each player had is stored with every match: `matc
 all, put the exact id of one of them into `SLOPPI_SEPARATE_EXACT_IDS` (same form, its `rmgk` form too) and restart: from then on it is
 matched only with itself, in Quick Play, by friend code, in friend rooms and in start.gg sets.
 
+`SLOPPI_OWNER_ID` (off by default) is the `users.id` of the server's owner. That account gets a list of recordings at `/recordings`, linked
+under My account; any other signed-in player gets a 404, and a guest is sent to sign in. With it set, the website's question about replay uploads says that the owner
+can watch them. Only players who turn replay uploads on with that text are in the list, with what they upload from then on, until they turn
+uploads off. Turning them on in the game does not count: its text does not say it. The other players in such a match may not have agreed: they
+are named only if they did, and otherwise "another player". Matches of anyone who has "Let others watch my matches" off, or who has deleted their account, are left out. Delete your own copies when you
+no longer need them. Publish the privacy page that says so first.
+
+The players' agreements are in the database and belong to whoever `SLOPPI_OWNER_ID` names. So changing the id, or clearing it and setting it
+again, hands over the earlier agreements. When the owner becomes another person, clear them before you set the new id. Players then agree
+again by turning replay uploads off and on:
+
+```sh
+docker compose stop sloppi-server
+docker compose run --rm --no-deps sloppi-server python -c "import sqlite3; from sloppi_server.config import Settings; c = sqlite3.connect(Settings.from_env().db_path); print(c.execute(\"UPDATE users SET owner_view_id = '', owner_view_since = NULL WHERE owner_view_id != ''\").rowcount, 'cleared'); c.commit()"
+# now set the new SLOPPI_OWNER_ID in .env
+docker compose up -d sloppi-server
+```
+
 Behind Caddy, set `FORWARDED_ALLOW_IPS=*` in `.env` (read by uvicorn) so the server sees each player's IP
 from `X-Forwarded-For`. Without it every request comes from Caddy's container, and the per-IP limits (web
 sign-in, `/pair`, `/v1/device/start`: 10 codes per IP and 300 in total per minute) act as one shared limit.

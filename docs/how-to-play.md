@@ -16,10 +16,10 @@ Sloppi64 is in beta. Questions: message **kkmartt** on Discord.
    GitHub sees your IP address. Or get `smashremix2.0.1.zip` from
    [that page](https://github.com/JSsixtyfour/smashremix/releases/tag/2.0.1) yourself, put it next to your ROM and
    press **Extract**.
-3. Create an account at <https://sloppi64.analogueone.com>. It shows a **recovery code** once. Write it down: it is the
+3. Create an account at <https://sloppi64.com>. It shows a **recovery code** once. Write it down: it is the
    only way to reset a lost password yourself, because we don't ask for an email address.
 4. In the game choose **Sloppi**, then **ONLINE**. It shows a short code. Enter that code at
-   <https://sloppi64.analogueone.com/pair> on any device and approve it.
+   <https://sloppi64.com/pair> on any device and approve it.
 5. Pick your region in **OPTIONS > ONLINE & PRIVACY > QUICK PLAY REGION**: Global, US or AU. Each has its own queue and
    ladder.
 
